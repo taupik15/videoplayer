@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pemutar tanpa musik</title>
+<style>
+:root{--bg:#f3f5f7;--fg:#13181f;--mut:#667085;--card:#fff;--line:#dde2e8;--ac:#0b7a75;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--fg:#e8ecf1;--mut:#8b95a3;--card:#171c23;--line:#262d37;--ac:#3cc4bb;--on:#06201e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
+main{max-width:720px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:1.3rem;margin:8px 0 2px;font-weight:650;letter-spacing:-.01em}
+.sub{margin:0;color:var(--mut);font-size:.9rem}
+.stage{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9}
+video{width:100%;height:100%;display:block}
+#ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff;text-align:center;padding:16px;pointer-events:none}
+#ov:empty{display:none}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn{background:var(--ac);color:var(--on);padding:12px 20px;border-radius:10px;font-weight:600;cursor:pointer}
+.btn:has(+input:focus-visible){outline:2px solid var(--fg);outline-offset:2px}
+.sw{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:550}
+.sw input{position:absolute;opacity:0}
+.sw i{width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked+i{background:var(--ac)}
+.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:focus-visible+i{outline:2px solid var(--fg);outline-offset:2px}
+.sw input:disabled~span,.sw input:disabled+i{opacity:.45}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.bar b{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+footer{color:var(--mut);font-size:.78rem;line-height:1.5}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Pemutar tanpa musik</h1>
+<p class="sub">Pilih video, aktifkan, dan musiknya hilang saat diputar. Semua diproses di perangkatmu.</p>
+</header>
+<div class="stage"><video id="v" controls playsinline></video><div id="ov"></div></div>
+<div class="row">
+<label class="btn" for="file">Pilih video</label><input id="file" type="file" accept="video/*" hidden>
+<label class="sw"><input id="tg" type="checkbox" disabled><i></i><span>Hilangkan musik</span></label>
+</div>
+<div class="bar"><b id="bar"></b></div>
+<p id="st" class="sub">Belum ada video.</p>
+<footer>Model: Kim Vocal 2 (MDX-Net) oleh KimberleyJSN, dari Ultimate Vocal Remover (MIT). Dijalankan dengan ONNX Runtime Web. Unduhan pertama sekitar 67 MB, setelah itu tersimpan di browser.</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),video=$('#v'),tg=$('#tg');
+const SR=44100,N=7680,H=1024,F=3072,T=256,CH=H*(T-1),TR=N/2,GEN=CH-2*TR,COMP=1.009,LA=3;
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+// Alternatif lebih kecil (33 MB, fp16): ganti ke kim-vocal-2.fp16.onnx jika sudah dites
+const MODEL='https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/kim-vocal-2.onnx';
+const tick=()=>new Promise(r=>setTimeout(r)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let ctx,session,file,pcm,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
+const segs=new Map();
+const st=(m,p)=>{$('#st').textContent=m;$('#bar').style.width=(p==null?0:Math.round(p*100))+'%'};
+const ov=m=>{$('#ov').textContent=m};
+const fail=e=>{console.error(e);st('Gagal: '+(e.message||e));ov('')};
+
+// FFT campuran radix 5,3,2 untuk ukuran N=7680
+const fft=(()=>{
+ const fa=[];let n=N;for(const p of [5,3,2])while(n%p===0){fa.push(p);n/=p}
+ const cs=new Float32Array(N),sn=new Float32Array(N);
+ for(let i=0;i<N;i++){cs[i]=Math.cos(2*Math.PI*i/N);sn[i]=-Math.sin(2*Math.PI*i/N)}
+ const oR=new Float32Array(N),oI=new Float32Array(N),tr=new Float32Array(8),ti=new Float32Array(8);
+ let xr,xi;
+ function rec(io,st,oo,n,fi){
+  if(n===1){oR[oo]=xr[io];oI[oo]=xi[io];return}
+  const p=fa[fi],m=n/p,s=N/n,sp=N/p;
+  for(let r=0;r<p;r++)rec(io+r*st,st*p,oo+r*m,m,fi+1);
+  for(let k=0;k<m;k++){
+   for(let r=0;r<p;r++){const i=oo+r*m+k,w=(r*k*s)%N;tr[r]=oR[i]*cs[w]-oI[i]*sn[w];ti[r]=oR[i]*sn[w]+oI[i]*cs[w]}
+   for(let q=0;q<p;q++){let a=0,b=0;for(let r=0;r<p;r++){const w=((r*q)%p)*sp;a+=tr[r]*cs[w]-ti[r]*sn[w];b+=tr[r]*sn[w]+ti[r]*cs[w]}oR[oo+q*m+k]=a;oI[oo+q*m+k]=b}
+  }
+ }
+ return(re,im)=>{xr=re;xi=im;rec(0,1,0,N,0);re.set(oR);im.set(oI)};
+})();
+const win=Float32Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N));
+const env=new Float32Array(CH+N);for(let t=0;t<T;t++)for(let i=0;i<N;i++)env[t*H+i]+=win[i]*win[i];
+const re=new Float32Array(N),im=new Float32Array(N);
+
+async function stft(x,c,inp){
+ const h=N/2,pd=new Float32Array(CH+N);
+ for(let i=0;i<h;i++)pd[i]=x[h-i];
+ pd.set(x,h);
+ for(let j=0;j<h;j++)pd[h+CH+j]=x[CH-2-j];
+ for(let t=0;t<T;t++){
+  const o=t*H;for(let i=0;i<N;i++){re[i]=pd[o+i]*win[i];im[i]=0}
+  fft(re,im);
+  for(let f=0;f<F;f++){inp[2*c*F*T+f*T+t]=re[f];inp[(2*c+1)*F*T+f*T+t]=im[f]}
+  if(t%32===31)await tick();
+ }
+}
+async function istft(out,c){
+ const y=new Float32Array(CH+N),h=N/2;
+ for(let t=0;t<T;t++){
+  re.fill(0);im.fill(0);
+  for(let k=0;k<F;k++){re[k]=out[2*c*F*T+k*T+t];im[k]=out[(2*c+1)*F*T+k*T+t]}
+  im[0]=0;
+  for(let k=1;k<h;k++){re[N-k]=re[k];im[N-k]=-im[k]}
+  for(let k=0;k<N;k++)im[k]=-im[k];
+  fft(re,im);
+  const o=t*H;for(let i=0;i<N;i++)y[o+i]+=re[i]/N*win[i];
+  if(t%32===31)await tick();
+ }
+ const r=new Float32Array(GEN);
+ for(let i=0;i<GEN;i++){const j=h+TR+i;r[i]=y[j]/Math.max(env[j],1e-8)*COMP}
+ return r;
+}
+async function compute(i){
+ const x=[0,1].map(c=>{const a=new Float32Array(CH),s=i*GEN-TR,p=pcm[c];
+  for(let k=0;k<CH;k++){const j=s+k;a[k]=j>=0&&j<p.length?p[j]:0}return a});
+ const inp=new Float32Array(4*F*T);
+ await stft(x[0],0,inp);await stft(x[1],1,inp);
+ const res=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',inp,[1,4,F,T])});
+ const out=res[session.outputNames[0]].data;
+ segs.set(i,{l:await istft(out,0),r:await istft(out,1)});
+}
+
+const loadScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('ONNX Runtime gagal dimuat'));document.head.appendChild(s)});
+async function loadModel(){
+ await loadScript(ORT+'ort.all.min.js');
+ ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=self.crossOriginIsolated?4:1;
+ const cache=self.caches?await caches.open('mr-v1'):null,hit=cache&&await cache.match(MODEL);
+ let buf;
+ if(hit)buf=await hit.arrayBuffer();
+ else{
+  const r=await fetch(MODEL);if(!r.ok)throw new Error('Model gagal diunduh ('+r.status+')');
+  const len=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
+   st('Mengunduh model… '+(len?Math.round(got/len*100)+'%':(got/1e6|0)+' MB'),len?got/len:null)}
+  buf=await new Blob(parts).arrayBuffer();
+  if(cache)try{await cache.put(MODEL,new Response(buf))}catch(e){}
+ }
+ st('Menyiapkan model…');await tick();
+ for(const ep of [['webgpu','wasm'],['wasm']]){
+  try{session=await ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:ep});break}catch(e){console.warn(ep,e)}
+ }
+ if(!session)throw new Error('Model gagal dijalankan di browser ini');
+}
+async function prepare(){
+ if(ready)return;
+ if(!session)await loadModel();
+ st('Membaca audio video…');await tick();
+ const ab=await ctx.decodeAudioData(await file.arrayBuffer());
+ pcm=[ab.getChannelData(0),ab.getChannelData(ab.numberOfChannels>1?1:0)];
+ nseg=Math.ceil(pcm[0].length/GEN);ready=true;
+}
+
+const curSeg=()=>Math.min(nseg-1,Math.floor(video.currentTime*SR/GEN));
+async function loop(){
+ if(busy)return;busy=true;
+ try{while(on){
+  const cur=curSeg();let j=-1;
+  for(let i=cur;i<Math.min(cur+LA,nseg);i++)if(!segs.has(i)){j=i;break}
+  if(j<0){await sleep(200);continue}
+  await compute(j);
+  for(const k of [...segs.keys()])if(k<cur-2)segs.delete(k);
+ }}catch(e){fail(e);on=false;tg.checked=false;video.muted=false}
+ busy=false;
+}
+function sched(i){
+ const s=segs.get(i),b=ctx.createBuffer(2,GEN,SR);b.copyToChannel(s.l,0);b.copyToChannel(s.r,1);
+ let w=anchor.c+i*GEN/SR-anchor.m,off=0;
+ if(w<anchor.c){off=anchor.c-w;w=anchor.c}
+ if(off>=GEN/SR)return;
+ const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(w,off);
+ srcs.push(src);src.onended=()=>{srcs=srcs.filter(x=>x!==src)};
+}
+function stopAudio(){anchor=null;srcs.forEach(s=>{s.onended=null;try{s.stop()}catch(e){}});srcs=[]}
+function startAudio(){
+ stopAudio();const cur=curSeg();if(!segs.has(cur))return;
+ const now=ctx.currentTime+.08;anchor={c:now,m:video.currentTime+.08};lastSync=performance.now();
+ nxt=cur;while(nxt<nseg&&segs.has(nxt))sched(nxt++);
+}
+function pump(){
+ if(!on||!ready)return;
+ const cur=curSeg(),has=segs.has(cur),playing=!video.paused&&!video.ended;
+ if(playing&&!has){autoPaused=true;video.pause();stopAudio();ov('Menyiapkan audio tanpa musik…');return}
+ if(!playing&&autoPaused&&has&&segs.has(Math.min(cur+1,nseg-1))&&wantPlay){autoPaused=false;ov('');video.play().catch(()=>{});return}
+ if(!playing)return;
+ if(!anchor){startAudio();return}
+ const exp=anchor.m+ctx.currentTime-anchor.c;
+ if(Math.abs(video.currentTime-exp)>.3&&performance.now()-lastSync>2000){startAudio();return}
+ while(nxt<nseg&&segs.has(nxt))sched(nxt++);
+}
+setInterval(pump,200);
+
+video.onpause=()=>{if(!autoPaused)wantPlay=false;stopAudio()};
+video.onplay=()=>{wantPlay=true;autoPaused=false;if(ctx)ctx.resume()};
+video.onseeking=stopAudio;video.onended=stopAudio;
+
+$('#file').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ if(on){tg.checked=false;tg.onchange()}
+ file=f;ready=false;pcm=null;segs.clear();stopAudio();
+ video.src=URL.createObjectURL(f);video.muted=false;
+ if(!ctx){const AC=self.AudioContext||self.webkitAudioContext;try{ctx=new AC({sampleRate:SR})}catch(e){ctx=new AC()}}
+ if(ctx.sampleRate!==SR){st('Browser ini belum mendukung audio 44,1 kHz.');return}
+ tg.disabled=false;
+ st(f.size>250e6?'Video besar (>250 MB), proses bisa berat di HP.':'Siap. Aktifkan "Hilangkan musik".');
+};
+tg.onchange=async()=>{
+ if(tg.checked){
+  ctx.resume();tg.disabled=true;
+  try{await prepare()}catch(e){fail(e);tg.checked=false;tg.disabled=false;return}
+  tg.disabled=false;on=true;video.muted=true;st('Aktif. Audio diproses di perangkat ini.');loop();
+ }else{
+  on=false;stopAudio();video.muted=false;ov('');
+  const resume=autoPaused&&wantPlay;autoPaused=false;
+  if(resume)video.play().catch(()=>{});
+  st('Nonaktif.');
+ }
+};
+</script>
+</body>
+</html>
