@@ -4,6 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pemutar tanpa musik</title>
+<script>
+// Aktifkan multi-thread: daftarkan service worker pembawa header COOP/COEP, lalu muat ulang sekali.
+// Kalau bermasalah, buka halaman dengan ?nocoi=1 untuk mematikannya.
+(()=>{
+ if(!('serviceWorker' in navigator)||!self.isSecureContext)return;
+ if(/[?&]nocoi/.test(location.search)){navigator.serviceWorker.getRegistrations().then(a=>a.forEach(r=>r.unregister()));return}
+ if(self.crossOriginIsolated)return;
+ const k='coi-reloaded',go=()=>{try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){return}location.reload()};
+ navigator.serviceWorker.register('coi-serviceworker.js').then(r=>{
+  if(r.active&&!navigator.serviceWorker.controller)go();
+  else if(!r.active)r.addEventListener('updatefound',()=>r.installing.addEventListener('statechange',e=>{if(e.target.state==='activated')go()}));
+ }).catch(e=>console.warn('coi',e));
+})();
+</script>
 <style>
 :root{--bg:#f3f5f7;--fg:#13181f;--mut:#667085;--card:#fff;--line:#dde2e8;--ac:#0b7a75;--on:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1318;--fg:#e8ecf1;--mut:#8b95a3;--card:#171c23;--line:#262d37;--ac:#3cc4bb;--on:#06201e}}
@@ -55,7 +69,7 @@ const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 // Alternatif lebih kecil (33 MB, fp16): ganti ke kim-vocal-2.fp16.onnx jika sudah dites
 const MODEL='https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/kim-vocal-2.onnx';
 const tick=()=>new Promise(r=>setTimeout(r)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let INP=null,ctx,session,file,pcm,mp=null,skipN=0,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
+let THR=1,INP=null,ctx,session,file,pcm,mp=null,skipN=0,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
 const segs=new Map(),chunks=new Map();
 const st=(m,p)=>{$('#st').textContent=m;$('#bar').style.width=(p==null?0:Math.round(p*100))+'%'};
 const ov=m=>{$('#ov').textContent=m};
@@ -121,10 +135,10 @@ async function compute(i){
  try{ot.dispose()}catch(e){}
 }
 
-const loadScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('ONNX Runtime gagal dimuat'));document.head.appendChild(s)});
+const loadScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.crossOrigin='anonymous';s.onerror=()=>no(new Error('ONNX Runtime gagal dimuat'));document.head.appendChild(s)});
 async function loadModel(){
  await loadScript(ORT+'ort.all.min.js');
- ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=self.crossOriginIsolated?4:1;
+ ort.env.wasm.wasmPaths=ORT;THR=self.crossOriginIsolated?Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1)):1;ort.env.wasm.numThreads=THR;ort.env.wasm.proxy=true;
  const cache=self.caches?await caches.open('mr-v1'):null,hit=cache&&await cache.match(MODEL);
  let buf;
  if(hit)buf=await hit.arrayBuffer();
@@ -137,7 +151,8 @@ async function loadModel(){
   if(cache)try{await cache.put(MODEL,new Response(buf))}catch(e){}
  }
  st('Menyiapkan model…');await tick();
- try{session=await ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:['wasm'],graphOptimizationLevel:'basic',enableCpuMemArena:false,enableMemPattern:false})}catch(e){console.warn(e)}
+ const mk=()=>ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:['wasm'],graphOptimizationLevel:'basic',enableCpuMemArena:false,enableMemPattern:false});
+ try{session=await mk()}catch(e){console.warn(e);if(ort.env.wasm.proxy){ort.env.wasm.proxy=false;try{session=await mk()}catch(e2){console.warn(e2)}}}
  buf=null;
  if(!session)throw new Error('Model gagal dijalankan di browser ini');
 }
@@ -278,7 +293,8 @@ async function loop(){
   const cur=curSeg();let j=-1;
   for(let i=cur;i<Math.min(cur+LA,nseg);i++)if(!segs.has(i)){j=i;break}
   if(j<0){await sleep(200);continue}
-  await compute(j);
+  const t0=performance.now();await compute(j);const d=(performance.now()-t0)/1000;
+  st('Aktif ('+THR+' thread). '+d.toFixed(1).replace('.',',')+' dtk untuk memproses 5,8 dtk audio'+(d>5.7?'. Lebih lambat dari pemutaran, jadi video akan berhenti menunggu.':'. Cukup cepat.'),(j+1)/nseg);
   for(const k of [...segs.keys()])if(k<cur-2)segs.delete(k);evict(cur);
  }}catch(e){fail(e);on=false;tg.checked=false;video.muted=false}
  busy=false;
