@@ -69,7 +69,7 @@ const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 // Alternatif lebih kecil (33 MB, fp16): ganti ke kim-vocal-2.fp16.onnx jika sudah dites
 const MODEL='https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/kim-vocal-2.onnx';
 const tick=()=>new Promise(r=>setTimeout(r)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let THR=1,ctx,session,file,pcm,mp=null,skipN=0,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
+const GPU=/[?&]gpu/.test(location.search);let EP='',TM=[0,0,0],THR=1,ctx,session,file,pcm,mp=null,skipN=0,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
 const segs=new Map(),chunks=new Map();
 const st=(m,p)=>{$('#st').textContent=m;$('#bar').style.width=(p==null?0:Math.round(p*100))+'%'};
 const ov=m=>{$('#ov').textContent=m};
@@ -128,17 +128,18 @@ async function istft(out,c){
 async function compute(i){
  const x=await getPcm(i*GEN-TR,CH);
  const inp=new Float32Array(4*F*T);
- await stft(x[0],0,inp);await stft(x[1],1,inp);
+ let q=performance.now();await stft(x[0],0,inp);await stft(x[1],1,inp);TM[0]=performance.now()-q;q=performance.now();
  const res=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',inp,[1,4,F,T])});
+ TM[1]=performance.now()-q;q=performance.now();
  const ot=res[session.outputNames[0]],out=ot.data;
  segs.set(i,{l:await istft(out,0),r:await istft(out,1)});
- try{ot.dispose()}catch(e){}
+ TM[2]=performance.now()-q;try{ot.dispose()}catch(e){}
 }
 
 const loadScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.crossOrigin='anonymous';s.onerror=()=>no(new Error('ONNX Runtime gagal dimuat'));document.head.appendChild(s)});
 async function loadModel(){
  await loadScript(ORT+'ort.all.min.js');
- ort.env.wasm.wasmPaths=ORT;THR=self.crossOriginIsolated?Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1)):1;ort.env.wasm.numThreads=THR;ort.env.wasm.proxy=true;
+ ort.env.wasm.wasmPaths=ORT;THR=self.crossOriginIsolated?Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1)):1;ort.env.wasm.numThreads=THR;ort.env.wasm.proxy=!GPU;
  const cache=self.caches?await caches.open('mr-v1'):null,hit=cache&&await cache.match(MODEL);
  let buf;
  if(hit)buf=await hit.arrayBuffer();
@@ -151,8 +152,9 @@ async function loadModel(){
   if(cache)try{await cache.put(MODEL,new Response(buf))}catch(e){}
  }
  st('Menyiapkan model…');await tick();
- const mk=()=>ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:['wasm'],graphOptimizationLevel:'basic',enableCpuMemArena:false,enableMemPattern:false});
- try{session=await mk()}catch(e){console.warn(e);if(ort.env.wasm.proxy){ort.env.wasm.proxy=false;try{session=await mk()}catch(e2){console.warn(e2)}}}
+ const mk=ep=>ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:[ep||'wasm'],graphOptimizationLevel:'basic',enableCpuMemArena:false,enableMemPattern:false});
+ if(GPU&&navigator.gpu){try{session=await mk('webgpu');EP='GPU'}catch(e){console.warn(e)}}
+ if(!session){try{session=await mk();EP=THR+' thread'}catch(e){console.warn(e);if(ort.env.wasm.proxy){ort.env.wasm.proxy=false;try{session=await mk();EP=THR+' thread'}catch(e2){console.warn(e2)}}}}
  buf=null;
  if(!session)throw new Error('Model gagal dijalankan di browser ini');
 }
@@ -294,7 +296,7 @@ async function loop(){
   for(let i=cur;i<Math.min(cur+LA,nseg);i++)if(!segs.has(i)){j=i;break}
   if(j<0){await sleep(200);continue}
   const t0=performance.now();await compute(j);const d=(performance.now()-t0)/1000;
-  st('Aktif ('+THR+' thread). '+d.toFixed(1).replace('.',',')+' dtk untuk memproses 5,8 dtk audio'+(d>5.7?'. Lebih lambat dari pemutaran, jadi video akan berhenti menunggu.':'. Cukup cepat.'),(j+1)/nseg);
+  st('Aktif ('+EP+'). '+d.toFixed(1).replace('.',',')+' dtk untuk memproses 5,8 dtk audio'+(d>5.7?'. Lebih lambat dari pemutaran.':'. Cukup cepat.')+' [STFT '+(TM[0]/1e3).toFixed(1)+' + model '+(TM[1]/1e3).toFixed(1)+' + ISTFT '+(TM[2]/1e3).toFixed(1)+' dtk]',(j+1)/nseg);
   for(const k of [...segs.keys()])if(k<cur-2)segs.delete(k);evict(cur);
  }}catch(e){fail(e);on=false;tg.checked=false;video.muted=false}
  busy=false;
