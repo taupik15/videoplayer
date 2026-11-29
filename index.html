@@ -50,13 +50,13 @@ footer{color:var(--mut);font-size:.78rem;line-height:1.5}
 </main>
 <script>
 const $=s=>document.querySelector(s),video=$('#v'),tg=$('#tg');
-const SR=44100,N=7680,H=1024,F=3072,T=256,CH=H*(T-1),TR=N/2,GEN=CH-2*TR,COMP=1.009,LA=3;
+const SR=44100,N=7680,H=1024,F=3072,T=256,CH=H*(T-1),TR=N/2,GEN=CH-2*TR,COMP=1.009,LA=3,CF=1250,OV=4;
 const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 // Alternatif lebih kecil (33 MB, fp16): ganti ke kim-vocal-2.fp16.onnx jika sudah dites
 const MODEL='https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/kim-vocal-2.onnx';
 const tick=()=>new Promise(r=>setTimeout(r)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let ctx,session,file,pcm,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
-const segs=new Map();
+let ctx,session,file,pcm,mp=null,skipN=0,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
+const segs=new Map(),chunks=new Map();
 const st=(m,p)=>{$('#st').textContent=m;$('#bar').style.width=(p==null?0:Math.round(p*100))+'%'};
 const ov=m=>{$('#ov').textContent=m};
 const fail=e=>{console.error(e);st('Gagal: '+(e.message||e));ov('')};
@@ -112,8 +112,7 @@ async function istft(out,c){
  return r;
 }
 async function compute(i){
- const x=[0,1].map(c=>{const a=new Float32Array(CH),s=i*GEN-TR,p=pcm[c];
-  for(let k=0;k<CH;k++){const j=s+k;a[k]=j>=0&&j<p.length?p[j]:0}return a});
+ const x=await getPcm(i*GEN-TR,CH);
  const inp=new Float32Array(4*F*T);
  await stft(x[0],0,inp);await stft(x[1],1,inp);
  const res=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',inp,[1,4,F,T])});
@@ -142,13 +141,134 @@ async function loadModel(){
  }
  if(!session)throw new Error('Model gagal dijalankan di browser ini');
 }
+// ===== Demux MP4/MOV: ambil frame AAC langsung dari file, decode per potongan (hemat memori, aman untuk video berjam-jam)
+const tp=n=>String.fromCharCode(n>>>24,n>>16&255,n>>8&255,n&255);
+function*boxes(d,s,e){while(s+8<=e){let z=d.getUint32(s),h=8;const t=tp(d.getUint32(s+4));if(z===1){z=Number(d.getBigUint64(s+8));h=16}else if(z===0)z=e-s;if(z<h)return;yield{t,s:s+h,e:Math.min(s+z,e)};s+=z}}
+const kid=(d,b,t)=>{if(b)for(const x of boxes(d,b.s,b.e))if(x.t===t)return x};
+const nocodec=c=>{const e=new Error('Kodek audio video ini ('+c+') tidak bisa dibaca browser. Ubah dulu ke MP4 dengan audio AAC.');e.codec=true;return e};
+async function demux(f){
+ let pos=0,mo=null;
+ while(pos+8<=f.size){
+  const d=new DataView(await f.slice(pos,pos+16).arrayBuffer());
+  let z=d.getUint32(0),h=8;const t=tp(d.getUint32(4));
+  if(z===1&&d.byteLength>=16){z=Number(d.getBigUint64(8));h=16}else if(z===0)z=f.size-pos;
+  if(z<h)break;
+  if(t==='moov'){mo=[pos+h,pos+z];break}
+  pos+=z;
+ }
+ if(!mo){const e=new Error('NOMP4');e.nomp4=true;throw e}
+ const dv=new DataView(await f.slice(mo[0],mo[1]).arrayBuffer()),root={s:0,e:dv.byteLength};
+ let trak,mdia;
+ for(const x of boxes(dv,root.s,root.e)){
+  if(x.t!=='trak')continue;
+  const m=kid(dv,x,'mdia'),hd=kid(dv,m,'hdlr');
+  if(hd&&tp(dv.getUint32(hd.s+8))==='soun'){trak=x;mdia=m;break}
+ }
+ if(!trak){const e=new Error('Video ini tidak punya suara (tidak ada trek audio).');e.noaudio=true;throw e}
+ const mh=kid(dv,mdia,'mdhd'),rate=dv.getUint32(mh.s+(dv.getUint8(mh.s)===1?20:12));
+ const stbl=kid(dv,kid(dv,mdia,'minf'),'stbl'),sd=kid(dv,stbl,'stsd');
+ const es=sd.s+8,ee=Math.min(es+dv.getUint32(es),sd.e),ety=tp(dv.getUint32(es+4));
+ if(ety!=='mp4a')throw nocodec(ety.trim());
+ let p=-1;for(let i=es+8;i+4<=ee;i++)if(dv.getUint32(i)===0x65736473){p=i+8;break}
+ if(p<0)throw nocodec('mp4a');
+ const desc=()=>{const tag=dv.getUint8(p++);let len=0,b;do{b=dv.getUint8(p++);len=len<<7|b&127}while(b&128);return tag};
+ if(desc()!==3)throw nocodec('mp4a');
+ p+=2;const fl=dv.getUint8(p++);if(fl&128)p+=2;if(fl&64)p+=dv.getUint8(p)+1;if(fl&32)p+=2;
+ if(desc()!==4)throw nocodec('mp4a');
+ const oti=dv.getUint8(p);p+=13;
+ if(oti!==0x40&&oti!==0x66&&oti!==0x67&&oti!==0x68)throw nocodec('0x'+oti.toString(16));
+ if(desc()!==5)throw nocodec('mp4a');
+ const b0=dv.getUint8(p),b1=dv.getUint8(p+1);
+ let ot=b0>>3;const fi=((b0&7)<<1)|(b1>>7),ch=(b1>>3)&15;
+ if(ot===31||fi>12||ch<1||ch>7)throw nocodec('AAC '+ot);
+ const sbr=ot===5||ot===29;if(sbr)ot=2;
+ const zs=kid(dv,stbl,'stsz'),nF=dv.getUint32(zs.s+8),uni=dv.getUint32(zs.s+4),sz=new Uint32Array(nF);
+ for(let i=0;i<nF;i++)sz[i]=uni||dv.getUint32(zs.s+12+i*4);
+ const sc=kid(dv,stbl,'stsc'),nSc=dv.getUint32(sc.s+4),first=[],per=[];
+ for(let i=0;i<nSc;i++){first.push(dv.getUint32(sc.s+8+i*12));per.push(dv.getUint32(sc.s+12+i*12))}
+ let co=kid(dv,stbl,'stco'),c64=false;if(!co){co=kid(dv,stbl,'co64');c64=true}
+ const nC=dv.getUint32(co.s+4),off=new Float64Array(nF);
+ let si=0,ei=0;
+ for(let c=0;c<nC&&si<nF;c++){
+  while(ei+1<nSc&&first[ei+1]<=c+1)ei++;
+  let o=c64?Number(dv.getBigUint64(co.s+8+c*8)):dv.getUint32(co.s+8+c*4);
+  for(let k=0;k<per[ei]&&si<nF;k++){off[si]=o;o+=sz[si];si++}
+ }
+ if(si<nF||!nF){const e=new Error('Struktur MP4 tidak didukung (fragmented).');e.codec=true;throw e}
+ let skip=0;const el=kid(dv,kid(dv,trak,'edts'),'elst');
+ if(el){const v=dv.getUint8(el.s),n=dv.getUint32(el.s+4);let q=el.s+8;for(let i=0;i<n;i++){const mt=v?Number(dv.getBigInt64(q+8)):dv.getInt32(q+4);q+=v?20:12;if(mt>=0){skip=mt;break}}}
+ return{f,nF,sz,off,rate,ot,fi,ch,skip,spf:sbr?2048:1024};
+}
+// frame AAC [a,b) -> aliran ADTS (bisa didecode decodeAudioData)
+async function adtsRange(m,a,b){
+ let tot=0;for(let i=a;i<b;i++)tot+=m.sz[i]+7;
+ const out=new Uint8Array(tot);let w=0,i=a;
+ while(i<b){
+  let j=i,end=m.off[i]+m.sz[i];
+  while(j+1<b&&m.off[j+1]===end){j++;end+=m.sz[j]}
+  const raw=new Uint8Array(await m.f.slice(m.off[i],end).arrayBuffer());let r=0;
+  for(let k=i;k<=j;k++){
+   const n=m.sz[k],L=n+7;
+   out[w]=255;out[w+1]=241;out[w+2]=((m.ot-1)<<6)|(m.fi<<2)|(m.ch>>2);out[w+3]=((m.ch&3)<<6)|(L>>11);out[w+4]=(L>>3)&255;out[w+5]=((L&7)<<5)|31;out[w+6]=252;
+   out.set(raw.subarray(r,r+n),w+7);w+=L;r+=n;
+  }
+  i=j+1;
+ }
+ return out;
+}
+const CL=()=>CF*mp.spf*SR/mp.rate,fpos=f=>Math.round(f*mp.spf*SR/mp.rate);
+async function decodeChunk(k){
+ const f0=k*CF,f1=Math.min(mp.nF,f0+CF),g0=Math.max(0,f0-OV),st0=fpos(f0),n=fpos(f1)-st0,drop=fpos(f0)-fpos(g0);
+ let ab;
+ try{ab=await ctx.decodeAudioData((await adtsRange(mp,g0,f1)).buffer)}
+ catch(e){throw new Error('Gagal membaca potongan audio ('+(e&&e.message||e)+')')}
+ const nc=ab.numberOfChannels,g=i=>ab.getChannelData(Math.min(i,nc-1)),l=new Float32Array(n),r=new Float32Array(n);
+ l.set(g(0).subarray(drop,drop+n));r.set(g(1).subarray(drop,drop+n));
+ if(nc>=3){const c=g(2);for(let i=0,m=Math.min(n,c.length-drop);i<m;i++){l[i]+=.707*c[drop+i];r[i]+=.707*c[drop+i]}}
+ return{st:st0,l,r};
+}
+function chunkAt(k){
+ let p=chunks.get(k);
+ if(!p){p=decodeChunk(k);chunks.set(k,p);p.catch(()=>chunks.delete(k))}
+ return p;
+}
+async function getPcm(s,len){
+ const out=[new Float32Array(len),new Float32Array(len)];
+ if(pcm){
+  const a=Math.max(0,s),b=Math.min(pcm[0].length,s+len);
+  if(b>a)for(let c=0;c<2;c++)out[c].set(pcm[c].subarray(a,b),a-s);
+  return out;
+ }
+ s+=skipN;const cl=CL(),nCh=Math.ceil(mp.nF/CF);
+ for(let k=Math.max(0,Math.floor(s/cl));k<nCh&&k*cl<s+len;k++){
+  const c=await chunkAt(k),a=Math.max(s,c.st),b=Math.min(s+len,c.st+c.l.length);
+  if(b>a){out[0].set(c.l.subarray(a-c.st,b-c.st),a-s);out[1].set(c.r.subarray(a-c.st,b-c.st),a-s)}
+ }
+ return out;
+}
+function evict(cur){
+ if(!mp)return;
+ const kc=Math.floor((cur*GEN+skipN)/CL());
+ for(const k of [...chunks.keys()])if(k<kc-1)chunks.delete(k);
+}
 async function prepare(){
  if(ready)return;
  if(!session)await loadModel();
  st('Membaca audio video…');await tick();
- const ab=await ctx.decodeAudioData(await file.arrayBuffer());
- pcm=[ab.getChannelData(0),ab.getChannelData(ab.numberOfChannels>1?1:0)];
- nseg=Math.ceil(pcm[0].length/GEN);ready=true;
+ mp=null;pcm=null;skipN=0;chunks.clear();
+ let derr=null;
+ try{mp=await demux(file)}catch(e){if(e.noaudio)throw e;derr=e;console.warn('demux',e)}
+ if(mp){
+  skipN=Math.round(mp.skip*SR/mp.rate);
+  nseg=Math.max(1,Math.ceil((mp.nF*mp.spf*SR/mp.rate-skipN)/GEN));
+ }else{
+  let ab;
+  try{ab=await ctx.decodeAudioData(await file.arrayBuffer())}
+  catch(e){throw derr&&derr.codec?derr:new Error('Browser tidak bisa membaca audio video ini. Coba video MP4 dengan audio AAC.')}
+  pcm=[ab.getChannelData(0),ab.getChannelData(ab.numberOfChannels>1?1:0)];
+  nseg=Math.ceil(pcm[0].length/GEN);
+ }
+ ready=true;
 }
 
 const curSeg=()=>Math.min(nseg-1,Math.floor(video.currentTime*SR/GEN));
@@ -159,7 +279,7 @@ async function loop(){
   for(let i=cur;i<Math.min(cur+LA,nseg);i++)if(!segs.has(i)){j=i;break}
   if(j<0){await sleep(200);continue}
   await compute(j);
-  for(const k of [...segs.keys()])if(k<cur-2)segs.delete(k);
+  for(const k of [...segs.keys()])if(k<cur-2)segs.delete(k);evict(cur);
  }}catch(e){fail(e);on=false;tg.checked=false;video.muted=false}
  busy=false;
 }
@@ -197,7 +317,7 @@ video.onseeking=stopAudio;video.onended=stopAudio;
 $('#file').onchange=e=>{
  const f=e.target.files[0];if(!f)return;
  if(on){tg.checked=false;tg.onchange()}
- file=f;ready=false;pcm=null;segs.clear();stopAudio();
+ file=f;ready=false;pcm=null;mp=null;chunks.clear();segs.clear();stopAudio();
  video.src=URL.createObjectURL(f);video.muted=false;
  if(!ctx){const AC=self.AudioContext||self.webkitAudioContext;try{ctx=new AC({sampleRate:SR})}catch(e){ctx=new AC()}}
  if(ctx.sampleRate!==SR){st('Browser ini belum mendukung audio 44,1 kHz.');return}
