@@ -69,7 +69,7 @@ const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 // Alternatif lebih kecil (33 MB, fp16): ganti ke kim-vocal-2.fp16.onnx jika sudah dites
 const MODEL='https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/kim-vocal-2.onnx';
 const tick=()=>new Promise(r=>setTimeout(r)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let THR=1,INP=null,ctx,session,file,pcm,mp=null,skipN=0,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
+let THR=1,ctx,session,file,pcm,mp=null,skipN=0,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
 const segs=new Map(),chunks=new Map();
 const st=(m,p)=>{$('#st').textContent=m;$('#bar').style.width=(p==null?0:Math.round(p*100))+'%'};
 const ov=m=>{$('#ov').textContent=m};
@@ -127,7 +127,7 @@ async function istft(out,c){
 }
 async function compute(i){
  const x=await getPcm(i*GEN-TR,CH);
- const inp=INP||(INP=new Float32Array(4*F*T));
+ const inp=new Float32Array(4*F*T);
  await stft(x[0],0,inp);await stft(x[1],1,inp);
  const res=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',inp,[1,4,F,T])});
  const ot=res[session.outputNames[0]],out=ot.data;
