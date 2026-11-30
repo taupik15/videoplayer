@@ -1,28 +1,28 @@
-# Uji pemisah vokal — Fase 1 (v1)
+# Vokal sepanjang berkas (fase 2, v2)
 
-Halaman statis untuk mengukur Spleeter 2-stem (fp32, fp16, int8), UVR_MDXNET_9482, dan Kim Vocal 2 di browser. Bukan pemutar. Tidak memakai WebGPU.
+Halaman statis. Memproses seluruh audio, menyimpan vokal tiap 2 menit, lalu bisa digabung. Bukan pemutar video. Tidak memakai WebGPU.
 
 ## Isi
 
-- `index.html` — UI bahasa Indonesia
-- `worker.js` — inferensi ONNX Runtime Web 1.22.0, hanya WASM, di dalam Worker
-- `dsp.js` — FFT dan STFT (MDX dan Spleeter tidak memakai rumus yang sama)
-- `coi-serviceworker.js` — header COOP/COEP supaya thread WASM > 1 bisa hidup di GitHub Pages
+- `index.html` — halaman
+- `worker.js` — inferensi WASM, satu model
+- `dsp.js` — FFT / STFT
+- `coi-serviceworker.js` — COOP/COEP supaya thread lebih dari 1
 
-Model tidak ikut di ZIP. Halaman mengunduhnya dari Hugging Face (CORS `*`). Ukuran byte sama dengan rilis sherpa-onnx; aset GitHub tidak mengirim `Access-Control-Allow-Origin`, jadi tidak dipakai.
+Model tidak ada di ZIP. Diunduh dari Hugging Face (ukuran dan SHA-256 dicek). Aset rilis GitHub tidak dipakai: respons HTTP 200-nya tidak mengirim Access-Control-Allow-Origin.
 
-## Unggah ke GitHub Pages
+## Model
 
-1. Buat repositori publik, unggah **isi** ZIP ini ke akar repositori (bukan folder tersarang), commit.
-2. Settings → Pages → Deploy from branch → branch `main`, folder `/ (root)` → Save.
-3. Buka URL Pages sebagai halaman paling atas (bukan iframe). Kunjungan pertama memuat ulang sekali agar service worker isolasi aktif. Multi-thread gagal kalau dibuka dengan `?nocoi=1` atau sebagai `file://`.
+Spleeter 2-stem fp32, fp16, dan int8 (vokal dan iringan, soft-mask). UVR_MDXNET_9482. Kim Vocal 2. Satu model per jalan. Jangan jalankan dua berkas sekaligus.
 
-## Cara uji di iPhone
+Pecahan 2 menit dikumpulkan dari jendela sekitar 15 detik. Float dibuang setelah WAV 16-bit tertulis. Kalau browser mengizinkan, WAV disimpan di OPFS lalu dilepas dari memori. MDX menyambung pada kisi chunk yang sama dengan berkas utuh. Spleeter memakai hop 1024 dari sampel 0, dengan konteks di kiri dan kanan.
 
-Pilih video MP4/MOV (AAC) yang lebih panjang dari 1 menit 15 detik. Halaman mengambil 15 detik mulai detik ke-60, tanpa men-decode seluruh film. Untuk tiap model: Siapkan dengan 1 thread, Uji 3 kali, catat RTF, Lepas model, lalu ulangi dengan 3 thread. Dengarkan tombol Putar dan unduh WAV.
+Video panjang harus MP4/MOV AAC. Berkas lain hanya kalau di bawah 40 MB, dan setelah decode tidak lebih dari 8 menit.
 
-RTF = waktu STFT + inferensi + ISTFT, dibagi 15 detik. Padding bingkai Spleeter masuk pembilang.
+## GitHub Pages
 
-## Yang sudah dicek di mesin penyusun, dan yang belum
+1. Unggah isi ZIP ini ke root repositori (berkasnya langsung di root).
+2. Settings → Pages → branch `main`, folder `/ (root)`.
+3. Buka URL situs di tab paling atas, lalu muat ulang sekali.
 
-Sudah: URL dan ukuran byte (dan SHA-256) keenam berkas Spleeter plus 9482 dan Kim; bentuk tensor ONNX (Spleeter masukan/keluaran float32 meski bobot fp16 atau int8); FFT 4096/6144/7680 dan bolak-balik STFT (galat bagian dalam sekitar 1e-7). Belum: RTF di iPhone, apakah kernel fp16/int8 WASM benar-benar jalan di Safari, dan apakah 3 thread tetap aktif setelah HP panas. Kalau sesi gagal, pesan error asli ditampilkan — jangan dianggap lolos.
+`?nocoi=1` mematikan isolasi. Di dalam iframe, multi-thread tidak dinyalakan.

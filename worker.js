@@ -1,7 +1,10 @@
-/* Worker inferensi. Hanya WASM. proxy ORT dimatikan supaya tidak ada
-   worker bersarang. Jumlah thread dibaca dari ort.env.wasm.numThreads
-   SETELAH sesi dibuat — ORT menurunkan angka ini kalau halaman tidak
-   cross-origin isolated. */
+/* Worker inferensi v2. Hanya WASM. Satu model tetap dimuat.
+   Setiap pesan runRange memproses satu jendela pendek dan mengembalikan
+   hanya sampel [outStart, outStart+outLen) pada garis waktu berkas.
+   MDX memakai indeks chunk global (kelipatan GEN) supaya sambungan
+   pecahan 2 menit sama dengan memproses berkas utuh.
+   Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
+   proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
 importScripts("dsp.js");
 importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js");
 
@@ -11,13 +14,22 @@ var kind = null;
 var cfg = null;
 var modelBytes = 0;
 var threadsRequested = 1;
+var cancelFlag = false;
 
 function fail(e) {
   self.postMessage({
     op: "error",
     message: (e && (e.message || String(e))) || "Error tidak dikenal",
-    stack: (e && e.stack) || ""
+    stack: (e && e.stack) || "",
+    cancel: !!(e && e.cancel)
   });
+}
+
+function checkCancel() {
+  if (!cancelFlag) return;
+  var e = new Error("Dihentikan.");
+  e.cancel = true;
+  throw e;
 }
 
 function envInfo() {
@@ -32,10 +44,12 @@ function envInfo() {
 
 self.onmessage = function (ev) {
   var m = ev.data;
+  if (!m) return;
+  if (m.op === "cancel") { cancelFlag = true; return; }
   var job;
   if (m.op === "init") job = onInit(m);
   else if (m.op === "load") job = onLoad(m);
-  else if (m.op === "run") job = onRun(m);
+  else if (m.op === "runRange") job = onRunRange(m);
   else if (m.op === "release") job = onRelease();
   else return;
   Promise.resolve(job).catch(fail);
@@ -74,7 +88,7 @@ async function onRelease() {
 async function onLoad(m) {
   await dropSessions();
   kind = m.kind;
-  cfg = m.cfg;
+  cfg = m.cfg || null;
   modelBytes = 0;
   var opts = {
     executionProviders: ["wasm"],
@@ -84,6 +98,7 @@ async function onLoad(m) {
   };
   var t0 = performance.now();
   for (var i = 0; i < m.parts.length; i++) {
+    checkCancel();
     var part = m.parts[i];
     modelBytes += part.buf.byteLength;
     var session = await ort.InferenceSession.create(new Uint8Array(part.buf), opts);
@@ -95,70 +110,68 @@ async function onLoad(m) {
   info.loadMs = performance.now() - t0;
   info.modelBytes = modelBytes;
   info.inputs = sessions.map(function (s) {
-    return {
-      role: s.role,
-      input: s.session.inputNames[0],
-      output: s.session.outputNames[0]
-    };
+    return { role: s.role, input: s.session.inputNames[0], output: s.session.outputNames[0] };
   });
   self.postMessage(info);
 }
 
-async function onRun(m) {
+async function onRunRange(m) {
   if (!sessions.length) throw new Error("Model belum dimuat di Worker");
+  cancelFlag = false;
   var L = new Float32Array(m.l);
   var R = new Float32Array(m.r);
-  var useful = m.usefulSec;
-  if (!(useful > 0)) throw new Error("Durasi audio uji tidak sah");
+  var outLen = m.outLen | 0;
+  if (!(outLen > 0)) throw new Error("Panjang keluaran tidak sah");
   var peak = modelBytes;
   function note(extra) { if (modelBytes + extra > peak) peak = modelBytes + extra; }
   var out;
-  if (kind === "spleeter") out = await runSpleeter(L, R, note);
-  else if (kind === "mdx") out = await runMdx(L, R, note);
+  if (kind === "spleeter") out = await runSpleeterRange(L, R, m.bufStart, m.outStart, outLen, note, m);
+  else if (kind === "mdx") out = await runMdxRange(L, R, m.bufStart, m.outStart, outLen, note, m);
   else throw new Error("Jenis model tidak dikenal");
   var totalMs = out.stftMs + out.vocalMs + out.accMs + out.istftMs;
-  var info = envInfo();
   self.postMessage({
     op: "result",
-    run: m.run,
-    rtf: (totalMs / 1000) / useful,
     totalMs: totalMs,
     stftMs: out.stftMs,
     vocalMs: out.vocalMs,
     accMs: out.accMs,
     istftMs: out.istftMs,
-    frames: out.frames,
-    splits: out.splits,
-    padFrames: out.padFrames,
-    chunks: out.chunks,
+    chunks: out.chunks || 0,
+    splits: out.splits || 0,
     outSamples: out.outSamples,
-    inSamples: L.length,
     peakBytes: peak,
-    envThreads: info.envThreads,
-    isolated: info.isolated,
+    envThreads: ort.env.wasm.numThreads,
     l: out.l,
     r: out.r
   }, [out.l.buffer, out.r.buffer]);
 }
 
-async function runMdx(L, R, note) {
+async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
   var pack = Dsp.mdxEnvelope(cfg.N, cfg.H, cfg.T);
-  var n = L.length;
-  var outL = new Float32Array(n), outR = new Float32Array(n);
-  var chunks = Math.ceil(n / cfg.GEN);
-  var stftMs = 0, vocalMs = 0, istftMs = 0;
-  for (var i = 0; i < chunks; i++) {
-    var xL = Dsp.pcmWindow(L, i * cfg.GEN - cfg.TR, cfg.CH);
-    var xR = Dsp.pcmWindow(R, i * cfg.GEN - cfg.TR, cfg.CH);
+  var outL = new Float32Array(outLen), outR = new Float32Array(outLen);
+  var i0 = Math.floor(outStart / cfg.GEN);
+  var i1 = Math.ceil((outStart + outLen) / cfg.GEN) - 1;
+  if (i1 < i0) i1 = i0;
+  var chunks = i1 - i0 + 1;
+  var stftMs = 0, vocalMs = 0, istftMs = 0, done = 0;
+  var session = sessions[0].session;
+  for (var i = i0; i <= i1; i++) {
+    checkCancel();
+    var local = i * cfg.GEN - cfg.TR - bufStart;
+    var xL = Dsp.pcmWindow(L, local, cfg.CH);
+    var xR = Dsp.pcmWindow(R, local, cfg.CH);
     var inp = new Float32Array(4 * cfg.F * cfg.T);
     note(inp.byteLength + xL.byteLength + xR.byteLength + outL.byteLength * 2);
     var t0 = performance.now();
     Dsp.mdxStft(xL, cfg, pack.win, inp, 0);
     Dsp.mdxStft(xR, cfg, pack.win, inp, 1);
     stftMs += performance.now() - t0;
-    self.postMessage({ op: "progress", msg: "Inferensi potongan " + (i + 1) + " dari " + chunks + "…" });
+    done++;
+    self.postMessage({
+      op: "progress",
+      msg: "Bagian " + ((m.piece | 0) + 1) + ", jendela " + ((m.sub | 0) + 1) + "/" + m.subCount + ", chunk " + done + "/" + chunks
+    });
     t0 = performance.now();
-    var session = sessions[0].session;
     var tensor = new ort.Tensor("float32", inp, [1, 4, cfg.F, cfg.T]);
     var res = await session.run({ [session.inputNames[0]]: tensor });
     vocalMs += performance.now() - t0;
@@ -169,31 +182,53 @@ async function runMdx(L, R, note) {
     var segR = Dsp.mdxIstft(spec, 1, cfg, pack.win, pack.env);
     istftMs += performance.now() - t0;
     try { ot.dispose(); } catch (e) {}
-    var dst = i * cfg.GEN;
-    var c = Math.min(cfg.GEN, n - dst);
-    outL.set(segL.subarray(0, c), dst);
-    outR.set(segR.subarray(0, c), dst);
+    var segAbs = i * cfg.GEN;
+    var abs0 = Math.max(segAbs, outStart);
+    var abs1 = Math.min(segAbs + segL.length, outStart + outLen);
+    if (abs1 > abs0) {
+      var from = abs0 - segAbs;
+      var to = abs0 - outStart;
+      var n = abs1 - abs0;
+      outL.set(segL.subarray(from, from + n), to);
+      outR.set(segR.subarray(from, from + n), to);
+    }
   }
   return {
     l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, accMs: 0, istftMs: istftMs,
-    frames: cfg.T, splits: 0, padFrames: 0, chunks: chunks, outSamples: n
+    chunks: chunks, splits: 0, outSamples: outLen
   };
 }
 
-async function runSpleeter(L, R, note) {
+async function runSpleeterRange(L, R, bufStart, outStart, outLen, note, m) {
+  var full = await runSpleeter(L, R, note, m);
+  var outL = new Float32Array(outLen), outR = new Float32Array(outLen);
+  var src0 = outStart - bufStart;
+  var n = Math.min(outLen, full.l.length - src0, full.r.length - src0);
+  if (src0 < 0 || n <= 0) throw new Error("Jendela Spleeter tidak menutup bagian ini (awal " + src0 + ").");
+  outL.set(full.l.subarray(src0, src0 + n));
+  outR.set(full.r.subarray(src0, src0 + n));
+  full.l = null;
+  full.r = null;
+  return {
+    l: outL, r: outR, stftMs: full.stftMs, vocalMs: full.vocalMs, accMs: full.accMs, istftMs: full.istftMs,
+    chunks: 0, splits: full.splits, outSamples: n
+  };
+}
+
+async function runSpleeter(L, R, note, m) {
   var N = 4096, hop = 1024;
   var win = Dsp.hannPeriodic(N);
-  self.postMessage({ op: "progress", msg: "STFT…" });
+  checkCancel();
+  self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · STFT" });
   var t0 = performance.now();
   var left = Dsp.stftCenterFalse(L, N, hop, win);
   var right = Dsp.stftCenterFalse(R, N, hop, win);
   var stftMs = performance.now() - t0;
   var frames = left.frames;
   if (frames !== right.frames) throw new Error("Jumlah bingkai kiri dan kanan berbeda");
-  if (frames < 1) throw new Error("Audio terlalu pendek untuk FFT Spleeter (butuh minimal 4096 sampel)");
+  if (frames < 1) throw new Error("Audio terlalu pendek untuk FFT Spleeter (minimal sekitar 0,1 detik)");
   var padFrames = frames % 512 === 0 ? 0 : 512 - (frames % 512);
-  var total = frames + padFrames;
-  var splits = total / 512;
+  var splits = (frames + padFrames) / 512;
   var mag = new Float32Array(2 * splits * 512 * 1024);
   for (var c = 0; c < 2; c++) {
     var spec = c === 0 ? left : right;
@@ -215,20 +250,22 @@ async function runSpleeter(L, R, note) {
   }
   if (!vSess || !aSess) throw new Error("Model Spleeter tidak lengkap (vokal dan iringan)");
   var shape = [2, splits, 512, 1024];
-  self.postMessage({ op: "progress", msg: "Inferensi vokal (" + splits + " split)…" });
+  checkCancel();
+  self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · inferensi vokal (" + splits + " split)" });
   t0 = performance.now();
   var vRes = await vSess.run({ [vSess.inputNames[0]]: new ort.Tensor("float32", mag.slice(), shape) });
   var vocalMs = performance.now() - t0;
   var vTensor = vRes[vSess.outputNames[0]];
   var vData = new Float32Array(vTensor.data);
   try { vTensor.dispose(); } catch (e) {}
-  self.postMessage({ op: "progress", msg: "Inferensi iringan…" });
+  checkCancel();
+  self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · inferensi iringan" });
   t0 = performance.now();
   var aRes = await aSess.run({ [aSess.inputNames[0]]: new ort.Tensor("float32", mag.slice(), shape) });
   var accMs = performance.now() - t0;
   var aTensor = aRes[aSess.outputNames[0]];
   var aData = new Float32Array(aTensor.data);
-  try { aTensor.dispose(); } catch (e) {}
+  try { aTensor.dispose(); } catch (e2) {}
   if (vData.length !== aData.length) throw new Error("Bentuk keluaran vokal dan iringan tidak sama");
   t0 = performance.now();
   for (var ch = 0; ch < 2; ch++) {
@@ -247,6 +284,9 @@ async function runSpleeter(L, R, note) {
       for (var f3 = 1024; f3 < sp.bins; f3++) { sp.real[sb + f3] = 0; sp.imag[sb + f3] = 0; }
     }
   }
+  vData = null;
+  aData = null;
+  mag = null;
   var yL = Dsp.istftCenterFalse(left.real, left.imag, frames, N, hop, win);
   var yR = Dsp.istftCenterFalse(right.real, right.imag, frames, N, hop, win);
   var istftMs = performance.now() - t0;
@@ -255,8 +295,5 @@ async function runSpleeter(L, R, note) {
   var copyN = Math.min(n, yL.length, yR.length);
   outL.set(yL.subarray(0, copyN));
   outR.set(yR.subarray(0, copyN));
-  return {
-    l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, accMs: accMs, istftMs: istftMs,
-    frames: frames, splits: splits, padFrames: padFrames, chunks: 0, outSamples: copyN
-  };
+  return { l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, accMs: accMs, istftMs: istftMs, splits: splits, outSamples: copyN };
 }

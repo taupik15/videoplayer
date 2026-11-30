@@ -1,13 +1,7 @@
-/* dsp.js — FFT dan STFT untuk halaman uji Fase 1.
-   Dua jalur yang TIDAK boleh dicampur:
-   1) MDX-Net (Kim Vocal 2 dan UVR_MDXNET_9482): center=true, reflect,
-      jendela Hann periodik, hop 1024, hanya bin frekuensi pertama yang
-      masuk model. Rumus sama dengan pemutar yang sudah berjalan, ukuran
-      FFT-nya yang berbeda.
-   2) Spleeter 2-stem (kaldi-native-fbank, center=false, Hann periodik,
-      n_fft 4096, hop 1024, tanpa normalisasi 1/sqrt). Magnitudo = sqrt(re^2+im^2).
-      Tanda imajiner FFT standar vs knf tidak mengubah magnitudo.
-   Tidak ada WebGPU di berkas ini. */
+/* dsp.js — FFT dan STFT. Dipakai halaman proses penuh (v2) dan uji 15 detik.
+   MDX (Kim, 9482): center=true, reflect, Hann periodik, hop 1024.
+   Spleeter: center=false, Hann periodik, n_fft 4096, hop 1024, tanpa 1/sqrt.
+   Tidak ada WebGPU. */
 (function (root) {
   "use strict";
 
