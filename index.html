@@ -3,357 +3,756 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Pemutar tanpa musik</title>
+<title>Uji pemisah vokal — Fase 1</title>
 <script>
-// Aktifkan multi-thread: daftarkan service worker pembawa header COOP/COEP, lalu muat ulang sekali.
-// Kalau bermasalah, buka halaman dengan ?nocoi=1 untuk mematikannya.
-(()=>{
- if(!('serviceWorker' in navigator)||!self.isSecureContext)return;
- if(/[?&]nocoi/.test(location.search)){navigator.serviceWorker.getRegistrations().then(a=>a.forEach(r=>r.unregister()));return}
- if(self.crossOriginIsolated)return;
- const k='coi-reloaded',go=()=>{try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){return}location.reload()};
- navigator.serviceWorker.register('coi-serviceworker.js').then(r=>{
-  if(r.active&&!navigator.serviceWorker.controller)go();
-  else if(!r.active)r.addEventListener('updatefound',()=>r.installing.addEventListener('statechange',e=>{if(e.target.state==='activated')go()}));
- }).catch(e=>console.warn('coi',e));
+/* Isolasi COOP/COEP lewat service worker, hanya di halaman paling atas.
+   Di dalam iframe (pratinjau) service worker tidak didaftarkan. */
+(function () {
+  if (window.top !== window.self) return;
+  if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
+  if (/[?&]nocoi/.test(location.search)) {
+    navigator.serviceWorker.getRegistrations().then(function (rs) {
+      return Promise.all(rs.map(function (r) { return r.unregister(); }));
+    }).then(function () {
+      try {
+        if (self.crossOriginIsolated && !sessionStorage.getItem("nocoi-reloaded")) {
+          sessionStorage.setItem("nocoi-reloaded", "1");
+          location.reload();
+        }
+      } catch (e) {}
+    });
+    return;
+  }
+  try { sessionStorage.removeItem("nocoi-reloaded"); } catch (e) {}
+  if (self.crossOriginIsolated) return;
+  var k = "coi-reloaded";
+  function go() {
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { return; }
+    location.reload();
+  }
+  navigator.serviceWorker.register("coi-serviceworker.js").then(function (r) {
+    if (r.active && !navigator.serviceWorker.controller) go();
+    else if (!r.active) r.addEventListener("updatefound", function () {
+      r.installing.addEventListener("statechange", function (e) {
+        if (e.target.state === "activated") go();
+      });
+    });
+  }).catch(function (e) { console.warn("coi", e); });
 })();
 </script>
 <style>
-:root{--bg:#f3f5f7;--fg:#13181f;--mut:#667085;--card:#fff;--line:#dde2e8;--ac:#0b7a75;--on:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--fg:#e8ecf1;--mut:#8b95a3;--card:#171c23;--line:#262d37;--ac:#3cc4bb;--on:#06201e}}
+:root{--bg:#f3f5f7;--fg:#13181f;--mut:#667085;--card:#fff;--line:#dde2e8;--ac:#0b7a75;--on:#fff;--bad:#8f2d2d;--mid:#8a5a12;--ok:#0b7a75}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--fg:#e8ecf1;--mut:#8b95a3;--card:#171c23;--line:#262d37;--ac:#3cc4bb;--on:#06201e;--bad:#ffb4b4;--mid:#f5d7a1;--ok:#9be7e1}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
-main{max-width:720px;margin:0 auto;display:grid;gap:14px}
-h1{font-size:1.3rem;margin:8px 0 2px;font-weight:650;letter-spacing:-.01em}
-.sub{margin:0;color:var(--mut);font-size:.9rem}
-.stage{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9}
-video{width:100%;height:100%;display:block}
-#ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff;text-align:center;padding:16px;pointer-events:none}
-#ov:empty{display:none}
-.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.btn{background:var(--ac);color:var(--on);padding:12px 20px;border-radius:10px;font-weight:600;cursor:pointer}
-.btn:has(+input:focus-visible){outline:2px solid var(--fg);outline-offset:2px}
-.sw{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:550}
-.sw input{position:absolute;opacity:0}
-.sw i{width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .15s;flex:none}
-.sw i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
-.sw input:checked+i{background:var(--ac)}
-.sw input:checked+i::after{transform:translateX(20px)}
-.sw input:focus-visible+i{outline:2px solid var(--fg);outline-offset:2px}
-.sw input:disabled~span,.sw input:disabled+i{opacity:.45}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom))}
+main{max-width:760px;margin:0 auto;display:grid;gap:12px}
+h1{font-size:1.28rem;margin:6px 0 0;font-weight:650;letter-spacing:-.02em}
+h2{font-size:1rem;margin:0 0 6px}
+p{margin:0}
+.sub{color:var(--mut);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+label{display:grid;gap:4px;font-size:.86rem;font-weight:600}
+select,button,input[type=file]{font:inherit}
+select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{background:var(--ac);color:var(--on);border:0;border-radius:10px;padding:12px 14px;font-weight:650;min-height:44px}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button:disabled{opacity:.45}
 .bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
-.bar b{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
-footer{color:var(--mut);font-size:.78rem;line-height:1.5}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.bar b{display:block;height:100%;width:0;background:var(--ac)}
+#err{color:var(--bad);white-space:pre-wrap}
+#warn{color:var(--mid);white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;font-size:.78rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.ok{color:var(--ok)} .mid{color:var(--mid)} .bad{color:var(--bad)}
+footer{color:var(--mut);font-size:.75rem}
+code{font-size:.84em}
 </style>
 </head>
 <body>
 <main>
 <header>
-<h1>Pemutar tanpa musik</h1>
-<p class="sub">Pilih video, aktifkan, dan musiknya hilang saat diputar. Semua diproses di perangkatmu.</p>
+<h1>Uji pemisah vokal</h1>
+<p class="sub">Fase 1, versi 1. Halaman terpisah dari pemutar. Tidak memakai WebGPU.</p>
 </header>
-<div class="stage"><video id="v" controls playsinline></video><div id="ov"></div></div>
+<p id="iso" class="sub">Memeriksa isolasi…</p>
+<div class="card">
+<label>Berkas audio atau video
+<input id="file" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v">
+</label>
+<p id="fileinfo" class="sub" style="margin-top:8px">Belum ada berkas. Yang diambil tepat 15 detik, mulai menit ke-1 (detik 60 sampai 75).</p>
+</div>
+<div class="card">
+<label for="model">Model</label>
+<select id="model" style="margin:6px 0 10px"></select>
+<label for="threads">Thread WASM yang diminta</label>
+<select id="threads" style="margin-top:6px">
+<option value="1">1 thread</option>
+<option value="2">2 thread</option>
+<option value="3" selected>3 thread</option>
+</select>
+<p id="detail" class="sub" style="margin-top:8px"></p>
+</div>
 <div class="row">
-<label class="btn" for="file">Pilih video</label><input id="file" type="file" accept="video/*" hidden>
-<label class="sw"><input id="tg" type="checkbox" disabled><i></i><span>Hilangkan musik</span></label>
+<button id="prep" type="button" disabled>Siapkan model</button>
+<button id="run" type="button" disabled>Uji 3 kali</button>
+<button id="play" type="button" class="ghost" disabled>Putar vokal</button>
+<button id="wav" type="button" class="ghost" disabled>Unduh WAV</button>
+<button id="drop" type="button" class="ghost" disabled>Lepas model</button>
 </div>
 <div class="bar"><b id="bar"></b></div>
-<p id="st" class="sub">Belum ada video.</p>
-<footer>Model: Kim Vocal 2 (MDX-Net) oleh KimberleyJSN, dari Ultimate Vocal Remover (MIT). Dijalankan dengan ONNX Runtime Web. Unduhan pertama sekitar 67 MB, setelah itu tersimpan di browser.</footer>
+<p id="st" class="sub">Pilih berkas dulu.</p>
+<p id="warn"></p>
+<p id="err"></p>
+<div class="card">
+<h2>Hasil</h2>
+<p class="sub">RTF = (STFT + inferensi + ISTFT) ÷ 15 detik. Padding bingkai Spleeter dihitung di pembilang, bukan di penyebut. Unduh dan waktu muat tidak masuk RTF. Tiga jalan memakai sesi yang sama, berurutan, tanpa jeda dingin.</p>
+<div class="scroll"><table>
+<thead><tr><th>Jalan</th><th>RTF</th><th>Total</th><th>STFT</th><th>Vokal</th><th>Iringan</th><th>ISTFT</th><th>Thread</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<p id="meta" class="sub" style="margin-top:8px"></p>
+</div>
+<div class="card">
+<h2>Sesudah angka dari iPhone</h2>
+<p class="sub">Target yang diminta: RTF di bawah 0,6 dan masih layak didengar. Angka “50× di M4” itu native, bukan patokan halaman ini. Kalau semua RTF di atas 1, jalur real-time di browser berhenti: (a) proses dulu, simpan int16 atau AAC per segmen di OPFS, baru ditonton, atau (b) aplikasi native dengan Core ML. Kalau RTF antara 0,6 dan 1, buffer beberapa menit di depan sebelum diputar. Fase 2 belum dikerjakan.</p>
+</div>
+<footer>
+Model: Spleeter 2-stem (MIT, ekspor sherpa-onnx) dari Hugging Face csukuangfj — ukuran byte sama dengan rilis GitHub, karena aset rilis GitHub tidak mengirim Access-Control-Allow-Origin. UVR_MDXNET_9482 (UVR, MIT) dan Kim Vocal 2 (KimberleyJSN; berkas bobot tanpa file lisensi, penulis mengizinkan pemakaian komersial). ONNX Runtime Web 1.22.0, hanya berkas WASM dari jsDelivr.
+</footer>
 </main>
 <script>
-const $=s=>document.querySelector(s),video=$('#v'),tg=$('#tg');
-const SR=44100,N=7680,H=1024,F=3072,T=256,CH=H*(T-1),TR=N/2,GEN=CH-2*TR,COMP=1.009,LA=3,CF=1250,OV=4;
-const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-// Alternatif lebih kecil (33 MB, fp16): ganti ke kim-vocal-2.fp16.onnx jika sudah dites
-const MODEL='https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/kim-vocal-2.onnx';
-const tick=()=>new Promise(r=>setTimeout(r)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const GPU=/[?&]gpu/.test(location.search);let EP='',TM=[0,0,0],THR=1,ctx,session,file,pcm,mp=null,skipN=0,nseg=0,ready=false,on=false,busy=false,anchor=null,srcs=[],nxt=0,wantPlay=false,autoPaused=false,lastSync=0;
-const segs=new Map(),chunks=new Map();
-const st=(m,p)=>{$('#st').textContent=m;$('#bar').style.width=(p==null?0:Math.round(p*100))+'%'};
-const ov=m=>{$('#ov').textContent=m};
-const fail=e=>{console.error(e);st('Gagal: '+(e.message||e));ov('')};
+(function () {
+"use strict";
+var SR = 44100, USEFUL = 15, START = 60, NEED = USEFUL * SR, MAX_FULL = 40 * 1024 * 1024;
+var $ = function (id) { return document.getElementById(id); };
 
-// FFT campuran radix 5,3,2 untuk ukuran N=7680
-const fft=(()=>{
- const fa=[];let n=N;for(const p of [5,3,2])while(n%p===0){fa.push(p);n/=p}
- const cs=new Float32Array(N),sn=new Float32Array(N);
- for(let i=0;i<N;i++){cs[i]=Math.cos(2*Math.PI*i/N);sn[i]=-Math.sin(2*Math.PI*i/N)}
- const oR=new Float32Array(N),oI=new Float32Array(N),tr=new Float32Array(8),ti=new Float32Array(8);
- let xr,xi;
- function rec(io,st,oo,n,fi){
-  if(n===1){oR[oo]=xr[io];oI[oo]=xi[io];return}
-  const p=fa[fi],m=n/p,s=N/n,sp=N/p;
-  for(let r=0;r<p;r++)rec(io+r*st,st*p,oo+r*m,m,fi+1);
-  for(let k=0;k<m;k++){
-   for(let r=0;r<p;r++){const i=oo+r*m+k,w=(r*k*s)%N;tr[r]=oR[i]*cs[w]-oI[i]*sn[w];ti[r]=oR[i]*sn[w]+oI[i]*cs[w]}
-   for(let q=0;q<p;q++){let a=0,b=0;for(let r=0;r<p;r++){const w=((r*q)%p)*sp;a+=tr[r]*cs[w]-ti[r]*sn[w];b+=tr[r]*sn[w]+ti[r]*cs[w]}oR[oo+q*m+k]=a;oI[oo+q*m+k]=b}
+function mdxCfg(N, F, COMP) {
+  var H = 1024, T = 256, CH = H * (T - 1), TR = N / 2;
+  return { N: N, H: H, F: F, T: T, COMP: COMP, CH: CH, TR: TR, GEN: CH - 2 * TR };
+}
+/* URL, ukuran, dan SHA-256 dicek terhadap unduhan sungguhan (November 2026). */
+var MODELS = [
+  {
+    id: "sp32", kind: "spleeter",
+    label: "Spleeter 2-stem fp32",
+    bytesLabel: "75,0 MB (dua berkas)",
+    note: "Masukan dan keluaran float32, bentuk [2, split, 512, 1024]. STFT 44,1 kHz, n_fft 4096, hop 1024, center mati, Hann periodik, 1024 bin pertama (sekitar 11 kHz). Soft-mask butuh vokal DAN iringan. SDR sekitar 6,5 dB di MUSDB itu angka desktop, bukan iPhone.",
+    parts: [
+      { role: "vocals", label: "vocals.onnx", bytes: 39318336, sha256: "bdc16ab6bf6117ddd4842c19e80e40e2be188fc555295064d424616b0224ac97", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems/resolve/main/vocals.onnx" },
+      { role: "acc", label: "accompaniment.onnx", bytes: 39318343, sha256: "671ace17acd3720674a2bc14de32ac6292453dec20d9eb0ba4255d4ad8e3d8c0", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems/resolve/main/accompaniment.onnx" }
+    ]
+  },
+  {
+    id: "sp16", kind: "spleeter",
+    label: "Spleeter 2-stem fp16",
+    bytesLabel: "37,5 MB (dua berkas)",
+    note: "Bobot di dalam graf float16, tetapi tensor masukan/keluaran tetap float32. Di WASM, kernel float16 sering tidak ada atau malah lebih lambat. Kalau sesi gagal, pesan aslinya ditampilkan — jangan dianggap berhasil.",
+    parts: [
+      { role: "vocals", label: "vocals.fp16.onnx", bytes: 19681017, sha256: "24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/vocals.fp16.onnx" },
+      { role: "acc", label: "accompaniment.fp16.onnx", bytes: 19681024, sha256: "d14cea55793cc531a5875f5f4da08207d1c5ab9292e8e0099a104eecb014fcc0", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/accompaniment.fp16.onnx" }
+    ]
+  },
+  {
+    id: "sp8", kind: "spleeter",
+    label: "Spleeter 2-stem int8",
+    bytesLabel: "50,0 MB (dua berkas)",
+    note: "Bobot uint8 dengan ConvInteger dan DynamicQuantizeLinear. Masukan dan keluaran tetap float32, bentuk sama dengan fp32. Bukan jaminan lebih cepat di WASM.",
+    parts: [
+      { role: "vocals", label: "vocals.int8.onnx", bytes: 26238864, sha256: "6e9721864c0c1a6d86eaae92de71637b2daeb3df769c9c536053b46be8dd10aa", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-int8/resolve/main/vocals.int8.onnx" },
+      { role: "acc", label: "accompaniment.int8.onnx", bytes: 26238869, sha256: "53a96a0d1520b45b8f3cc53262e3725defb686fc3a17490932f050721f4583f1", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-int8/resolve/main/accompaniment.int8.onnx" }
+    ]
+  },
+  {
+    id: "u9482", kind: "mdx", cfg: mdxCfg(6144, 2048, 1.035),
+    label: "UVR_MDXNET_9482",
+    bytesLabel: "28,3 MB",
+    note: "MDX-Net vokal. n_fft 6144, dim_f 2048, dim_t 256, hop 1024, 44,1 kHz, compensate 1,035. Masukan [1, 4, 2048, 256] float32 (L re/im, R re/im). Bukan n_fft 4096. Denoise UVR (lintasan kedua) dimatikan, jadi ini satu lintasan.",
+    parts: [
+      { role: "main", label: "UVR_MDXNET_9482.onnx", bytes: 29704436, sha256: "f4f365207c56deb115bceedff3ad8fe98a751c745f9e370cecec6226b8b47184", url: "https://huggingface.co/seanghay/uvr_models/resolve/main/UVR_MDXNET_9482.onnx" }
+    ]
+  },
+  {
+    id: "kim", kind: "mdx", cfg: mdxCfg(7680, 3072, 1.009),
+    label: "Kim Vocal 2 (pembanding)",
+    bytesLabel: "63,7 MB",
+    note: "Pembanding kualitas, bukan harapan cepat. n_fft 7680, dim_f 3072, dim_t 256, hop 1024, compensate 1,009. Masukan [1, 4, 3072, 256]. Di iPhone sebelumnya sekitar 29 dtk untuk 5,8 dtk (1 thread) dan 22 dtk (3 thread) — itu mesin lama, ulangi di halaman ini.",
+    parts: [
+      { role: "main", label: "Kim_Vocal_2.onnx", bytes: 66759214, sha256: "ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b", url: "https://huggingface.co/Blane187/all_public_uvr_models/resolve/main/Kim_Vocal_2.onnx" }
+    ]
   }
- }
- return(re,im)=>{xr=re;xi=im;rec(0,1,0,N,0);re.set(oR);im.set(oI)};
-})();
-const win=Float32Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N));
-const env=new Float32Array(CH+N);for(let t=0;t<T;t++)for(let i=0;i<N;i++)env[t*H+i]+=win[i]*win[i];
-const re=new Float32Array(N),im=new Float32Array(N);
+];
 
-async function stft(x,c,inp){
- const h=N/2,pd=new Float32Array(CH+N);
- for(let i=0;i<h;i++)pd[i]=x[h-i];
- pd.set(x,h);
- for(let j=0;j<h;j++)pd[h+CH+j]=x[CH-2-j];
- for(let t=0;t<T;t++){
-  const o=t*H;for(let i=0;i<N;i++){re[i]=pd[o+i]*win[i];im[i]=0}
-  fft(re,im);
-  for(let f=0;f<F;f++){inp[2*c*F*T+f*T+t]=re[f];inp[(2*c+1)*F*T+f*T+t]=im[f]}
-  if(t%32===31)await tick();
- }
+var fileEl = $("file"), modelEl = $("model"), threadEl = $("threads");
+var pcm = null, worker = null, pending = null, loadedKey = "", last = null, rows = [], prepInfo = null, playCtx = null, busy = false;
+
+function num(n, d) { return Number(n).toFixed(d).replace(".", ","); }
+function mb(n) { return num(n / 1048576, 1) + " MB"; }
+function sec(ms) { return num(ms / 1000, 2) + " dtk"; }
+function setStatus(t) { $("st").textContent = t; }
+function setBar(p) { $("bar").style.width = (p == null ? "0" : Math.max(0, Math.min(1, p)) * 100) + "%"; }
+function setErr(e) {
+  $("err").textContent = e ? ("Gagal: " + (e.message || e)) : "";
 }
-async function istft(out,c){
- const y=new Float32Array(CH+N),h=N/2;
- for(let t=0;t<T;t++){
-  re.fill(0);im.fill(0);
-  for(let k=0;k<F;k++){re[k]=out[2*c*F*T+k*T+t];im[k]=out[(2*c+1)*F*T+k*T+t]}
-  im[0]=0;
-  for(let k=1;k<h;k++){re[N-k]=re[k];im[N-k]=-im[k]}
-  for(let k=0;k<N;k++)im[k]=-im[k];
-  fft(re,im);
-  const o=t*H;for(let i=0;i<N;i++)y[o+i]+=re[i]/N*win[i];
-  if(t%32===31)await tick();
- }
- const r=new Float32Array(GEN);
- for(let i=0;i<GEN;i++){const j=h+TR+i;r[i]=y[j]/Math.max(env[j],1e-8)*COMP}
- return r;
-}
-async function compute(i){
- const x=await getPcm(i*GEN-TR,CH);
- const inp=new Float32Array(4*F*T);
- let q=performance.now();await stft(x[0],0,inp);await stft(x[1],1,inp);TM[0]=performance.now()-q;q=performance.now();
- const res=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',inp,[1,4,F,T])});
- TM[1]=performance.now()-q;q=performance.now();
- const ot=res[session.outputNames[0]],out=ot.data;
- segs.set(i,{l:await istft(out,0),r:await istft(out,1)});
- TM[2]=performance.now()-q;try{ot.dispose()}catch(e){}
+function setWarn(t) { $("warn").textContent = t || ""; }
+function currentModel() { return MODELS[modelEl.selectedIndex]; }
+
+function paintIso() {
+  var top = window.top === window.self;
+  var iso = !!self.crossOriginIsolated;
+  var sab = typeof SharedArrayBuffer === "function";
+  var t = iso
+    ? "Halaman terisolasi (COOP/COEP). Multi-thread boleh dicoba. SharedArrayBuffer: " + (sab ? "ada" : "tidak ada") + "."
+    : (top
+      ? "Belum terisolasi, jadi thread kemungkinan jatuh ke 1. Buka lewat https, izinkan service worker, lalu muat ulang sekali. Tambah ?nocoi=1 kalau isolasi merusak sesuatu."
+      : "Halaman ini di dalam iframe. Service worker isolasi tidak didaftarkan, supaya halaman induk tidak rusak. Thread akan 1. Angka iPhone diukur di GitHub Pages sebagai halaman utama, bukan di dalam iframe.");
+  if (!self.isSecureContext) t = "Konteks tidak aman (bukan https). Service worker dan multi-thread tidak jalan. Unggah ke GitHub Pages, jangan dibuka sebagai berkas lokal.";
+  $("iso").textContent = t;
 }
 
-const loadScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.crossOrigin='anonymous';s.onerror=()=>no(new Error('ONNX Runtime gagal dimuat'));document.head.appendChild(s)});
-async function loadModel(){
- await loadScript(ORT+'ort.all.min.js');
- ort.env.wasm.wasmPaths=ORT;THR=self.crossOriginIsolated?Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1)):1;ort.env.wasm.numThreads=THR;ort.env.wasm.proxy=!GPU;
- const cache=self.caches?await caches.open('mr-v1'):null,hit=cache&&await cache.match(MODEL);
- let buf;
- if(hit)buf=await hit.arrayBuffer();
- else{
-  const r=await fetch(MODEL);if(!r.ok)throw new Error('Model gagal diunduh ('+r.status+')');
-  const len=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
-  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
-   st('Mengunduh model… '+(len?Math.round(got/len*100)+'%':(got/1e6|0)+' MB'),len?got/len:null)}
-  buf=await new Blob(parts).arrayBuffer();
-  if(cache)try{await cache.put(MODEL,new Response(buf))}catch(e){}
- }
- st('Menyiapkan model…');await tick();
- const mk=ep=>ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:[ep||'wasm'],graphOptimizationLevel:'basic',enableCpuMemArena:false,enableMemPattern:false});
- if(GPU&&navigator.gpu){try{session=await mk('webgpu');EP='GPU'}catch(e){console.warn(e)}}
- if(!session){try{session=await mk();EP=THR+' thread'}catch(e){console.warn(e);if(ort.env.wasm.proxy){ort.env.wasm.proxy=false;try{session=await mk();EP=THR+' thread'}catch(e2){console.warn(e2)}}}}
- buf=null;
- if(!session)throw new Error('Model gagal dijalankan di browser ini');
-}
-// ===== Demux MP4/MOV: ambil frame AAC langsung dari file, decode per potongan (hemat memori, aman untuk video berjam-jam)
-const tp=n=>String.fromCharCode(n>>>24,n>>16&255,n>>8&255,n&255);
-function*boxes(d,s,e){while(s+8<=e){let z=d.getUint32(s),h=8;const t=tp(d.getUint32(s+4));if(z===1){z=Number(d.getBigUint64(s+8));h=16}else if(z===0)z=e-s;if(z<h)return;yield{t,s:s+h,e:Math.min(s+z,e)};s+=z}}
-const kid=(d,b,t)=>{if(b)for(const x of boxes(d,b.s,b.e))if(x.t===t)return x};
-const nocodec=c=>{const e=new Error('Kodek audio video ini ('+c+') tidak bisa dibaca browser. Ubah dulu ke MP4 dengan audio AAC.');e.codec=true;return e};
-async function demux(f){
- let pos=0,mo=null;
- while(pos+8<=f.size){
-  const d=new DataView(await f.slice(pos,pos+16).arrayBuffer());
-  let z=d.getUint32(0),h=8;const t=tp(d.getUint32(4));
-  if(z===1&&d.byteLength>=16){z=Number(d.getBigUint64(8));h=16}else if(z===0)z=f.size-pos;
-  if(z<h)break;
-  if(t==='moov'){mo=[pos+h,pos+z];break}
-  pos+=z;
- }
- if(!mo){const e=new Error('NOMP4');e.nomp4=true;throw e}
- const dv=new DataView(await f.slice(mo[0],mo[1]).arrayBuffer()),root={s:0,e:dv.byteLength};
- let trak,mdia;
- for(const x of boxes(dv,root.s,root.e)){
-  if(x.t!=='trak')continue;
-  const m=kid(dv,x,'mdia'),hd=kid(dv,m,'hdlr');
-  if(hd&&tp(dv.getUint32(hd.s+8))==='soun'){trak=x;mdia=m;break}
- }
- if(!trak){const e=new Error('Video ini tidak punya suara (tidak ada trek audio).');e.noaudio=true;throw e}
- const mh=kid(dv,mdia,'mdhd'),rate=dv.getUint32(mh.s+(dv.getUint8(mh.s)===1?20:12));
- const stbl=kid(dv,kid(dv,mdia,'minf'),'stbl'),sd=kid(dv,stbl,'stsd');
- const es=sd.s+8,ee=Math.min(es+dv.getUint32(es),sd.e),ety=tp(dv.getUint32(es+4));
- if(ety!=='mp4a')throw nocodec(ety.trim());
- let p=-1;for(let i=es+8;i+4<=ee;i++)if(dv.getUint32(i)===0x65736473){p=i+8;break}
- if(p<0)throw nocodec('mp4a');
- const desc=()=>{const tag=dv.getUint8(p++);let len=0,b;do{b=dv.getUint8(p++);len=len<<7|b&127}while(b&128);return tag};
- if(desc()!==3)throw nocodec('mp4a');
- p+=2;const fl=dv.getUint8(p++);if(fl&128)p+=2;if(fl&64)p+=dv.getUint8(p)+1;if(fl&32)p+=2;
- if(desc()!==4)throw nocodec('mp4a');
- const oti=dv.getUint8(p);p+=13;
- if(oti!==0x40&&oti!==0x66&&oti!==0x67&&oti!==0x68)throw nocodec('0x'+oti.toString(16));
- if(desc()!==5)throw nocodec('mp4a');
- const b0=dv.getUint8(p),b1=dv.getUint8(p+1);
- let ot=b0>>3;const fi=((b0&7)<<1)|(b1>>7),ch=(b1>>3)&15;
- if(ot===31||fi>12||ch<1||ch>7)throw nocodec('AAC '+ot);
- const sbr=ot===5||ot===29;if(sbr)ot=2;
- const zs=kid(dv,stbl,'stsz'),nF=dv.getUint32(zs.s+8),uni=dv.getUint32(zs.s+4),sz=new Uint32Array(nF);
- for(let i=0;i<nF;i++)sz[i]=uni||dv.getUint32(zs.s+12+i*4);
- const sc=kid(dv,stbl,'stsc'),nSc=dv.getUint32(sc.s+4),first=[],per=[];
- for(let i=0;i<nSc;i++){first.push(dv.getUint32(sc.s+8+i*12));per.push(dv.getUint32(sc.s+12+i*12))}
- let co=kid(dv,stbl,'stco'),c64=false;if(!co){co=kid(dv,stbl,'co64');c64=true}
- const nC=dv.getUint32(co.s+4),off=new Float64Array(nF);
- let si=0,ei=0;
- for(let c=0;c<nC&&si<nF;c++){
-  while(ei+1<nSc&&first[ei+1]<=c+1)ei++;
-  let o=c64?Number(dv.getBigUint64(co.s+8+c*8)):dv.getUint32(co.s+8+c*4);
-  for(let k=0;k<per[ei]&&si<nF;k++){off[si]=o;o+=sz[si];si++}
- }
- if(si<nF||!nF){const e=new Error('Struktur MP4 tidak didukung (fragmented).');e.codec=true;throw e}
- let skip=0;const el=kid(dv,kid(dv,trak,'edts'),'elst');
- if(el){const v=dv.getUint8(el.s),n=dv.getUint32(el.s+4);let q=el.s+8;for(let i=0;i<n;i++){const mt=v?Number(dv.getBigInt64(q+8)):dv.getInt32(q+4);q+=v?20:12;if(mt>=0){skip=mt;break}}}
- return{f,nF,sz,off,rate,ot,fi,ch,skip,spf:sbr?2048:1024};
-}
-// frame AAC [a,b) -> aliran ADTS (bisa didecode decodeAudioData)
-async function adtsRange(m,a,b){
- let tot=0;for(let i=a;i<b;i++)tot+=m.sz[i]+7;
- const out=new Uint8Array(tot);let w=0,i=a;
- while(i<b){
-  let j=i,end=m.off[i]+m.sz[i];
-  while(j+1<b&&m.off[j+1]===end){j++;end+=m.sz[j]}
-  const raw=new Uint8Array(await m.f.slice(m.off[i],end).arrayBuffer());let r=0;
-  for(let k=i;k<=j;k++){
-   const n=m.sz[k],L=n+7;
-   out[w]=255;out[w+1]=241;out[w+2]=((m.ot-1)<<6)|(m.fi<<2)|(m.ch>>2);out[w+3]=((m.ch&3)<<6)|(L>>11);out[w+4]=(L>>3)&255;out[w+5]=((L&7)<<5)|31;out[w+6]=252;
-   out.set(raw.subarray(r,r+n),w+7);w+=L;r+=n;
+MODELS.forEach(function (m) {
+  var o = document.createElement("option");
+  o.value = m.id;
+  o.textContent = m.label + " — " + m.bytesLabel;
+  modelEl.appendChild(o);
+});
+function paintDetail() { $("detail").textContent = currentModel().note; }
+modelEl.onchange = function () { paintDetail(); markStale(); };
+threadEl.onchange = markStale;
+paintDetail();
+paintIso();
+
+function markStale() {
+  var key = currentModel().id + ":" + threadEl.value;
+  if (loadedKey && loadedKey !== key) {
+    $("run").disabled = true;
+    setStatus("Model atau thread berubah. Tekan Siapkan lagi (Worker lama dilepas supaya jumlah thread WASM benar-benar baru).");
   }
-  i=j+1;
- }
- return out;
 }
-const CL=()=>CF*mp.spf*SR/mp.rate,fpos=f=>Math.round(f*mp.spf*SR/mp.rate);
-async function decodeChunk(k){
- const f0=k*CF,f1=Math.min(mp.nF,f0+CF),g0=Math.max(0,f0-OV),st0=fpos(f0),n=fpos(f1)-st0,drop=fpos(f0)-fpos(g0);
- let ab;
- try{ab=await ctx.decodeAudioData((await adtsRange(mp,g0,f1)).buffer)}
- catch(e){throw new Error('Gagal membaca potongan audio ('+(e&&e.message||e)+')')}
- const nc=ab.numberOfChannels,g=i=>ab.getChannelData(Math.min(i,nc-1)),l=new Float32Array(n),r=new Float32Array(n);
- l.set(g(0).subarray(drop,drop+n));r.set(g(1).subarray(drop,drop+n));
- if(nc>=3){const c=g(2);for(let i=0,m=Math.min(n,c.length-drop);i<m;i++){l[i]+=.707*c[drop+i];r[i]+=.707*c[drop+i]}}
- return{st:st0,l,r};
+function setBusy(v) {
+  busy = v;
+  $("prep").disabled = v || !pcm;
+  $("run").disabled = v || !loadedKey || loadedKey !== currentModel().id + ":" + threadEl.value;
+  $("play").disabled = v || !last;
+  $("wav").disabled = v || !last;
+  $("drop").disabled = v || !worker;
+  fileEl.disabled = v;
+  modelEl.disabled = v;
+  threadEl.disabled = v;
 }
-function chunkAt(k){
- let p=chunks.get(k);
- if(!p){p=decodeChunk(k);chunks.set(k,p);p.catch(()=>chunks.delete(k))}
- return p;
+
+function waitOp(op) {
+  return new Promise(function (resolve, reject) {
+    pending = { op: op, resolve: resolve, reject: reject };
+  });
 }
-async function getPcm(s,len){
- const out=[new Float32Array(len),new Float32Array(len)];
- if(pcm){
-  const a=Math.max(0,s),b=Math.min(pcm[0].length,s+len);
-  if(b>a)for(let c=0;c<2;c++)out[c].set(pcm[c].subarray(a,b),a-s);
+function onWorkerMessage(ev) {
+  var m = ev.data;
+  if (!m) return;
+  if (m.op === "progress") { setStatus(m.msg); return; }
+  if (!pending) return;
+  if (m.op === "error") {
+    var err = new Error(m.message || "Worker gagal");
+    if (m.stack) err.stack = m.stack;
+    pending.reject(err);
+    pending = null;
+    return;
+  }
+  if (m.op === pending.op) { pending.resolve(m); pending = null; }
+}
+
+function killWorker() {
+  pending = null;
+  if (worker) {
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+    worker = null;
+  }
+  loadedKey = "";
+  prepInfo = null;
+}
+
+/* ----- baca 15 detik ----- */
+var tp = function (n) { return String.fromCharCode(n >>> 24, n >> 16 & 255, n >> 8 & 255, n & 255); };
+function boxes(d, s, e, fn) {
+  while (s + 8 <= e) {
+    var z = d.getUint32(s), h = 8, t = tp(d.getUint32(s + 4));
+    if (z === 1) { z = Number(d.getBigUint64(s + 8)); h = 16; }
+    else if (z === 0) z = e - s;
+    if (z < h) return;
+    fn(t, s + h, Math.min(s + z, e));
+    s += z;
+  }
+}
+function kid(d, b, t) {
+  if (!b) return null;
+  var hit = null;
+  boxes(d, b.s, b.e, function (tt, s, e) { if (tt === t && !hit) hit = { s: s, e: e }; });
+  return hit;
+}
+async function demux(f) {
+  var pos = 0, mo = null;
+  while (pos + 8 <= f.size) {
+    var d = new DataView(await f.slice(pos, pos + 16).arrayBuffer());
+    var z = d.getUint32(0), h = 8, t = tp(d.getUint32(4));
+    if (z === 1 && d.byteLength >= 16) { z = Number(d.getBigUint64(8)); h = 16; }
+    else if (z === 0) z = f.size - pos;
+    if (z < h) break;
+    if (t === "moov") { mo = [pos + h, pos + z]; break; }
+    pos += z;
+  }
+  if (!mo) { var e = new Error("NOMP4"); e.nomp4 = true; throw e; }
+  var dv = new DataView(await f.slice(mo[0], mo[1]).arrayBuffer());
+  var trak = null, mdia = null;
+  boxes(dv, 0, dv.byteLength, function (tt, s, e) {
+    if (tt !== "trak" || trak) return;
+    var box = { s: s, e: e };
+    var m = kid(dv, box, "mdia"), hd = kid(dv, m, "hdlr");
+    if (hd && tp(dv.getUint32(hd.s + 8)) === "soun") { trak = box; mdia = m; }
+  });
+  if (!trak) { var ea = new Error("Berkas ini tidak punya trek audio."); ea.noaudio = true; throw ea; }
+  var mh = kid(dv, mdia, "mdhd");
+  var rate = dv.getUint32(mh.s + (dv.getUint8(mh.s) === 1 ? 20 : 12));
+  var minf = kid(dv, mdia, "minf");
+  var stbl = kid(dv, minf, "stbl"), sd = kid(dv, stbl, "stsd");
+  var es = sd.s + 8, ee = Math.min(es + dv.getUint32(es), sd.e), ety = tp(dv.getUint32(es + 4));
+  if (ety !== "mp4a") throw new Error("Kodek audio '" + ety.trim() + "' tidak didukung. Butuh AAC di MP4/MOV, atau berkas pendek di bawah 40 MB.");
+  var p = -1;
+  for (var i = es + 8; i + 4 <= ee; i++) if (dv.getUint32(i) === 0x65736473) { p = i + 8; break; }
+  if (p < 0) throw new Error("Deskripsi AAC (esds) tidak ketemu.");
+  function desc() {
+    var tag = dv.getUint8(p++), len = 0, b;
+    do { b = dv.getUint8(p++); len = (len << 7) | (b & 127); } while (b & 128);
+    return tag;
+  }
+  if (desc() !== 3) throw new Error("Struktur AAC tidak dikenali.");
+  p += 2;
+  var fl = dv.getUint8(p++);
+  if (fl & 128) p += 2;
+  if (fl & 64) p += dv.getUint8(p) + 1;
+  if (fl & 32) p += 2;
+  if (desc() !== 4) throw new Error("Struktur AAC tidak dikenali.");
+  var oti = dv.getUint8(p); p += 13;
+  if (oti !== 0x40 && oti !== 0x66 && oti !== 0x67 && oti !== 0x68) throw new Error("Audio ini bukan AAC (object type 0x" + oti.toString(16) + ").");
+  if (desc() !== 5) throw new Error("AudioSpecificConfig tidak ketemu.");
+  var b0 = dv.getUint8(p), b1 = dv.getUint8(p + 1);
+  var ot = b0 >> 3, fi = ((b0 & 7) << 1) | (b1 >> 7), ch = (b1 >> 3) & 15;
+  if (ot === 31 || fi > 12 || ch < 1 || ch > 7) throw new Error("Profil AAC ini tidak didukung.");
+  var sbr = ot === 5 || ot === 29;
+  if (sbr) ot = 2;
+  var zs = kid(dv, stbl, "stsz"), nF = dv.getUint32(zs.s + 8), uni = dv.getUint32(zs.s + 4);
+  var sz = new Uint32Array(nF);
+  for (var j = 0; j < nF; j++) sz[j] = uni || dv.getUint32(zs.s + 12 + j * 4);
+  var sc = kid(dv, stbl, "stsc"), nSc = dv.getUint32(sc.s + 4), first = [], per = [];
+  for (var c = 0; c < nSc; c++) { first.push(dv.getUint32(sc.s + 8 + c * 12)); per.push(dv.getUint32(sc.s + 12 + c * 12)); }
+  var co = kid(dv, stbl, "stco"), c64 = false;
+  if (!co) { co = kid(dv, stbl, "co64"); c64 = true; }
+  if (!co) throw new Error("Tabel offset sampel MP4 tidak ketemu.");
+  var nC = dv.getUint32(co.s + 4), off = new Float64Array(nF), si = 0, ei = 0;
+  for (var chunk = 0; chunk < nC && si < nF; chunk++) {
+    while (ei + 1 < nSc && first[ei + 1] <= chunk + 1) ei++;
+    var o = c64 ? Number(dv.getBigUint64(co.s + 8 + chunk * 8)) : dv.getUint32(co.s + 8 + chunk * 4);
+    for (var k = 0; k < per[ei] && si < nF; k++) { off[si] = o; o += sz[si]; si++; }
+  }
+  if (si < nF || !nF) throw new Error("MP4 terfragmentasi belum didukung. Ekspor ulang sebagai MP4 biasa.");
+  var skip = 0, edts = kid(dv, trak, "edts"), el = kid(dv, edts, "elst");
+  if (el) {
+    var v = dv.getUint8(el.s), n = dv.getUint32(el.s + 4), q = el.s + 8;
+    for (var e2 = 0; e2 < n; e2++) {
+      var mt = v ? Number(dv.getBigInt64(q + 8)) : dv.getInt32(q + 4);
+      q += v ? 20 : 12;
+      if (mt >= 0) { skip = mt; break; }
+    }
+  }
+  if (!rate) throw new Error("Skala waktu trek audio nol.");
+  return { f: f, nF: nF, sz: sz, off: off, rate: rate, ot: ot, fi: fi, ch: ch, skip: skip, spf: sbr ? 2048 : 1024 };
+}
+async function adtsRange(m, a, b) {
+  var tot = 0, i;
+  for (i = a; i < b; i++) tot += m.sz[i] + 7;
+  var out = new Uint8Array(tot), w = 0;
+  i = a;
+  while (i < b) {
+    var j = i, end = m.off[i] + m.sz[i];
+    while (j + 1 < b && m.off[j + 1] === end) { j++; end += m.sz[j]; }
+    var raw = new Uint8Array(await m.f.slice(m.off[i], end).arrayBuffer()), r = 0;
+    for (var k = i; k <= j; k++) {
+      var n = m.sz[k], L = n + 7;
+      out[w] = 255; out[w + 1] = 241;
+      out[w + 2] = ((m.ot - 1) << 6) | (m.fi << 2) | (m.ch >> 2);
+      out[w + 3] = ((m.ch & 3) << 6) | (L >> 11);
+      out[w + 4] = (L >> 3) & 255;
+      out[w + 5] = ((L & 7) << 5) | 31;
+      out[w + 6] = 252;
+      out.set(raw.subarray(r, r + n), w + 7);
+      w += L; r += n;
+    }
+    i = j + 1;
+  }
   return out;
- }
- s+=skipN;const cl=CL(),nCh=Math.ceil(mp.nF/CF);
- for(let k=Math.max(0,Math.floor(s/cl));k<nCh&&k*cl<s+len;k++){
-  const c=await chunkAt(k),a=Math.max(s,c.st),b=Math.min(s+len,c.st+c.l.length);
-  if(b>a){out[0].set(c.l.subarray(a-c.st,b-c.st),a-s);out[1].set(c.r.subarray(a-c.st,b-c.st),a-s)}
- }
- return out;
 }
-function evict(cur){
- if(!mp)return;
- const kc=Math.floor((cur*GEN+skipN)/CL());
- for(const k of [...chunks.keys()])if(k<kc-1)chunks.delete(k);
+function resampleChannel(src, from, to) {
+  var n = Math.round(src.length * to / from), out = new Float32Array(n), scale = from / to;
+  for (var i = 0; i < n; i++) {
+    var x = i * scale, i0 = Math.floor(x), fr = x - i0;
+    var a0 = src[Math.min(i0, src.length - 1)];
+    var b0 = src[Math.min(i0 + 1, src.length - 1)];
+    out[i] = a0 + (b0 - a0) * fr;
+  }
+  return out;
 }
-async function prepare(){
- if(ready)return;
- if(!session)await loadModel();
- st('Membaca audio video…');await tick();
- mp=null;pcm=null;skipN=0;chunks.clear();
- let derr=null;
- try{mp=await demux(file)}catch(e){if(e.noaudio)throw e;derr=e;console.warn('demux',e)}
- if(mp){
-  skipN=Math.round(mp.skip*SR/mp.rate);
-  nseg=Math.max(1,Math.ceil((mp.nF*mp.spf*SR/mp.rate-skipN)/GEN));
- }else{
-  let ab;
-  try{ab=await ctx.decodeAudioData(await file.arrayBuffer())}
-  catch(e){throw derr&&derr.codec?derr:new Error('Browser tidak bisa membaca audio video ini. Coba video MP4 dengan audio AAC.')}
-  pcm=[ab.getChannelData(0),ab.getChannelData(ab.numberOfChannels>1?1:0)];
-  nseg=Math.ceil(pcm[0].length/GEN);
- }
- ready=true;
+function wrapResampled(audio) {
+  var to = SR, from = audio.sampleRate, chans = [];
+  for (var c = 0; c < audio.numberOfChannels; c++) chans.push(resampleChannel(audio.getChannelData(c), from, to));
+  return {
+    numberOfChannels: chans.length,
+    length: chans[0].length,
+    sampleRate: to,
+    _resampled: true,
+    getChannelData: function (i) { return chans[i]; }
+  };
+}
+async function decodeTo44100(buf) {
+  var bytes = buf instanceof ArrayBuffer ? buf : buf.buffer;
+  try {
+    var ctx = new OfflineAudioContext(2, 1, SR);
+    var audio = await ctx.decodeAudioData(bytes.slice(0));
+    if (audio.sampleRate === SR) return audio;
+  } catch (e1) {
+    try {
+      var ctx2 = new OfflineAudioContext(2, 1, 48000);
+      var audio2 = await ctx2.decodeAudioData(bytes.slice(0));
+      if (audio2.sampleRate === SR) return audio2;
+      return wrapResampled(audio2);
+    } catch (e2) {
+      throw new Error("Browser tidak bisa membaca audio ini. " + (e2 && e2.message || e2));
+    }
+  }
+  return wrapResampled(await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.slice(0)));
+}
+function stereo(audio) {
+  var L = audio.getChannelData(0);
+  var R = audio.numberOfChannels > 1 ? audio.getChannelData(1) : L;
+  return [L, R];
+}
+async function extract15(file) {
+  var mp = null, demuxErr = null;
+  try { mp = await demux(file); }
+  catch (e) { if (e.noaudio) throw e; demuxErr = e; }
+  if (mp) {
+    var frameDur = mp.spf / mp.rate;
+    var skipSec = mp.skip / mp.rate;
+    var playable = mp.nF * frameDur - Math.max(0, skipSec);
+    if (playable < START + USEFUL - 0.02) {
+      throw new Error("Audio lebih pendek dari 1 menit 15 detik (sekitar " + num(Math.max(0, playable), 2) + " detik). Potongan menit ke-1 tidak ada.");
+    }
+    var want0 = Math.max(0, skipSec) + START;
+    var want1 = want0 + USEFUL;
+    var f0 = Math.max(0, Math.floor(want0 / frameDur) - 8);
+    var f1 = Math.min(mp.nF, Math.ceil((want1 + 1) / frameDur) + 1);
+    setStatus("Mengambil bingkai AAC…");
+    var adts = await adtsRange(mp, f0, f1);
+    var audio = await decodeTo44100(adts.buffer);
+    var ch = stereo(audio);
+    var i0 = Math.round((want0 - f0 * frameDur) * SR);
+    if (i0 < 0 || i0 + NEED > ch[0].length) {
+      throw new Error("Gagal memotong tepat 15 detik (awal " + i0 + ", panjang decode " + ch[0].length + " sampel). Coba MP4 dengan AAC-LC biasa.");
+    }
+    var note = "MP4/MOV AAC. Potongan kira-kira detik " + num(want0, 2) + "–" + num(want1, 2) + " pada garis waktu media (skala " + mp.rate + ", " + mp.spf + " sampel/bingkai, priming beberapa bingkai).";
+    if (mp.rate !== SR) note += " Browser mengubahnya ke 44.100 Hz.";
+    if (audio._resampled) note += " Diubah linear karena AudioContext menolak 44.100 Hz.";
+    return { l: ch[0].slice(i0, i0 + NEED), r: ch[1].slice(i0, i0 + NEED), note: note };
+  }
+  if (file.size > MAX_FULL) {
+    throw new Error("Berkas " + mb(file.size) + " dan bukan MP4/MOV AAC yang bisa dipotong, jadi tidak dimuat utuh. Pilih MP4/MOV, atau berkas di bawah 40 MB. " + (demuxErr && demuxErr.message && demuxErr.message !== "NOMP4" ? demuxErr.message : ""));
+  }
+  setStatus("Membaca seluruh berkas…");
+  var whole = await decodeTo44100(await file.arrayBuffer());
+  var st = stereo(whole);
+  var dur = st[0].length / SR;
+  if (dur < START + USEFUL - 0.05) {
+    throw new Error("Berkas lebih pendek dari 1 menit 15 detik (setelah decode " + num(dur, 2) + " detik).");
+  }
+  var note2 = "Bukan MP4: berkas di bawah 40 MB di-decode utuh, lalu dipotong detik 60–75 pada 44.100 Hz.";
+  if (whole._resampled) note2 += " Diubah linear ke 44.100 Hz.";
+  else note2 += " Jika aslinya bukan 44.100 Hz, browser yang mengubahnya.";
+  return { l: st[0].slice(START * SR, START * SR + NEED), r: st[1].slice(START * SR, START * SR + NEED), note: note2 };
 }
 
-const curSeg=()=>Math.min(nseg-1,Math.floor(video.currentTime*SR/GEN));
-async function loop(){
- if(busy)return;busy=true;
- try{while(on){
-  const cur=curSeg();let j=-1;
-  for(let i=cur;i<Math.min(cur+LA,nseg);i++)if(!segs.has(i)){j=i;break}
-  if(j<0){await sleep(200);continue}
-  const t0=performance.now();await compute(j);const d=(performance.now()-t0)/1000;
-  st('Aktif ('+EP+'). '+d.toFixed(1).replace('.',',')+' dtk untuk memproses 5,8 dtk audio'+(d>5.7?'. Lebih lambat dari pemutaran.':'. Cukup cepat.')+' [STFT '+(TM[0]/1e3).toFixed(1)+' + model '+(TM[1]/1e3).toFixed(1)+' + ISTFT '+(TM[2]/1e3).toFixed(1)+' dtk]',(j+1)/nseg);
-  for(const k of [...segs.keys()])if(k<cur-2)segs.delete(k);evict(cur);
- }}catch(e){fail(e);on=false;tg.checked=false;video.muted=false}
- busy=false;
+async function sha256(buf) {
+  var d = await crypto.subtle.digest("SHA-256", buf);
+  var u = new Uint8Array(d), s = "";
+  for (var i = 0; i < u.length; i++) s += u[i].toString(16).padStart(2, "0");
+  return s;
 }
-function sched(i){
- const s=segs.get(i),b=ctx.createBuffer(2,GEN,SR);b.copyToChannel(s.l,0);b.copyToChannel(s.r,1);
- let w=anchor.c+i*GEN/SR-anchor.m,off=0;
- if(w<anchor.c){off=anchor.c-w;w=anchor.c}
- if(off>=GEN/SR)return;
- const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(w,off);
- srcs.push(src);src.onended=()=>{srcs=srcs.filter(x=>x!==src)};
+async function fetchPart(part) {
+  var cache = self.caches ? await caches.open("pemutar-fase1-v1") : null;
+  var buf = null;
+  if (cache) {
+    var hit = await cache.match(part.url);
+    if (hit) { buf = await hit.arrayBuffer(); setStatus("Cache: " + part.label); }
+  }
+  if (!buf) {
+    var res = await fetch(part.url);
+    if (!res.ok) throw new Error("Unduh gagal HTTP " + res.status + " untuk " + part.label);
+    var len = +res.headers.get("content-length") || part.bytes;
+    if (!res.body || !res.body.getReader) {
+      buf = await res.arrayBuffer();
+    } else {
+      var rd = res.body.getReader(), parts = [], got = 0;
+      for (;;) {
+        var step = await rd.read();
+        if (step.done) break;
+        parts.push(step.value);
+        got += step.value.byteLength;
+        setStatus("Mengunduh " + part.label + "… " + (len ? Math.round(got / len * 100) + "%" : mb(got)));
+        setBar(len ? got / len : null);
+      }
+      buf = await new Blob(parts).arrayBuffer();
+    }
+    if (cache) { try { await cache.put(part.url, new Response(buf.slice(0))); } catch (e) {} }
+  }
+  setStatus("Memeriksa SHA-256 " + part.label + "…");
+  setBar(null);
+  var sha = await sha256(buf);
+  return { role: part.role, label: part.label, buf: buf, size: buf.byteLength, sizeOk: buf.byteLength === part.bytes, hashOk: sha === part.sha256, sha: sha, expect: part.bytes };
 }
-function stopAudio(){anchor=null;srcs.forEach(s=>{s.onended=null;try{s.stop()}catch(e){}});srcs=[]}
-function startAudio(){
- stopAudio();const cur=curSeg();if(!segs.has(cur))return;
- const now=ctx.currentTime+.08;anchor={c:now,m:video.currentTime+.08};lastSync=performance.now();
- nxt=cur;while(nxt<nseg&&segs.has(nxt))sched(nxt++);
-}
-function pump(){
- if(!on||!ready)return;
- const cur=curSeg(),has=segs.has(cur),playing=!video.paused&&!video.ended;
- if(playing&&!has){autoPaused=true;video.pause();stopAudio();ov('Menyiapkan audio tanpa musik…');return}
- if(!playing&&autoPaused&&has&&segs.has(Math.min(cur+1,nseg-1))&&wantPlay){autoPaused=false;ov('');video.play().catch(()=>{});return}
- if(!playing)return;
- if(!anchor){startAudio();return}
- const exp=anchor.m+ctx.currentTime-anchor.c;
- if(Math.abs(video.currentTime-exp)>.3&&performance.now()-lastSync>2000){startAudio();return}
- while(nxt<nseg&&segs.has(nxt))sched(nxt++);
-}
-setInterval(pump,200);
 
-video.onpause=()=>{if(!autoPaused)wantPlay=false;stopAudio()};
-video.onplay=()=>{wantPlay=true;autoPaused=false;if(ctx)ctx.resume()};
-video.onseeking=stopAudio;video.onended=stopAudio;
+async function readMem() {
+  if (performance.measureUserAgentSpecificMemory) {
+    try {
+      var m = await performance.measureUserAgentSpecificMemory();
+      return { kind: "terukur", bytes: m.bytes, note: "measureUserAgentSpecificMemory" };
+    } catch (e) {
+      /* lanjut ke perkiraan lain */
+    }
+  }
+  if (performance.memory && performance.memory.usedJSHeapSize) {
+    return { kind: "heap Chromium", bytes: performance.memory.usedJSHeapSize, note: "usedJSHeapSize, bukan puncak pasti" };
+  }
+  return { kind: "tidak tersedia", bytes: null, note: "performance.memory tidak ada di browser ini" };
+}
 
-$('#file').onchange=e=>{
- const f=e.target.files[0];if(!f)return;
- if(on){tg.checked=false;tg.onchange()}
- file=f;ready=false;pcm=null;mp=null;chunks.clear();segs.clear();stopAudio();
- video.src=URL.createObjectURL(f);video.muted=false;
- if(!ctx){const AC=self.AudioContext||self.webkitAudioContext;try{ctx=new AC({sampleRate:SR})}catch(e){ctx=new AC()}}
- if(ctx.sampleRate!==SR){st('Browser ini belum mendukung audio 44,1 kHz.');return}
- tg.disabled=false;
- st(f.size>250e6?'Video besar (>250 MB), proses bisa berat di HP.':'Siap. Aktifkan "Hilangkan musik".');
+fileEl.onchange = async function () {
+  var f = fileEl.files && fileEl.files[0];
+  if (!f) return;
+  setErr(""); setWarn("");
+  last = null; rows = []; renderRows();
+  pcm = null; setBusy(false);
+  $("fileinfo").textContent = f.name + " · " + mb(f.size);
+  setBusy(true);
+  try {
+    pcm = await extract15(f);
+    if (pcm.l.length !== NEED || pcm.r.length !== NEED) throw new Error("Panjang potongan bukan 15 detik.");
+    $("fileinfo").textContent = f.name + " · " + mb(f.size) + ". " + pcm.note + " Sampel uji: " + pcm.l.length + " (stereo, 44.100 Hz).";
+    setStatus("15 detik siap. Pilih model, lalu Siapkan. Model berat (Kim) bisa beberapa menit di iPhone — jalankan satu model saja.");
+    setBar(1);
+  } catch (e) {
+    console.error(e);
+    setErr(e);
+    setStatus("Potongan gagal diambil.");
+    $("fileinfo").textContent = f.name + " · gagal.";
+  }
+  setBusy(false);
 };
-tg.onchange=async()=>{
- if(tg.checked){
-  ctx.resume();tg.disabled=true;
-  try{await prepare()}catch(e){fail(e);tg.checked=false;tg.disabled=false;return}
-  tg.disabled=false;on=true;video.muted=true;st('Aktif. Audio diproses di perangkat ini.');loop();
- }else{
-  on=false;stopAudio();video.muted=false;ov('');
-  const resume=autoPaused&&wantPlay;autoPaused=false;
-  if(resume)video.play().catch(()=>{});
-  st('Nonaktif.');
- }
+
+$("prep").onclick = async function () {
+  if (!pcm || busy) return;
+  setErr(""); setWarn("");
+  setBusy(true);
+  rows = []; last = null; renderRows();
+  var model = currentModel();
+  var threads = +threadEl.value;
+  try {
+    killWorker();
+    worker = new Worker("worker.js");
+    worker.onmessage = onWorkerMessage;
+    worker.onerror = function (e) {
+      if (pending) {
+        pending.reject(new Error("Worker berhenti: " + (e.message || "skrip gagal dimuat") + (e.filename ? " (" + e.filename + ")" : "")));
+        pending = null;
+      } else setErr(new Error(e.message || "Worker gagal"));
+    };
+    setStatus("Memeriksa DSP di dalam Worker…");
+    var boot = waitOp("inited");
+    worker.postMessage({ op: "init", threads: threads });
+    var booted = await boot;
+    var checks = [];
+    var total = 0;
+    for (var i = 0; i < model.parts.length; i++) {
+      var got = await fetchPart(model.parts[i]);
+      total += got.size;
+      if (!got.sizeOk) checks.push(got.label + ": ukuran " + got.size + " byte, yang diverifikasi " + got.expect + " byte.");
+      if (!got.hashOk) checks.push(got.label + ": SHA-256 tidak cocok (" + got.sha.slice(0, 16) + "…).");
+      model.parts[i]._got = got;
+    }
+    if (checks.length) setWarn("Peringatan unduhan (uji tetap dijalankan):\n" + checks.join("\n"));
+    setStatus("Membuat sesi ONNX di Worker (" + threads + " thread diminta)…");
+    setBar(null);
+    var parts = [];
+    var transfer = [];
+    for (var j = 0; j < model.parts.length; j++) {
+      var copy = model.parts[j]._got.buf.slice(0);
+      parts.push({ role: model.parts[j].role, buf: copy });
+      transfer.push(copy);
+      model.parts[j]._got.buf = null;
+    }
+    var loadedP = waitOp("loaded");
+    worker.postMessage({ op: "load", kind: model.kind, cfg: model.cfg || null, parts: parts }, transfer);
+    var loaded = await loadedP;
+    loadedKey = model.id + ":" + threads;
+    prepInfo = { model: model, total: total, loaded: loaded, dsp: booted.dsp, boot: booted };
+    $("meta").textContent = ringkas(prepInfo, null);
+    setStatus("Model siap. Thread aktif menurut Worker: " + loaded.envThreads + " (diminta " + loaded.requested + "). Tekan Uji 3 kali.");
+    setBar(1);
+  } catch (e) {
+    console.error(e);
+    setErr(e);
+    setStatus("Siapkan gagal. Model tetap tidak dipakai.");
+    killWorker();
+  }
+  setBusy(false);
 };
+
+function ringkas(info, mem) {
+  var L = info.loaded;
+  var lines = [
+    "Model: " + info.model.label + ".",
+    "Ukuran terunduh: " + info.total + " byte (" + mb(info.total) + ").",
+    "Waktu muat sesi ORT: " + sec(L.loadMs) + " (tidak masuk RTF).",
+    "Thread diminta " + L.requested + ", ort.env.wasm.numThreads setelah sesi " + L.envThreads + ", hardwareConcurrency " + L.hw + ".",
+    "crossOriginIsolated: " + (L.isolated ? "ya" : "tidak") + ". SharedArrayBuffer: " + (L.sab ? "ya" : "tidak") + ".",
+    "Masukan sesi: " + L.inputs.map(function (x) { return x.role + " " + x.input + " → " + x.output; }).join("; ") + ".",
+    "DSP: " + info.dsp + "."
+  ];
+  if (mem) lines.push("Memori halaman: " + (mem.bytes == null ? "tidak tersedia" : mb(mem.bytes) + " (" + mem.note + ")") + ".");
+  return lines.join(" ");
+}
+
+function rtfClass(rtf) {
+  if (rtf < 0.6) return "ok";
+  if (rtf <= 1) return "mid";
+  return "bad";
+}
+function renderRows() {
+  var tb = $("rows");
+  tb.textContent = "";
+  rows.forEach(function (r) {
+    var tr = document.createElement("tr");
+    var cells = [
+      String(r.run),
+      num(r.rtf, 3),
+      sec(r.totalMs),
+      sec(r.stftMs),
+      sec(r.vocalMs),
+      r.accMs ? sec(r.accMs) : "—",
+      sec(r.istftMs),
+      String(r.envThreads)
+    ];
+    cells.forEach(function (text, idx) {
+      var td = document.createElement("td");
+      td.textContent = text;
+      if (idx === 1) td.className = rtfClass(r.rtf);
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+}
+
+$("run").onclick = async function () {
+  if (!pcm || !worker || busy) return;
+  if (loadedKey !== currentModel().id + ":" + threadEl.value) { markStale(); return; }
+  setErr("");
+  setBusy(true);
+  rows = []; last = null; renderRows();
+  try {
+    var memBefore = await readMem();
+    var memPeak = memBefore.bytes || 0;
+    for (var i = 1; i <= 3; i++) {
+      setStatus("Jalan " + i + " dari 3…");
+      setBar(i / 3);
+      var l = pcm.l.slice(0);
+      var r = pcm.r.slice(0);
+      var p = waitOp("result");
+      worker.postMessage({ op: "run", run: i, usefulSec: USEFUL, l: l, r: r }, [l.buffer, r.buffer]);
+      var res = await p;
+      var mem = await readMem();
+      if (mem.bytes != null && mem.bytes > memPeak) memPeak = mem.bytes;
+      res.mem = mem;
+      for (var old = 0; old < rows.length; old++) { rows[old].l = null; rows[old].r = null; }
+      rows.push(res);
+      last = { l: res.l, r: res.r };
+      renderRows();
+      var extra = "Bingkai STFT " + res.frames + (res.splits ? ", split " + res.splits + ", padding " + res.padFrames + " bingkai" : ", potongan MDX " + res.chunks) + ". Keluaran " + res.outSamples + " dari " + res.inSamples + " sampel. Perkiraan buffer JS " + mb(res.peakBytes) + " (bukan heap WASM).";
+      $("meta").textContent = ringkas(prepInfo, { bytes: memPeak, note: (mem.note || "") + "; puncak selama 3 jalan" }) + " " + extra;
+    }
+    var worst = rows[0].rtf;
+    rows.forEach(function (row) { if (row.rtf > worst) worst = row.rtf; });
+    setStatus("Selesai 3 jalan. RTF tertinggi " + num(worst, 3) + ". Putar atau unduh WAV jalan terakhir. Lepas model sebelum mencoba model lain.");
+    setBar(1);
+  } catch (e) {
+    console.error(e);
+    setErr(e);
+    setStatus("Uji berhenti karena error. Jalan yang sudah masuk tabel tetap bisa dilihat.");
+  }
+  setBusy(false);
+};
+
+$("play").onclick = function () {
+  if (!last) return;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!playCtx) playCtx = new AC();
+  playCtx.resume();
+  var n = last.l.length;
+  var buf = playCtx.createBuffer(2, n, SR);
+  buf.copyToChannel(last.l, 0);
+  buf.copyToChannel(last.r, 1);
+  var src = playCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(playCtx.destination);
+  src.start();
+  setStatus("Memutar vokal 15 detik (jalan terakhir).");
+};
+
+$("wav").onclick = function () {
+  if (!last) return;
+  var l = last.l, r = last.r, n = l.length;
+  var ab = new ArrayBuffer(44 + n * 4);
+  var v = new DataView(ab);
+  function ws(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+  ws(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); ws(8, "WAVE");
+  ws(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 2, true); v.setUint32(24, SR, true);
+  v.setUint32(28, SR * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
+  ws(36, "data"); v.setUint32(40, n * 4, true);
+  var o = 44;
+  for (var i = 0; i < n; i++) {
+    var a = Math.max(-1, Math.min(1, l[i])), b = Math.max(-1, Math.min(1, r[i]));
+    v.setInt16(o, a < 0 ? a * 0x8000 : a * 0x7fff, true); o += 2;
+    v.setInt16(o, b < 0 ? b * 0x8000 : b * 0x7fff, true); o += 2;
+  }
+  var blob = new Blob([ab], { type: "audio/wav" });
+  var ael = document.createElement("a");
+  ael.href = URL.createObjectURL(blob);
+  ael.download = "vokal-15dtk-" + currentModel().id + ".wav";
+  ael.click();
+  setTimeout(function () { URL.revokeObjectURL(ael.href); }, 4000);
+};
+
+$("drop").onclick = function () {
+  killWorker();
+  last = null;
+  setStatus("Model dilepas. Heap WASM ikut hilang bersama Worker.");
+  setBusy(false);
+  $("meta").textContent = "";
+};
+
+renderRows();
+setBusy(false);
+})();
 </script>
 </body>
 </html>
