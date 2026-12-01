@@ -174,25 +174,43 @@ function parseAdts(buffer) {
   for (const file of ['dsp.js', 'exporter.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js']) {
     command(process.execPath, ['--check', path.join(__dirname, '..', file)]);
   }
-  assert(html.includes('exporter.js?v=70') && html.includes('versi 7.0') && html.includes('zip.js?v=70'), 'cache-busted v7.0 assets/version not found');
+  assert(html.includes('exporter.js?v=80') && html.includes('versi 8.0') && html.includes('zip.js?v=80') && html.includes('worker.js?v=80'), 'cache-busted v8.0 assets/version not found');
   assert(!html.includes('mp4mux.js') && !html.includes('id="xtrack"'), 'legacy video-remux or instrumental-track UI remains');
   assert(!html.includes('trackMode') && !html.includes('originalGain') && !html.includes('accPieces'), 'legacy remix state remains in UI');
   assert(html.includes('id="xvgain"') && html.includes('id="xtrimStart"') && html.includes('id="xfadeIn"'), 'vocal output controls missing');
   assert(html.includes('id="batchStart"') && html.includes('ZipStore.create') && html.includes('batchPaused'), 'batch queue / pause / ZIP integration missing');
   assert(html.includes('MEMORY_FALLBACK_LIMIT = (IS_MOBILE ? 48 : 128) * 1024 * 1024'), 'device-aware memory fallback missing');
   assert(html.includes('MAX_FULL = (IS_MOBILE ? 24 : 40) * 1024 * 1024') && html.includes('MAX_HOLD = (IS_MOBILE ? 6 : 8) * 60 * SR'), 'device-aware non-MP4 limits missing');
-  assert(html.includes('function setupThreadOptions()') && html.includes('IS_MOBILE ? 2 : 4'), 'adaptive WASM thread policy missing');
+  assert(html.includes('function setupThreadOptions()') && html.includes('for (var t = 1; t <= 3; t++)') && html.includes('Pilihan 1, 2, dan 3'), '1/2/3 thread choices must always be available');
+  assert(html.includes('id="pcsel"') && html.includes('value="0">Tanpa pecah') && html.includes('Number.MAX_SAFE_INTEGER'), 'no-split processing result option missing');
+  assert(html.includes('PROCESS_SETTINGS_KEY') && html.includes('saveProcessSettings') && html.includes('restoreProcessSettings'), 'processing settings are not persisted');
+  assert(html.includes('id="processTime"') && html.includes('elapsedLabel') && html.includes('lastProcessingSummary'), 'per-file processing elapsed time missing');
+  assert(html.includes('id="batchTiming"') && html.includes('batchFileTimes') && html.includes('Total waktu batch'), 'batch per-file/total timing missing');
+  const elapsedMatch = html.match(/function elapsedLabel\(ms\) \{[\s\S]*?\n\}/);
+  assert(elapsedMatch, 'elapsed formatter function missing');
+  const elapsedLabel = vm.runInNewContext('(' + elapsedMatch[0] + ')');
+  assert.equal(elapsedLabel(20000), '20 detik');
+  assert.equal(elapsedLabel(80000), '1 menit 20 detik');
+  const readPieceMatch = html.match(/function readPiece\(\) \{[\s\S]*?\n\}/);
+  assert(readPieceMatch, 'processing chunk length reader missing');
+  const readPiece = vm.runInNewContext('(' + readPieceMatch[0] + ')', {
+    $: () => ({ value: '0' }), Number, SR: 44100, SUB: 15 * 44100
+  });
+  assert.equal(readPiece(), Number.MAX_SAFE_INTEGER, 'no-split selection should produce one whole output segment');
+  report.push('Processing settings: elapsed formatter (20 seconds and 1:20) and no-split whole-result selector passed');
+  assert(html.includes('jendela internal 15 detik') && html.includes('buffer hasil utuh'), 'no-split mode must disclose its internal inference window and memory impact');
   assert(html.includes('fallbackDbRequest("readwrite", "put"') && html.includes('getDirectory()'), 'OPFS/IndexedDB persistence fallback missing');
   assert(html.includes('async function demux(f)') && html.includes('async function readMp4(mp, from, len)'), 'MP4/MOV source-audio demux missing');
   assert(html.includes('accept="video/*,audio/*'), 'audio/video input selector missing');
-  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v7 assets, vocal-only controls, adaptive mobile limits, storage fallback, batch and source-video audio demux present`);
+  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v8 assets, vocal-only controls, persistent chunk/thread settings, 1/2/3 thread options, no-split result mode, elapsed timing, storage fallback, batch and source-video audio demux present`);
 
   const workerSource = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
   assert(workerSource.includes('role === "guide"') && workerSource.includes('guideSess.run'), 'Spleeter internal comparison model is not connected');
   assert(workerSource.includes('l: out.l') && workerSource.includes('r: out.r'), 'worker vocal output transfer missing');
   assert(!workerSource.includes('accL') && !workerSource.includes('accR'), 'worker still creates/export residual accompaniment stems');
   assert(!workerSource.includes('new Float32Array(vTensor.data)') && !workerSource.includes('new Float32Array(guideTensor.data)'), 'Spleeter ORT output tensors are unnecessarily duplicated');
-  report.push('Worker QA: Spleeter guide model retained only for vocal-mask estimation; only vocal PCM is transferred; avoid duplicate ORT output buffers');
+  assert(workerSource.includes('sharedMemoryAvailable ? threadsRequested : 1') && workerSource.includes('info.activeThreads'), 'WASM thread capability fallback metadata missing');
+  report.push('Worker QA: Spleeter guide model retained only for vocal-mask estimation; only vocal PCM is transferred; requested thread choice is preserved while unsupported WASM multi-threading falls back transparently; avoid duplicate ORT output buffers');
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'videoplayer-qa-'));
   try {
