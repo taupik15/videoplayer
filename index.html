@@ -51,8 +51,9 @@ p{margin:0}
 .sub{color:var(--mut);font-size:.9rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 label{display:grid;gap:4px;font-size:.86rem;font-weight:600}
-select,button{font:inherit}
-select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+select,button,input{font:inherit}
+[hidden]{display:none!important}
+select,input[type=number]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 button{background:var(--ac);color:var(--on);border:0;border-radius:10px;padding:12px 14px;font-weight:650;min-height:44px}
 button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
@@ -74,7 +75,7 @@ footer{color:var(--mut);font-size:.75rem}
 <header>
 <p class="sub">Fase 2 · v2</p>
 <h1>Vokal sepanjang berkas</h1>
-<p class="sub">Musik dihilangkan untuk seluruh durasi. Hasilnya dipecah tiap 2 menit, bisa diputar, diunduh, atau digabung. Bukan pemutar video. Tidak memakai WebGPU.</p>
+<p class="sub">Musik dihilangkan untuk seluruh durasi. Hasil diproses per 2 menit, lalu bisa diekspor dengan pecahan, format, dan bitrate pilihan. Bukan pemutar video. Tidak memakai WebGPU.</p>
 </header>
 <p id="iso" class="sub"></p>
 <div class="card">
@@ -119,10 +120,45 @@ footer{color:var(--mut);font-size:.75rem}
 </div>
 <p id="mergeNote" class="sub" style="margin-top:8px">Gabung aktif setelah ada minimal 2 pecahan. Tanpa inferensi ulang.</p>
 </div>
+<div class="card">
+<h2>Ekspor</h2>
+<p class="sub">Memakai pecahan yang sudah jadi di atas, tanpa memproses ulang. Boleh ekspor berkali-kali dengan pengaturan berbeda.</p>
+<label style="margin-top:8px">Pecah per
+<select id="xsplit">
+<option value="120">2 menit</option>
+<option value="300">5 menit</option>
+<option value="custom">Custom</option>
+<option value="0">Tanpa pecah</option>
+</select>
+</label>
+<label id="xcustomWrap" style="margin-top:8px" hidden>Menit per file
+<input id="xcustom" type="number" min="0.5" step="0.5" value="3" inputmode="decimal">
+</label>
+<label style="margin-top:8px">Format
+<select id="xfmt"></select>
+</label>
+<label id="xkbpsWrap" style="margin-top:8px">Bitrate
+<select id="xkbps"></select>
+</label>
+<label id="xsrWrap" style="margin-top:8px">Sample rate WAV
+<select id="xsr">
+<option value="44100">44,1 kHz (asli)</option>
+<option value="32000">32 kHz</option>
+<option value="22050">22,05 kHz (setengah ukuran)</option>
+</select>
+</label>
+<p id="xinfo" class="sub" style="margin-top:8px"></p>
+<div class="row" style="margin-top:10px">
+<button id="xgo" type="button" disabled>Ekspor</button>
+<button id="xstop" type="button" class="ghost" disabled>Berhenti</button>
+</div>
+<p id="xst" class="sub" style="margin-top:8px"></p>
+</div>
 <footer>
 Spleeter 2-stem (MIT, sherpa-onnx) dari Hugging Face. UVR_MDXNET_9482 (UVR, MIT). Kim Vocal 2 (KimberleyJSN). ONNX Runtime Web 1.22.0, hanya WASM. Aset rilis GitHub tidak dipakai karena tidak mengirim CORS.
 </footer>
 </main>
+<script src="exporter.js"></script>
 <script>
 (function () {
 "use strict";
@@ -241,6 +277,7 @@ function setBusy(on) {
   modelEl.disabled = on;
   threadEl.disabled = on;
   $("merge").disabled = on || pieces.length < 2;
+  updateExportUi();
 }
 
 function renderList() {
@@ -282,6 +319,7 @@ function renderList() {
   $("mergeNote").textContent = pieces.length < 2
     ? "Gabung aktif setelah ada minimal 2 pecahan. Tanpa inferensi ulang."
     : pieces.length + " pecahan, gabungan sekitar " + mb(Math.max(0, bytes - 44 * (pieces.length - 1))) + ". Ada peringatan sebelum digabung.";
+  updateExportUi();
 }
 
 modelEl.onchange = function () {
@@ -906,6 +944,149 @@ $("merge").onclick = async function () {
   renderList();
 };
 
+/* ---------- Ekspor ---------- */
+var exportBusy = false, exportStop = false, mp3W = null, aacOk = false;
+var XKEY = "pemutar-v2-ekspor";
+var KBPS = { mp3: [96, 128, 160, 192, 256, 320], aac: [96, 128, 160, 192, 256] };
+var KDEF = { mp3: 192, aac: 160 };
+var FMT_EXT = { wav: "wav", mp3: "mp3", aac: "m4a" };
+
+function xSegSec() {
+  var v = $("xsplit").value;
+  if (v === "custom") {
+    var m = parseFloat(String($("xcustom").value).replace(",", "."));
+    return isFinite(m) && m >= 0.5 ? Math.round(m * 60) : -1;
+  }
+  return +v;
+}
+function xTotalFrames() {
+  var t = 0;
+  for (var i = 0; i < pieces.length; i++) t += pieces[i].samples;
+  return t;
+}
+function fillKbps() {
+  var f = $("xfmt").value, sel = $("xkbps"), keep = +sel.value;
+  sel.replaceChildren();
+  var list = KBPS[f] || [];
+  list.forEach(function (k) {
+    var o = document.createElement("option");
+    o.value = k; o.textContent = k + " kbps";
+    sel.appendChild(o);
+  });
+  sel.value = list.indexOf(keep) >= 0 ? keep : (KDEF[f] || "");
+}
+function saveX() {
+  try {
+    localStorage.setItem(XKEY, JSON.stringify({
+      split: $("xsplit").value, custom: $("xcustom").value, fmt: $("xfmt").value,
+      kbps: $("xkbps").value, sr: $("xsr").value
+    }));
+  } catch (e) {}
+}
+function updateExportUi() {
+  if (!$("xfmt") || !$("xfmt").options.length) return;
+  var f = $("xfmt").value;
+  $("xcustomWrap").hidden = $("xsplit").value !== "custom";
+  $("xkbpsWrap").hidden = f === "wav";
+  $("xsrWrap").hidden = f !== "wav";
+  var total = xTotalFrames() / SR;
+  var seg = xSegSec();
+  var info = "";
+  if (seg < 0) info = "Isi minimal 0,5 menit.";
+  else if (!total) info = "Belum ada pecahan. Proses dulu, lalu ekspor.";
+  else {
+    var per = seg > 0 ? Math.min(seg, total) : total;
+    var n = seg > 0 ? Math.ceil(total / seg) : 1;
+    var sr = +$("xsr").value, k = +$("xkbps").value;
+    var bps = Exporter.bytesPerSec(f, sr, k);
+    info = n + " file, tiap file sekitar " + mb(per * bps) + ", total sekitar " + mb(total * bps) + ".";
+    if (f === "wav" && per * bps > 150 * 1048576) info += " Peringatan: WAV sebesar ini berisiko menutup tab di iPhone. Pilih MP3/AAC atau pecah lebih pendek.";
+    else if (f === "wav" && sr !== 44100) info += " WAV dengan sample rate berbeda dirakit di memori.";
+  }
+  $("xinfo").textContent = info;
+  $("xgo").disabled = busy || exportBusy || !pieces.length || seg < 0;
+  $("xstop").disabled = !exportBusy;
+  ["xsplit", "xcustom", "xfmt", "xkbps", "xsr"].forEach(function (id) { $(id).disabled = exportBusy; });
+}
+function initExport() {
+  var fx = $("xfmt");
+  [["wav", "WAV (tanpa kompresi)"], ["mp3", "MP3 (butuh internet sekali)"]].forEach(function (a) {
+    var o = document.createElement("option"); o.value = a[0]; o.textContent = a[1]; fx.appendChild(o);
+  });
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(XKEY) || "null"); } catch (e) {}
+  function applySaved() {
+    if (!saved) return;
+    if (saved.split) $("xsplit").value = saved.split;
+    if (saved.custom) $("xcustom").value = saved.custom;
+    if (saved.fmt && Array.prototype.some.call(fx.options, function (o) { return o.value === saved.fmt; })) fx.value = saved.fmt;
+    fillKbps();
+    if (saved.kbps) $("xkbps").value = saved.kbps;
+    if (saved.sr) $("xsr").value = saved.sr;
+  }
+  applySaved();
+  fillKbps();
+  updateExportUi();
+  Exporter.aacSupported(44100, 160).then(function (ok) {
+    aacOk = ok;
+    if (ok) {
+      var o = document.createElement("option"); o.value = "aac"; o.textContent = "AAC / M4A (aman di iPhone)";
+      fx.appendChild(o);
+      applySaved();
+    }
+    updateExportUi();
+  });
+}
+["xsplit", "xcustom", "xsr", "xkbps"].forEach(function (id) {
+  $(id).onchange = $(id).oninput = function () { saveX(); updateExportUi(); };
+});
+$("xfmt").onchange = function () { fillKbps(); saveX(); updateExportUi(); };
+
+$("xstop").onclick = function () { exportStop = true; $("xst").textContent = "Berhenti setelah file ini…"; };
+
+$("xgo").onclick = async function () {
+  if (exportBusy || busy || !pieces.length) return;
+  var seg = xSegSec();
+  if (seg < 0) return;
+  var f = $("xfmt").value;
+  var total = xTotalFrames() / SR;
+  var n = seg > 0 ? Math.ceil(total / seg) : 1;
+  if (n > 1 && !confirm("Akan mengunduh " + n + " file berurutan. Browser mungkin meminta izin unduhan berganda. Lanjut?")) return;
+  exportBusy = true; exportStop = false;
+  setErr(null); updateExportUi();
+  var base = "vokal-" + (modelUsed || "hasil");
+  var made = 0;
+  try {
+    var res = await Exporter.run({
+      pieces: pieces.map(function (rec) { return { samples: rec.samples, getBlob: function () { return blobOf(rec); } }; }),
+      segSec: seg, fmt: f, kbps: +$("xkbps").value, sr: +$("xsr").value,
+      shouldStop: function () { return exportStop; },
+      mp3Worker: function () { if (!mp3W) mp3W = new Worker("encoder.js"); return mp3W; },
+      nameFor: function (k, cnt, ext) { return base + (cnt > 1 ? "-bagian-" + pad2(k + 1) : "") + "." + ext; },
+      onProgress: function (k, cnt, fr) {
+        $("xst").textContent = "File " + (k + 1) + "/" + cnt + " · " + Math.round(fr * 100) + "%";
+        setBar((k + fr) / cnt);
+      },
+      onFile: function (blob, name) {
+        made++;
+        downloadBlob(blob, name);
+        $("xst").textContent = "Diunduh: " + name + " (" + mb(blob.size) + ")";
+      }
+    });
+    $("xst").textContent = res.stopped
+      ? "Dihentikan. " + made + " file sudah diunduh."
+      : "Selesai. " + made + " file diunduh. Kalau browser menahan sebagian, izinkan lalu ekspor lagi.";
+  } catch (e) {
+    setErr(e);
+    $("xst").textContent = "Ekspor gagal. " + made + " file sudah diunduh sebelum gagal.";
+  }
+  if (mp3W) { try { mp3W.terminate(); } catch (e) {} mp3W = null; }
+  setBar(null);
+  exportBusy = false;
+  updateExportUi();
+};
+
+initExport();
 setBusy(false);
 })();
 </script>

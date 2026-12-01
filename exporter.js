@@ -1,0 +1,302 @@
+/* Ekspor hasil: pecahan durasi, format WAV / MP3 / AAC (M4A), bitrate.
+   Tidak menyentuh inferensi. Membaca pecahan PCM 16-bit stereo 44.100 Hz
+   yang sudah jadi, lalu menulis berkas keluaran satu per satu. */
+(function (root) {
+"use strict";
+
+var SR_IN = 44100;
+var HEAD = 44;
+
+function wavHeader(frames, sr) {
+  var dataBytes = frames * 4;
+  var buf = new ArrayBuffer(44);
+  var v = new DataView(buf);
+  function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+  w(0, "RIFF"); v.setUint32(4, 36 + dataBytes, true); w(8, "WAVE");
+  w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
+  w(36, "data"); v.setUint32(40, dataBytes, true);
+  return buf;
+}
+
+/* Resampler linear, stateful, stereo interleaved Int16.
+   Aman untuk Spleeter: semua bin di atas ±11 kHz sudah dinolkan, jadi
+   turun ke 32 / 22,05 kHz tidak membawa aliasing yang berarti. */
+function makeResampler(inSr, outSr) {
+  var ratio = inSr / outSr;
+  var carry = new Int16Array(0);
+  var pos = 0;
+  return function (chunk) {
+    var inp = new Int16Array(carry.length + chunk.length);
+    inp.set(carry, 0);
+    inp.set(chunk, carry.length);
+    var nIn = inp.length >> 1;
+    var cap = Math.ceil(nIn / ratio) + 4;
+    var out = new Int16Array(cap * 2);
+    var o = 0;
+    while (pos + 1 < nIn) {
+      var i = Math.floor(pos), f = pos - i;
+      var a = i * 2, b = a + 2;
+      out[o++] = inp[a] + (inp[b] - inp[a]) * f;
+      out[o++] = inp[a + 1] + (inp[b + 1] - inp[a + 1]) * f;
+      pos += ratio;
+    }
+    var used = Math.min(Math.floor(pos), nIn);
+    carry = inp.slice(used * 2);
+    pos -= used;
+    return out.subarray(0, o);
+  };
+}
+
+/* ---------- Muxer M4A (AAC-LC mentah -> MP4) ---------- */
+function u32(n) { return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]; }
+function u16(n) { return [(n >>> 8) & 255, n & 255]; }
+function str4(s) { return [s.charCodeAt(0), s.charCodeAt(1), s.charCodeAt(2), s.charCodeAt(3)]; }
+function toBytes(x) {
+  if (x instanceof Uint8Array) return x;
+  return Uint8Array.from(x);
+}
+function box(type) {
+  var parts = [];
+  var len = 8;
+  for (var i = 1; i < arguments.length; i++) {
+    var p = toBytes(arguments[i]);
+    parts.push(p);
+    len += p.length;
+  }
+  var out = new Uint8Array(len);
+  out.set(u32(len), 0);
+  out.set(str4(type), 4);
+  var o = 8;
+  for (var k = 0; k < parts.length; k++) { out.set(parts[k], o); o += parts[k].length; }
+  return out;
+}
+function zeros(n) { var a = []; for (var i = 0; i < n; i++) a.push(0); return a; }
+function cat(list) {
+  var n = 0, i;
+  for (i = 0; i < list.length; i++) n += list[i].length;
+  var out = new Uint8Array(n), o = 0;
+  for (i = 0; i < list.length; i++) { out.set(list[i], o); o += list[i].length; }
+  return out;
+}
+var SR_TABLE = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+function makeAsc(sr, ch) {
+  var idx = SR_TABLE.indexOf(sr);
+  if (idx < 0) throw new Error("Sample rate " + sr + " tidak ada di tabel AAC.");
+  var v = (2 << 11) | (idx << 7) | (ch << 3);
+  return Uint8Array.of((v >> 8) & 255, v & 255);
+}
+
+function moovBox(frames, asc, sr, offset) {
+  var n = frames.length;
+  var dur = n * 1024;
+  var matrix = [].concat(u32(0x00010000), u32(0), u32(0), u32(0), u32(0x00010000), u32(0), u32(0), u32(0), u32(0x40000000));
+  var mvhd = box("mvhd", [].concat(u32(0), u32(0), u32(0), u32(sr), u32(dur), u32(0x00010000), u16(0x0100), zeros(10), matrix, zeros(24), u32(2)));
+  var tkhd = box("tkhd", [].concat(u32(3), u32(0), u32(0), u32(1), u32(0), u32(dur), zeros(8), u16(0), u16(0), u16(0x0100), u16(0), matrix, u32(0), u32(0)));
+  var mdhd = box("mdhd", [].concat(u32(0), u32(0), u32(0), u32(sr), u32(dur), u16(0x55c4), u16(0)));
+  var hdlr = box("hdlr", [].concat(u32(0), u32(0), str4("soun"), zeros(12), Array.from("SoundHandler").map(function (c) { return c.charCodeAt(0); }), [0]));
+  var smhd = box("smhd", [].concat(u32(0), u16(0), u16(0)));
+  var dref = box("dref", [].concat(u32(0), u32(1)), box("url ", u32(1)));
+  var dinf = box("dinf", dref);
+  var dsi = [0x05, asc.length].concat(Array.from(asc));
+  var dcd = [0x04, 13 + dsi.length, 0x40, 0x15, 0, 0, 0].concat(u32(0), u32(0), dsi);
+  var slc = [0x06, 1, 0x02];
+  var esd = [0x03, 3 + dcd.length + slc.length, 0, 0, 0].concat(dcd, slc);
+  var esds = box("esds", u32(0), esd);
+  var mp4a = box("mp4a", [].concat(zeros(6), u16(1), zeros(8), u16(2), u16(16), u16(0), u16(0), u32((sr << 16) >>> 0)), esds);
+  var stsd = box("stsd", [].concat(u32(0), u32(1)), mp4a);
+  var stts = box("stts", [].concat(u32(0), u32(1), u32(n), u32(1024)));
+  var stsc = box("stsc", [].concat(u32(0), u32(1), u32(1), u32(n), u32(1)));
+  var sizes = new Uint8Array(12 + n * 4);
+  sizes.set(u32(0), 0); sizes.set(u32(0), 4); sizes.set(u32(n), 8);
+  for (var i = 0; i < n; i++) sizes.set(u32(frames[i].length), 12 + i * 4);
+  var stsz = box("stsz", sizes);
+  var stco = box("stco", [].concat(u32(0), u32(1), u32(offset)));
+  var stbl = box("stbl", stsd, stts, stsc, stsz, stco);
+  var minf = box("minf", smhd, dinf, stbl);
+  var mdia = box("mdia", mdhd, hdlr, minf);
+  var trak = box("trak", tkhd, mdia);
+  return box("moov", mvhd, trak);
+}
+
+/* Mengembalikan Blob audio/mp4. frames = array Uint8Array (satu per frame AAC). */
+function muxM4A(frames, asc, sr) {
+  if (!frames.length) throw new Error("Tidak ada frame AAC yang dihasilkan.");
+  var ftyp = box("ftyp", str4("M4A "), u32(0), str4("M4A "), str4("mp42"), str4("isom"));
+  var moovLen = moovBox(frames, asc, sr, 0).length;
+  var offset = ftyp.length + moovLen + 8;
+  var moov = moovBox(frames, asc, sr, offset);
+  var total = 0;
+  for (var i = 0; i < frames.length; i++) total += frames[i].length;
+  var mdatHead = new Uint8Array(8);
+  mdatHead.set(u32(total + 8), 0);
+  mdatHead.set(str4("mdat"), 4);
+  return new Blob([ftyp, moov, mdatHead].concat(frames), { type: "audio/mp4" });
+}
+
+/* ---------- Sink: tiap sink menerima Int16 stereo interleaved ---------- */
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+function wavSink(sr) {
+  var chunks = [], frames = 0;
+  return {
+    push: async function (i16) { chunks.push(i16.slice()); frames += i16.length >> 1; },
+    finish: async function () {
+      var b = new Blob([wavHeader(frames, sr)].concat(chunks), { type: "audio/wav" });
+      chunks = [];
+      return b;
+    },
+    abort: function () { chunks = []; }
+  };
+}
+
+function mp3Sink(host, sr, kbps) {
+  var w = host.mp3Worker();
+  function call(msg, transfer) {
+    return new Promise(function (resolve, reject) {
+      w.onmessage = function (e) {
+        if (e.data.op === "err") reject(new Error(e.data.message));
+        else resolve(e.data);
+      };
+      w.onerror = function (e) { reject(new Error(e.message || "Worker MP3 gagal")); };
+      w.postMessage(msg, transfer || []);
+    });
+  }
+  var ready = call({ op: "init", sr: sr, kbps: kbps }).catch(function (e) {
+    throw new Error("Encoder MP3 gagal dimuat. Butuh internet untuk memuat lamejs sekali. " + e.message);
+  });
+  return {
+    push: async function (i16) {
+      await ready;
+      var c = i16.slice();
+      await call({ op: "push", buf: c.buffer }, [c.buffer]);
+    },
+    finish: async function () {
+      await ready;
+      var r = await call({ op: "finish" });
+      return r.blob;
+    },
+    abort: function () {}
+  };
+}
+
+async function aacSupported(sr, kbps) {
+  try {
+    if (typeof AudioEncoder === "undefined" || typeof AudioData === "undefined") return false;
+    var r = await AudioEncoder.isConfigSupported({ codec: "mp4a.40.2", sampleRate: sr || 44100, numberOfChannels: 2, bitrate: (kbps || 128) * 1000 });
+    return !!(r && r.supported);
+  } catch (e) { return false; }
+}
+
+function aacSink(sr, kbps) {
+  var frames = [], desc = null, err = null, done = 0;
+  var enc = new AudioEncoder({
+    output: function (chunk, meta) {
+      var b = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(b);
+      frames.push(b);
+      var d = meta && meta.decoderConfig && meta.decoderConfig.description;
+      if (d && !desc) desc = new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d);
+    },
+    error: function (e) { err = e; }
+  });
+  enc.configure({ codec: "mp4a.40.2", sampleRate: sr, numberOfChannels: 2, bitrate: kbps * 1000 });
+  return {
+    push: async function (i16) {
+      if (err) throw new Error("Encoder AAC gagal: " + (err.message || err));
+      var n = i16.length >> 1;
+      var ad = new AudioData({
+        format: "s16", sampleRate: sr, numberOfFrames: n, numberOfChannels: 2,
+        timestamp: Math.round(done / sr * 1e6), data: i16.slice()
+      });
+      done += n;
+      enc.encode(ad);
+      ad.close();
+      while (enc.encodeQueueSize > 8 && !err) await sleep(5);
+    },
+    finish: async function () {
+      await enc.flush();
+      enc.close();
+      if (err) throw new Error("Encoder AAC gagal: " + (err.message || err));
+      return muxM4A(frames, desc || makeAsc(sr, 2), sr);
+    },
+    abort: function () { try { enc.close(); } catch (e) {} }
+  };
+}
+
+/* ---------- Perkiraan ukuran ---------- */
+function bytesPerSec(fmt, sr, kbps) {
+  if (fmt === "wav") return sr * 4;
+  return kbps * 125;
+}
+
+/* ---------- Orkestrasi ---------- */
+/* opts: pieces [{samples, getBlob()}], segSec (0 = tanpa pecah), fmt, kbps, sr,
+   nameFor(k, n, ext), onFile(blob, name), onProgress(k, n, frac, text), shouldStop(),
+   mp3Worker() */
+async function run(opts) {
+  var pieces = opts.pieces, i;
+  var total = 0;
+  for (i = 0; i < pieces.length; i++) total += pieces[i].samples;
+  if (!total) throw new Error("Belum ada pecahan untuk diekspor.");
+  var segFrames = opts.segSec > 0 ? Math.round(opts.segSec * SR_IN) : total;
+  var nSeg = Math.ceil(total / segFrames);
+  var ext = opts.fmt === "wav" ? "wav" : (opts.fmt === "mp3" ? "mp3" : "m4a");
+  var outSr = opts.fmt === "wav" ? opts.sr : SR_IN;
+  var starts = [], acc = 0;
+  for (i = 0; i < pieces.length; i++) { starts.push(acc); acc += pieces[i].samples; }
+
+  for (var k = 0; k < nSeg; k++) {
+    if (opts.shouldStop && opts.shouldStop()) return { stopped: true, done: k, n: nSeg };
+    var s0 = k * segFrames, s1 = Math.min(total, s0 + segFrames);
+    var name = opts.nameFor(k, nSeg, ext);
+    var blob;
+    if (opts.fmt === "wav" && outSr === SR_IN) {
+      /* Jalur cepat: potongan Blob langsung dari penyimpanan, tanpa dibaca ke memori. */
+      var parts = [wavHeader(s1 - s0, SR_IN)];
+      for (i = 0; i < pieces.length; i++) {
+        var a = Math.max(s0, starts[i]), b = Math.min(s1, starts[i] + pieces[i].samples);
+        if (b <= a) continue;
+        var pb = await pieces[i].getBlob();
+        parts.push(pb.slice(HEAD + (a - starts[i]) * 4, HEAD + (b - starts[i]) * 4));
+      }
+      blob = new Blob(parts, { type: "audio/wav" });
+      if (opts.onProgress) opts.onProgress(k, nSeg, 1, "");
+    } else {
+      var sink = opts.fmt === "wav" ? wavSink(outSr)
+        : opts.fmt === "mp3" ? mp3Sink(opts, SR_IN, opts.kbps)
+        : aacSink(SR_IN, opts.kbps);
+      var rs = outSr !== SR_IN ? makeResampler(SR_IN, outSr) : null;
+      var STEP = 131072;
+      try {
+        for (i = 0; i < pieces.length; i++) {
+          var a2 = Math.max(s0, starts[i]), b2 = Math.min(s1, starts[i] + pieces[i].samples);
+          if (b2 <= a2) continue;
+          var pb2 = await pieces[i].getBlob();
+          for (var f = a2; f < b2; f += STEP) {
+            if (opts.shouldStop && opts.shouldStop()) { sink.abort(); return { stopped: true, done: k, n: nSeg }; }
+            var g = Math.min(b2, f + STEP);
+            var ab = await pb2.slice(HEAD + (f - starts[i]) * 4, HEAD + (g - starts[i]) * 4).arrayBuffer();
+            var pcm = new Int16Array(ab);
+            if (rs) pcm = rs(pcm);
+            await sink.push(pcm);
+            if (opts.onProgress) opts.onProgress(k, nSeg, (g - s0) / (s1 - s0), "");
+          }
+        }
+        blob = await sink.finish();
+      } catch (e) { sink.abort(); throw e; }
+    }
+    opts.onFile(blob, name);
+    blob = null;
+    if (k < nSeg - 1) await sleep(900);
+  }
+  return { stopped: false, done: nSeg, n: nSeg };
+}
+
+var api = {
+  wavHeader: wavHeader, makeResampler: makeResampler, muxM4A: muxM4A, makeAsc: makeAsc,
+  aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, SR_IN: SR_IN
+};
+if (typeof module !== "undefined" && module.exports) module.exports = api;
+else root.Exporter = api;
+})(typeof self !== "undefined" ? self : this);
