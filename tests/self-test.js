@@ -8,6 +8,7 @@ const { spawnSync } = require('node:child_process');
 const Dsp = require('../dsp.js');
 const Exporter = require('../exporter.js');
 const Mp4Mux = require('../mp4mux.js');
+const ZipStore = require('../zip.js');
 
 function command(bin, args, options = {}) {
   const r = spawnSync(bin, args, { encoding: 'utf8', ...options });
@@ -110,6 +111,70 @@ function parseAdts(buffer) {
   assert.equal(wavHeader.getUint32(40, true), 44100 * 4);
   report.push('WAV header: stereo PCM16, 44.1 kHz, data length validated');
 
+  const flatVocal = new Int16Array(44100 * 2);
+  const flatAcc = new Int16Array(44100 * 2);
+  for (let i = 0; i < 44100; i++) { flatVocal[i * 2] = flatVocal[i * 2 + 1] = 10000; flatAcc[i * 2] = flatAcc[i * 2 + 1] = 4000; }
+  const vocalStem = new Blob([Exporter.wavHeader(44100, 44100), flatVocal], { type: 'audio/wav' });
+  const accStem = new Blob([Exporter.wavHeader(44100, 44100), flatAcc], { type: 'audio/wav' });
+  let mixedBlob = null;
+  await Exporter.run({
+    pieces: [{ samples: 44100, getBlob: async () => vocalStem }],
+    accPieces: [{ samples: 44100, getBlob: async () => accStem }],
+    trackMode: 'mix', vocalGain: 0.5, accGain: 0.25,
+    trimStartSamples: 100, trimEndSamples: 200, fadeInSamples: 500, fadeOutSamples: 500,
+    segSec: 0, fmt: 'wav', sr: 44100,
+    shouldStop: () => false, nameFor: () => 'mix.wav', onFile: blob => { mixedBlob = blob; }
+  });
+  const mixedBytes = await mixedBlob.arrayBuffer();
+  const mixedView = new DataView(mixedBytes);
+  assert.equal(mixedView.getUint32(40, true), 43800 * 4, 'trimmed mix duration/header mismatch');
+  const mixedPcm = new Int16Array(mixedBytes, 44);
+  assert(Math.abs(mixedPcm[22000 * 2] - 6000) <= 2, `stem gain/mix incorrect: ${mixedPcm[22000 * 2]}`);
+  assert.equal(mixedPcm[0], 0, 'fade-in should start at silence');
+  assert(Math.abs(mixedPcm[mixedPcm.length - 2]) < 30, 'fade-out should approach silence');
+  report.push('Stem remix pipeline: vocal + residual mix, independent gain, trim and fade-in/fade-out verified on rendered WAV');
+
+  let originalMixBlob = null;
+  await Exporter.run({
+    pieces: [{ samples: 44100, getBlob: async () => vocalStem }],
+    trackMode: 'vocal', vocalGain: 1, originalGain: 0.5,
+    originalRead: async (_from, count) => ({ l: new Float32Array(count).fill(0.25), r: new Float32Array(count).fill(0.25) }),
+    segSec: 0, fmt: 'wav', sr: 44100, shouldStop: () => false,
+    nameFor: () => 'original-mix.wav', onFile: blob => { originalMixBlob = blob; }
+  });
+  const originalMixPcm = new Int16Array(await originalMixBlob.arrayBuffer(), 44);
+  assert(Math.abs(originalMixPcm[22000 * 2] - 14096) <= 2, `original audio mix gain incorrect: ${originalMixPcm[22000 * 2]}`);
+  report.push('Original-source mix: 50% original audio is added to the selected stem at the expected gain');
+
+  const previewResult = await Exporter.preview({
+    pieces: [{ samples: 44100, getBlob: async () => vocalStem }],
+    accPieces: [{ samples: 44100, getBlob: async () => accStem }],
+    trackMode: 'mix', vocalGain: 0.5, accGain: 0.25,
+    trimStartSamples: 100, trimEndSamples: 200, fadeInSamples: 500, fadeOutSamples: 500,
+    previewSeconds: 0.5
+  });
+  assert.equal(previewResult.stopped, false);
+  assert.equal(previewResult.samples, 22050);
+  const previewBytes = await previewResult.blob.arrayBuffer();
+  assert.equal(new DataView(previewBytes).getUint32(40, true), 22050 * 4);
+  const previewPcm = new Int16Array(previewBytes, 44);
+  assert.equal(previewPcm[0], 0, 'preview fade-in should begin at silence');
+  assert.equal(previewPcm[1000 * 2], 6000, 'preview gain/mix should be applied after fade-in');
+  report.push('Preview renderer: short WAV preview uses the selected stem mix and trim/gain settings without downloading');
+
+  const zipBlob = await ZipStore.create([
+    { name: 'one.txt', blob: new Blob(['alpha'], { type: 'text/plain' }) },
+    { name: 'folder/two.txt', blob: new Blob(['beta'], { type: 'text/plain' }) }
+  ]);
+  const zipPath = path.join(os.tmpdir(), `videoplayer-zip-${process.pid}.zip`);
+  try {
+    fs.writeFileSync(zipPath, Buffer.from(await zipBlob.arrayBuffer()));
+    command('unzip', ['-t', zipPath]);
+    assert.equal(command('unzip', ['-p', zipPath, 'one.txt']).stdout, 'alpha');
+    assert.equal(command('unzip', ['-p', zipPath, 'folder/two.txt']).stdout, 'beta');
+  } finally { try { fs.rmSync(zipPath, { force: true }); } catch {} }
+  report.push('Batch ZIP writer: stored entries, CRC32, central directory and nested filenames passed unzip integrity/content checks');
+
   const adts = Uint8Array.of(0xff, 0xf1, 0x50, 0x80, 0x01, 0x9f, 0xfc, 1, 2, 3, 4, 5);
   const norm = Exporter.normalizeAac([adts], null, 44100, 2);
   assert.equal(norm.frames.length, 1);
@@ -121,14 +186,18 @@ function parseAdts(buffer) {
   const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x => x[1]);
   assert(inlineScripts.length >= 2, 'expected inline bootstrap and app scripts');
   for (const script of inlineScripts) new vm.Script(script);
-  for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js']) {
+  for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js', 'zip.js']) {
     command(process.execPath, ['--check', path.join(__dirname, '..', file)]);
   }
-  assert(html.includes('exporter.js?v=52') && html.includes('versi 5.2'), 'cache-busted v5.2 assets/version not found');
+  assert(html.includes('exporter.js?v=60') && html.includes('versi 6.0') && html.includes('zip.js?v=60'), 'cache-busted v6.0 assets/version not found');
   assert(html.includes('await clearStore();') && html.includes('modelUsed = ""'), 'file-change reset path missing');
   assert(html.includes('Model tidak akan dimuat ke Worker') && html.includes('AbortController'), 'model integrity/cancellation guard missing');
   assert(html.includes('MEMORY_FALLBACK_LIMIT = 128 * 1024 * 1024') && html.includes('fallbackDbRequest("readwrite", "put"'), 'bounded storage fallback missing');
-  report.push(`HTML/JavaScript syntax: ${inlineScripts.length} inline script blocks parsed; state reset, integrity, cancellation and bounded storage guards present`);
+  assert(html.includes('id=\"xtrack\"') && html.includes('id=\"xtrimStart\"') && html.includes('id=\"xfadeIn\"'), 'audio editing controls missing');
+  assert(html.includes('id=\"batchStart\"') && html.includes('ZipStore.create') && html.includes('batchPaused'), 'batch queue / pause / ZIP integration missing');
+  const workerSource = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
+  assert(workerSource.includes('accL: out.accL') && workerSource.includes('accL[q] = (src >= 0 && src < L.length ? L[src] : 0) - outL[q]'), 'worker residual stem transfer/formula missing');
+  report.push(`HTML/JavaScript syntax: ${inlineScripts.length} inline script blocks parsed; v6.0 assets, dual-stem, audio edit, batch, state reset, integrity and cancellation guards present`);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'videoplayer-qa-'));
   try {
