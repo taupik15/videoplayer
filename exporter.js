@@ -19,33 +19,80 @@ function wavHeader(frames, sr) {
   return buf;
 }
 
-/* Resampler linear, stateful, stereo interleaved Int16.
-   Aman untuk Spleeter: semua bin di atas ±11 kHz sudah dinolkan, jadi
-   turun ke 32 / 22,05 kHz tidak membawa aliasing yang berarti. */
+/* Stateful windowed-sinc low-pass resampler for stereo Int16.
+   A Blackman-windowed sinc suppresses frequencies above the new Nyquist
+   frequency before decimation. The 16-frame tail is carried across chunks. */
 function makeResampler(inSr, outSr) {
+  if (!(inSr > 0 && outSr > 0)) throw new Error("Sample rate tidak valid.");
+  if (inSr === outSr) return Object.assign(function (chunk) { return chunk.slice(); }, { flush: function () { return new Int16Array(0); } });
   var ratio = inSr / outSr;
+  var radius = 16;
+  var cutoff = Math.min(1, outSr / inSr) * 0.94;
   var carry = new Int16Array(0);
   var pos = 0;
-  return function (chunk) {
-    var inp = new Int16Array(carry.length + chunk.length);
+  function sinc(x) { return Math.abs(x) < 1e-9 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x); }
+  function process(chunk, final) {
+    var inp = new Int16Array(carry.length + (chunk ? chunk.length : 0));
     inp.set(carry, 0);
-    inp.set(chunk, carry.length);
+    if (chunk) inp.set(chunk, carry.length);
     var nIn = inp.length >> 1;
-    var cap = Math.ceil(nIn / ratio) + 4;
-    var out = new Int16Array(cap * 2);
+    var cap = Math.ceil((nIn + radius) / ratio) + 4;
+    var out = new Int16Array(Math.max(8, cap * 2));
     var o = 0;
-    while (pos + 1 < nIn) {
-      var i = Math.floor(pos), f = pos - i;
-      var a = i * 2, b = a + 2;
-      out[o++] = inp[a] + (inp[b] - inp[a]) * f;
-      out[o++] = inp[a + 1] + (inp[b + 1] - inp[a + 1]) * f;
+    while (final ? pos < nIn : pos + radius < nIn) {
+      var center = Math.floor(pos), sumL = 0, sumR = 0, weightSum = 0;
+      for (var k = -radius + 1; k <= radius; k++) {
+        var idx = center + k;
+        var bounded = idx < 0 ? 0 : (idx >= nIn ? nIn - 1 : idx);
+        var x = pos - (center + k);
+        var ax = Math.abs(x);
+        if (ax >= radius) continue;
+        var win = 0.42 + 0.5 * Math.cos(Math.PI * x / radius) + 0.08 * Math.cos(2 * Math.PI * x / radius);
+        var w = cutoff * sinc(cutoff * x) * win;
+        sumL += inp[bounded * 2] * w;
+        sumR += inp[bounded * 2 + 1] * w;
+        weightSum += w;
+      }
+      if (Math.abs(weightSum) > 1e-12) { sumL /= weightSum; sumR /= weightSum; }
+      out[o++] = Math.max(-32768, Math.min(32767, Math.round(sumL)));
+      out[o++] = Math.max(-32768, Math.min(32767, Math.round(sumR)));
       pos += ratio;
     }
-    var used = Math.min(Math.floor(pos), nIn);
-    carry = inp.slice(used * 2);
-    pos -= used;
+    if (final) {
+      carry = new Int16Array(0);
+      pos = 0;
+    } else {
+      var used = Math.max(0, Math.min(nIn, Math.floor(pos) - radius));
+      carry = inp.slice(used * 2);
+      pos -= used;
+    }
     return out.subarray(0, o);
-  };
+  }
+  var run = function (chunk) { return process(chunk, false); };
+  run.flush = function () { return process(null, true); };
+  return run;
+}
+
+function resampleFloat(src, from, to) {
+  if (!(from > 0 && to > 0)) throw new Error("Sample rate tidak valid.");
+  if (from === to) return src.slice();
+  var radius = 16, cutoff = Math.min(1, to / from) * 0.94;
+  var ratio = from / to, n = Math.round(src.length / ratio);
+  var out = new Float32Array(n);
+  function sinc(x) { return Math.abs(x) < 1e-9 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x); }
+  for (var i = 0; i < n; i++) {
+    var pos = i * ratio, center = Math.floor(pos), sum = 0, weights = 0;
+    for (var k = -radius + 1; k <= radius; k++) {
+      var idx = center + k, x = pos - idx, ax = Math.abs(x);
+      if (ax >= radius) continue;
+      idx = Math.max(0, Math.min(src.length - 1, idx));
+      var win = 0.42 + 0.5 * Math.cos(Math.PI * x / radius) + 0.08 * Math.cos(2 * Math.PI * x / radius);
+      var w = cutoff * sinc(cutoff * x) * win;
+      sum += src[idx] * w; weights += w;
+    }
+    out[i] = weights ? sum / weights : 0;
+  }
+  return out;
 }
 
 /* ---------- Muxer M4A (AAC-LC mentah -> MP4) ---------- */
@@ -201,7 +248,10 @@ function muxM4A(frames, asc, sr, opts) {
   var offset = ftyp.length + moovLen + 8;
   var moov = moovBox(frames, asc, sr, offset, opts);
   var total = 0;
-  for (var i = 0; i < frames.length; i++) total += frames[i].length;
+  for (var i = 0; i < frames.length; i++) {
+    total += frames[i].length;
+    if (!Number.isSafeInteger(total) || total > 0xffffffff - 8) throw new Error("Data AAC melebihi ukuran mdat MP4 32-bit yang didukung.");
+  }
   var mdatHead = new Uint8Array(8);
   mdatHead.set(u32(total + 8), 0);
   mdatHead.set(str4("mdat"), 4);
@@ -300,7 +350,9 @@ function aacSink(sr, kbps) {
     raw: raw,
     finish: async function () {
       var r = await raw();
-      return muxM4A(r.frames, r.asc, sr, { priming: AAC_PRIMING });
+      var availableLead = Math.max(0, r.frames.length * 1024 - done);
+      var priming = Math.min(AAC_PRIMING, availableLead);
+      return muxM4A(r.frames, r.asc, sr, { priming: priming });
     },
     abort: function () { try { enc.close(); } catch (e) {} }
   };
@@ -329,6 +381,10 @@ async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
       if (onFrac) onFrac((g - s0) / (s1 - s0));
     }
   }
+  if (rs && rs.flush) {
+    var tail = rs.flush();
+    if (tail.length) await sink.push(tail);
+  }
   return { stopped: false };
 }
 
@@ -342,7 +398,17 @@ async function encodeAac(opts) {
     var fed = await feedPieces(opts, pieces, starts, 0, total, sink, null, opts.onProgress);
     if (fed.stopped) { sink.abort(); return { stopped: true }; }
     var r = await sink.raw();
-    return { stopped: false, frames: r.frames, asc: r.asc, sr: SR_IN, diag: r.diag, priming: AAC_PRIMING };
+    var encodedSamples = r.frames.length * 1024;
+    var extraSamples = Math.max(0, encodedSamples - total);
+    /* A few browser encoders return less than the nominal AAC priming budget.
+       Never trim more samples than the encoded stream can spare; that would
+       shorten the audible tail. Report the applied trim for device QA. */
+    var priming = Math.min(AAC_PRIMING, extraSamples);
+    var tailPadding = extraSamples - priming;
+    var diag = r.diag + " inputSamples=" + total + " encodedSamples=" + encodedSamples
+      + " primingRequested=" + AAC_PRIMING + " primingApplied=" + priming + " tailPadding=" + tailPadding;
+    return { stopped: false, frames: r.frames, asc: r.asc, sr: SR_IN, diag: diag, priming: priming,
+      tailPadding: tailPadding, primingAdjusted: priming !== AAC_PRIMING };
   } catch (e) { sink.abort(); throw e; }
 }
 
@@ -399,7 +465,7 @@ async function run(opts) {
 }
 
 var api = {
-  wavHeader: wavHeader, makeResampler: makeResampler, muxM4A: muxM4A, makeAsc: makeAsc,
+  wavHeader: wavHeader, makeResampler: makeResampler, resampleFloat: resampleFloat, muxM4A: muxM4A, makeAsc: makeAsc,
   aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, encodeAac: encodeAac,
   trakBox: trakBox, trakBoxEx: trakBoxEx, AAC_PRIMING: AAC_PRIMING, normalizeAac: normalizeAac, box: box, u32: u32, str4: str4, SR_IN: SR_IN
 };

@@ -73,7 +73,7 @@ footer{color:var(--mut);font-size:.75rem}
 <body>
 <main>
 <header>
-<p class="sub">Fase 2 · v2</p>
+<p class="sub">Fase 2 · v5.2</p>
 <h1>Vokal sepanjang berkas</h1>
 <p class="sub">Musik dihilangkan untuk seluruh durasi. Hasil diproses per pecahan (awalnya 2 menit, bisa diubah), lalu bisa diekspor dengan pecahan, format, dan bitrate pilihan. Untuk video MP4/MOV, vokal hasil bisa dimasukkan kembali ke video. Tidak memakai WebGPU.</p>
 </header>
@@ -206,12 +206,12 @@ footer{color:var(--mut);font-size:.75rem}
 <p id="vdiag" class="sub" style="margin-top:6px;word-break:break-all"></p>
 </div>
 <footer>
-<p class="sub" id="ver">Pemutar fase 2, versi 5.1</p>
+<p class="sub" id="ver">Pemutar fase 2, versi 5.2</p>
 Spleeter 2-stem (MIT, sherpa-onnx) dari Hugging Face. UVR_MDXNET_9482 (UVR, MIT). Kim Vocal 2 (KimberleyJSN). ONNX Runtime Web 1.22.0, hanya WASM. Aset rilis GitHub tidak dipakai karena tidak mengirim CORS.
 </footer>
 </main>
-<script src="exporter.js?v=51"></script>
-<script src="mp4mux.js?v=51"></script>
+<script src="exporter.js?v=52"></script>
+<script src="mp4mux.js?v=52"></script>
 <script>
 (function () {
 "use strict";
@@ -232,8 +232,8 @@ function applyPiece() {
   $("pccustomWrap").hidden = $("pcsel").value !== "custom";
   PIECE = readPiece();
   var mins = PIECE / SR / 60;
-  $("pcnote").textContent = "Satu pecahan " + clock(PIECE / SR) + ". Ditampung di memori sampai selesai, sekitar " + Math.round(mins * 11)
-    + " MB (dua kali lipat sebentar saat disimpan). Kalau halaman refresh atau crash, bagian yang sedang jalan ikut hilang, jadi pecahan besar berisiko di iPhone. Ekspor di bawah tidak terpengaruh: boleh dipecah ulang berapa pun.";
+  $("pcnote").textContent = "Satu pecahan " + clock(PIECE / SR) + ". Perkiraan WAV sekitar " + Math.round(mins * 10.6)
+    + " MB. Hasil disimpan ke OPFS, lalu IndexedDB bila OPFS gagal; memori hanya fallback terakhir dengan batas. Bagian yang sedang berjalan tetap hilang bila tab ditutup atau refresh. Ekspor di bawah boleh dipecah ulang berapa pun.";
   if (typeof source !== "undefined" && source) {
     source.pieces = Math.ceil(source.samples / PIECE);
     source.note = source.note.replace(/\d+ pecahan/, source.pieces + " pecahan");
@@ -304,7 +304,8 @@ var MODELS = [
 var modelEl = $("model"), threadEl = $("threads");
 var worker = null, pending = null, loadedKey = "", prepInfo = null;
 var source = null, pieces = [], busy = false, stopFlag = false, audioUrl = "";
-var modelUsed = "";
+var modelUsed = "", modelFetchController = null, fallbackDbPromise = null;
+var MEMORY_FALLBACK_LIMIT = 128 * 1024 * 1024;
 
 function num(n, d) { return Number(n).toFixed(d).replace(".", ","); }
 function mb(n) { return num(n / 1048576, 1) + " MB"; }
@@ -317,6 +318,11 @@ function setStatus(t) { $("st").textContent = t; }
 function setBar(p) { $("bar").style.width = (p == null ? "0" : Math.max(0, Math.min(1, p)) * 100) + "%"; }
 function setErr(e) { $("err").textContent = e ? ("Gagal: " + (e.message || e)) : ""; }
 function setWarn(t) { $("warn").textContent = t || ""; }
+function appendWarn(t) {
+  if (!t) return;
+  var old = $("warn").textContent || "";
+  if (old.indexOf(t) < 0) setWarn(old ? old + " " + t : t);
+}
 function currentModel() { return MODELS[modelEl.selectedIndex]; }
 function pad2(n) { return (n < 10 ? "0" : "") + n; }
 
@@ -373,7 +379,7 @@ function renderList() {
     var p = document.createElement("p");
     p.textContent = "Bagian " + rec.n + " · " + clock(rec.startSec) + "–" + clock(rec.endSec)
       + " · RTF " + num(rec.rtf, 2) + " · " + mb(rec.bytes)
-      + (rec.opfs ? " · tersimpan di penyimpanan halaman" : " · di memori");
+      + (rec.storage === "OPFS" ? " · OPFS" : (rec.storage === "IndexedDB" ? " · IndexedDB" : " · di memori"));
     var row = document.createElement("div");
     row.className = "row";
     var play = document.createElement("button");
@@ -447,13 +453,44 @@ function killWorker() {
   prepInfo = null;
 }
 
+function openFallbackDb() {
+  if (fallbackDbPromise) return fallbackDbPromise;
+  fallbackDbPromise = new Promise(function (resolve, reject) {
+    if (!self.indexedDB) { reject(new Error("IndexedDB tidak tersedia.")); return; }
+    var req = indexedDB.open("pemutar-v2-fallback", 1);
+    req.onupgradeneeded = function () {
+      var db = req.result;
+      if (!db.objectStoreNames.contains("pieces")) db.createObjectStore("pieces");
+    };
+    req.onsuccess = function () { resolve(req.result); };
+    req.onerror = function () { reject(req.error || new Error("IndexedDB gagal dibuka.")); };
+  });
+  return fallbackDbPromise;
+}
+function fallbackDbRequest(mode, action, key, value) {
+  return openFallbackDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction("pieces", mode), store = tx.objectStore("pieces"), req;
+      if (action === "put") req = store.put(value, key);
+      else if (action === "get") req = store.get(key);
+      else if (action === "clear") req = store.clear();
+      var result;
+      req.onsuccess = function () { result = req.result; };
+      req.onerror = function () { reject(req.error || new Error("IndexedDB gagal.")); };
+      tx.oncomplete = function () { resolve(result); };
+      tx.onerror = function () { reject(tx.error || new Error("Transaksi IndexedDB gagal.")); };
+      tx.onabort = function () { reject(tx.error || new Error("Transaksi IndexedDB dibatalkan.")); };
+    });
+  });
+}
 async function clearStore() {
-  pieces.forEach(function (rec) { rec.blob = null; rec.handle = null; });
+  pieces.forEach(function (rec) { rec.blob = null; rec.handle = null; rec.dbKey = null; });
   pieces = [];
   try {
     var root = await navigator.storage.getDirectory();
     await root.removeEntry("pemutar-v2", { recursive: true });
   } catch (e) {}
+  try { await fallbackDbRequest("readwrite", "clear"); } catch (e) {}
   renderList();
 }
 
@@ -594,14 +631,7 @@ async function adtsRange(m, a, b) {
   return out;
 }
 function resampleChannel(src, from, to) {
-  var n = Math.round(src.length * to / from), out = new Float32Array(n), scale = from / to;
-  for (var i = 0; i < n; i++) {
-    var x = i * scale, i0 = Math.floor(x), fr = x - i0;
-    var a0 = src[Math.min(i0, src.length - 1)];
-    var b0 = src[Math.min(i0 + 1, src.length - 1)];
-    out[i] = a0 + (b0 - a0) * fr;
-  }
-  return out;
+  return Exporter.resampleFloat(src, from, to);
 }
 function wrapResampled(audio) {
   var chans = [];
@@ -668,6 +698,28 @@ function takeHeld(held, from, len) {
   return { l: L, r: R };
 }
 
+async function preflightDuration(file) {
+  var url = URL.createObjectURL(file);
+  try {
+    var el = document.createElement(file.type && file.type.indexOf("video/") === 0 ? "video" : "audio");
+    el.preload = "metadata";
+    el.muted = true;
+    var duration = await new Promise(function (resolve) {
+      var settled = false;
+      function done(v) { if (settled) return; settled = true; clearTimeout(timer); el.onloadedmetadata = null; el.onerror = null; resolve(v); }
+      var timer = setTimeout(function () { done(null); }, 7000);
+      el.onloadedmetadata = function () { done(isFinite(el.duration) ? el.duration : null); };
+      el.onerror = function () { done(null); };
+      el.src = url;
+      try { el.load(); } catch (e) { done(null); }
+    });
+    if (duration != null && duration > MAX_HOLD / SR + 0.05) {
+      throw new Error("Durasi berkas non-MP4 sekitar " + clock(duration) + ". Batas setelah decode adalah 8 menit. Ubah ke MP4/MOV AAC agar audio bisa dibaca per bagian.");
+    }
+    return duration;
+  } finally { URL.revokeObjectURL(url); }
+}
+
 async function openFile(file) {
   var mp = null, demuxErr = null;
   try { mp = await demux(file); }
@@ -687,6 +739,8 @@ async function openFile(file) {
   if (file.size > MAX_FULL) {
     throw new Error("Berkas " + mb(file.size) + " bukan MP4/MOV AAC, jadi tidak dimuat utuh. Ubah ke MP4 dengan audio AAC. " + (demuxErr && demuxErr.message && demuxErr.message !== "NOMP4" ? demuxErr.message : ""));
   }
+  setStatus("Memeriksa durasi sebelum decode seluruh berkas…");
+  await preflightDuration(file);
   setStatus("Membaca seluruh berkas (bukan MP4, di bawah 40 MB)…");
   var whole = await decodeTo44100(await file.arrayBuffer());
   var heldL = whole.getChannelData(0).slice();
@@ -752,51 +806,91 @@ async function sha256(buf) {
   for (var i = 0; i < u.length; i++) s += u[i].toString(16).padStart(2, "0");
   return s;
 }
-async function fetchPart(part) {
-  var buf = null, cache = null;
+async function fetchPart(part, signal) {
+  var buf = null, cache = null, cacheHit = false, alreadyVerified = false;
   if (self.caches) {
-    var names = ["pemutar-fase2-v2", "pemutar-fase1-v1"];
-    for (var c = 0; c < names.length && !buf; c++) {
-      var box = await caches.open(names[c]);
-      if (c === 0) cache = box;
-      var hit = await box.match(part.url);
-      if (hit) { buf = await hit.arrayBuffer(); setStatus("Cache: " + part.label); }
-    }
+    try {
+      var names = ["pemutar-fase2-v2", "pemutar-fase1-v1"];
+      for (var c = 0; c < names.length && !buf; c++) {
+        var box = await caches.open(names[c]);
+        var hit = await box.match(part.url);
+        if (hit) { buf = await hit.arrayBuffer(); cache = box; cacheHit = true; setStatus("Memeriksa cache: " + part.label); }
+      }
+    } catch (cacheReadError) { buf = null; cache = null; cacheHit = false; }
+  }
+  async function verify(data) {
+    setStatus("Memeriksa ukuran dan SHA-256 " + part.label + "…");
+    setBar(null);
+    var sha = await sha256(data);
+    return { sizeOk: data.byteLength === part.bytes, hashOk: sha === part.sha256 };
+  }
+  if (buf) {
+    var cachedCheck = await verify(buf);
+    if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
+    if (!cachedCheck.sizeOk || !cachedCheck.hashOk) {
+      try { if (cache) await cache.delete(part.url); } catch (e) {}
+      buf = null; cacheHit = false;
+      appendWarn("Cache model " + part.label + " tidak cocok dan telah dibuang. Mengunduh ulang dari sumber.");
+    } else alreadyVerified = true;
   }
   if (!buf) {
-    var res = await fetch(part.url);
+    var res = await fetch(part.url, { signal: signal });
     if (!res.ok) throw new Error("Unduh gagal HTTP " + res.status + " untuk " + part.label);
     var len = +res.headers.get("content-length") || part.bytes;
     if (!res.body || !res.body.getReader) buf = await res.arrayBuffer();
     else {
-      var rd = res.body.getReader(), parts = [], got = 0;
-      for (;;) {
-        var step = await rd.read();
-        if (step.done) break;
-        parts.push(step.value);
-        got += step.value.byteLength;
-        setStatus("Mengunduh " + part.label + "… " + (len ? Math.round(got / len * 100) + "%" : mb(got)));
-        setBar(len ? got / len : null);
+      var rd = res.body.getReader(), chunks = [], got = 0;
+      try {
+        for (;;) {
+          if (signal && signal.aborted) throw new DOMException("Unduhan dibatalkan.", "AbortError");
+          var step = await rd.read();
+          if (step.done) break;
+          chunks.push(step.value);
+          got += step.value.byteLength;
+          if (got > part.bytes) throw new Error("Ukuran unduhan " + part.label + " melebihi ukuran resmi " + part.bytes + " byte; stream dihentikan.");
+          setStatus("Mengunduh " + part.label + "… " + (len ? Math.min(100, Math.round(got / len * 100)) + "%" : mb(got)));
+          setBar(len ? got / len : null);
+        }
+      } catch (err) {
+        try { await rd.cancel(); } catch (e) {}
+        throw err;
       }
-      buf = await new Blob(parts).arrayBuffer();
+      buf = await new Blob(chunks).arrayBuffer();
+      chunks = null;
     }
-    if (cache) { try { await cache.put(part.url, new Response(buf.slice(0))); } catch (e) {} }
   }
-  setStatus("Memeriksa SHA-256 " + part.label + "…");
-  setBar(null);
-  var sha = await sha256(buf);
-  return { role: part.role, buf: buf, size: buf.byteLength, sizeOk: buf.byteLength === part.bytes, hashOk: sha === part.sha256, label: part.label };
+  setStatus("Memvalidasi model " + part.label + "…");
+  var check = alreadyVerified ? { sizeOk: true, hashOk: true } : await verify(buf);
+  if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
+  if (!check.sizeOk || !check.hashOk) {
+    if (cacheHit && cache) { try { await cache.delete(part.url); } catch (e) {} }
+    var issues = [];
+    if (!check.sizeOk) issues.push("ukuran " + buf.byteLength + " byte, seharusnya " + part.bytes);
+    if (!check.hashOk) issues.push("SHA-256 tidak cocok");
+    throw new Error("Model " + part.label + " ditolak: " + issues.join("; ") + ". Model tidak akan dimuat ke Worker atau disimpan ke cache.");
+  }
+  if (!cacheHit && self.caches) {
+    try {
+      var verifiedCache = await caches.open("pemutar-fase2-v2");
+      await verifiedCache.put(part.url, new Response(buf.slice(0)));
+    } catch (e) { appendWarn("Model valid, tetapi tidak dapat disimpan ke cache browser."); }
+  }
+  return { role: part.role, buf: buf, size: buf.byteLength, sizeOk: true, hashOk: true, label: part.label };
 }
 
 async function blobOf(rec) {
   if (rec.blob) return rec.blob;
   if (rec.handle) return await rec.handle.getFile();
-  throw new Error("Pecahan " + rec.n + " tidak ada lagi di memori.");
+  if (rec.dbKey) {
+    var stored = await fallbackDbRequest("readonly", "get", rec.dbKey);
+    if (stored instanceof Blob) return stored;
+    throw new Error("Pecahan " + rec.n + " tidak ditemukan di IndexedDB.");
+  }
+  throw new Error("Pecahan " + rec.n + " tidak ada lagi di penyimpanan.");
 }
 async function storePiece(rec, blob) {
-  rec.blob = blob;
   rec.bytes = blob.size;
-  rec.opfs = false;
+  rec.opfs = false; rec.storage = ""; rec.blob = null; rec.handle = null; rec.dbKey = null;
   try {
     var root = await navigator.storage.getDirectory();
     var dir = await root.getDirectoryHandle("pemutar-v2", { create: true });
@@ -804,11 +898,24 @@ async function storePiece(rec, blob) {
     var w = await fh.createWritable();
     await w.write(blob);
     await w.close();
-    rec.handle = fh;
-    rec.opfs = true;
-    rec.blob = null;
-  } catch (e) {
-    rec.opfs = false;
+    rec.handle = fh; rec.opfs = true; rec.storage = "OPFS";
+    return;
+  } catch (opfsError) {
+    try {
+      rec.dbKey = "bagian-" + pad2(rec.n) + ".wav";
+      await fallbackDbRequest("readwrite", "put", rec.dbKey, blob);
+      rec.storage = "IndexedDB";
+      return;
+    } catch (dbError) {
+      rec.dbKey = null;
+      var held = pieces.reduce(function (sum, x) { return sum + (x.blob ? x.blob.size : 0); }, 0);
+      if (held + blob.size > MEMORY_FALLBACK_LIMIT) {
+        throw new Error("OPFS dan IndexedDB tidak tersedia. Penyimpanan sementara di memori akan melewati batas aman "
+          + mb(MEMORY_FALLBACK_LIMIT) + ". Proses dihentikan agar tab tidak kehabisan memori.");
+      }
+      rec.blob = blob; rec.storage = "Memori";
+      appendWarn("Penyimpanan persisten tidak tersedia. Hasil sementara disimpan di memori (maksimum " + mb(MEMORY_FALLBACK_LIMIT) + "). Jangan refresh halaman.");
+    }
   }
 }
 function downloadBlob(blob, name) {
@@ -842,9 +949,16 @@ $("file").onchange = async function (ev) {
   ev.target.value = "";
   if (!f || busy) return;
   setErr(null); setWarn(""); setBar(null);
+  setBusy(true);
+  setStatus("Membersihkan hasil berkas sebelumnya…");
+  source = null; modelUsed = ""; vResult = null; videoInfo = null; vFile = null; vEnc = null;
+  if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = ""; }
+  $("player").pause(); $("player").removeAttribute("src"); $("player").load();
+  revokeV("orig"); revokeV("res"); showPreview(null);
+  paintVideo();
+  try { await clearStore(); } catch (clearError) {}
   setStatus("Membaca struktur berkas…");
   try {
-    videoInfo = null; vResult = null;
     source = await openFile(f);
     await loadVideo(f);
     var last = source.samples - (source.pieces - 1) * PIECE;
@@ -868,6 +982,7 @@ $("prep").onclick = async function () {
   var threads = threadEl.value | 0;
   setBusy(true); setErr(null); setWarn("");
   killWorker();
+  modelFetchController = new AbortController();
   try {
     worker = new Worker("worker.js");
     worker.onmessage = onWorkerMessage;
@@ -881,18 +996,14 @@ $("prep").onclick = async function () {
     var info = await ready;
     if (info.dsp) setStatus("DSP baik. Mengunduh model…");
     var fetched = [];
-    var warns = [];
     for (var i = 0; i < model.parts.length; i++) {
-      var part = await fetchPart(model.parts[i]);
+      var part = await fetchPart(model.parts[i], modelFetchController.signal);
       fetched.push(part);
-      if (!part.sizeOk) warns.push(part.label + " ukuran " + part.size + " bukan " + model.parts[i].bytes);
-      if (!part.hashOk) warns.push(part.label + " SHA-256 tidak cocok");
     }
-    setWarn(warns.join(" "));
-    var copies = fetched.map(function (p) { return { role: p.role, buf: p.buf.slice(0) }; });
-    var xfer = copies.map(function (p) { return p.buf; });
+    /* Transfer the already-verified ArrayBuffers directly; avoid a second full model copy. */
+    var xfer = fetched.map(function (p) { return p.buf; });
     var loaded = waitOp("loaded");
-    worker.postMessage({ op: "load", kind: model.kind, cfg: model.cfg || null, parts: copies }, xfer);
+    worker.postMessage({ op: "load", kind: model.kind, cfg: model.cfg || null, parts: fetched }, xfer);
     setStatus("Membuat sesi WASM…");
     prepInfo = await loaded;
     fetched.forEach(function (p) { p.buf = null; });
@@ -905,8 +1016,15 @@ $("prep").onclick = async function () {
     setBar(null);
   } catch (e) {
     killWorker();
-    setErr(e);
-    setStatus("Model gagal disiapkan.");
+    if (e && (e.name === "AbortError" || modelFetchController && modelFetchController.signal.aborted)) {
+      setErr(new Error("Persiapan model dibatalkan. Tidak ada model yang belum tervalidasi yang dimuat."));
+      setStatus("Persiapan model dibatalkan.");
+    } else {
+      setErr(e);
+      setStatus("Model gagal disiapkan.");
+    }
+  } finally {
+    modelFetchController = null;
   }
   setBusy(false);
 };
@@ -920,9 +1038,32 @@ $("drop").onclick = function () {
 
 $("stop").onclick = function () {
   stopFlag = true;
-  setStatus("Berhenti setelah jendela ini…");
+  setStatus("Berhenti setelah operasi yang sedang berjalan…");
+  if (modelFetchController) { try { modelFetchController.abort(); } catch (e) {} }
   try { if (worker) worker.postMessage({ op: "cancel" }); } catch (e) {}
 };
+
+async function checkStorageCapacity(samples) {
+  var required = samples * 4;
+  var note = "Perkiraan ruang hasil WAV sementara: " + mb(required) + ".";
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      var persisted = await navigator.storage.persist();
+      if (persisted) note += " Izin penyimpanan persisten diberikan.";
+    }
+  } catch (e) {}
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      var est = await navigator.storage.estimate();
+      if (isFinite(est.quota) && isFinite(est.usage)) {
+        var free = Math.max(0, est.quota - est.usage);
+        note += " Ruang origin tersedia sekitar " + mb(free) + ".";
+        if (free < required * 1.1) note += " Ruang terlapor lebih kecil dari kebutuhan; proses dapat berhenti bila browser kehabisan kuota. Ekspor hasil setelah tiap bagian selesai dan jangan menutup tab.";
+      }
+    }
+  } catch (e) {}
+  return note;
+}
 
 $("go").onclick = async function () {
   if (!source || !worker || !loadedKey || busy) return;
@@ -934,6 +1075,8 @@ $("go").onclick = async function () {
   modelUsed = model.id;
   try { await clearStore(); } catch (e) {}
   var total = source.samples;
+  var storageNote = "";
+  try { storageNote = await checkStorageCapacity(total); setWarn(storageNote); } catch (e) {}
   var nPiece = Math.ceil(total / PIECE);
   var doneAudio = 0, doneMs = 0;
   try {
@@ -998,7 +1141,8 @@ $("go").onclick = async function () {
     }
     if (stopFlag) setStatus("Dihentikan. " + pieces.length + " pecahan tetap ada.");
     else if (pieces.length) setStatus("Selesai. " + pieces.length + " pecahan, durasi " + clock(source.samples / SR) + ".");
-    setWarn(source.resampled ? "Audio diubah ke 44.100 Hz sebelum diproses." : "");
+    var finalWarnings = [storageNote, $("warn").textContent, source.resampled ? "Audio diubah ke 44.100 Hz sebelum diproses." : ""];
+    setWarn(finalWarnings.filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" "));
   } catch (e) {
     setErr(e);
     setStatus("Berhenti karena gagal. Pecahan yang sudah selesai tidak dihapus.");
@@ -1287,6 +1431,7 @@ function buildResult() {
   $("vcmpw").hidden = false;
   if ($("vcmp").value !== "orig") { showPreview("res", true); }
   var note = out.ext === "mov" ? " Pratinjau memakai salinan MP4 dengan isi yang sama (Safari sering menolak MOV); file unduhan tetap .mov." : "";
+  if (vEnc.priming < Exporter.AAC_PRIMING) note += " Encoder menyediakan priming AAC lebih sedikit dari nilai nominal; pemotongan disesuaikan agar durasi audio asli tidak dipotong. Periksa sinkronisasi hasil.";
   $("vst").textContent = "Selesai: " + mb(out.bytes) + " (." + out.ext + "). Putar di atas untuk memeriksa, bandingkan dengan audio asli, lalu unduh." + note;
   $("vdiag").textContent = "Info teknis: [" + vEnc.diag + "] priming=" + vEnc.priming + " geser=" + shift + "ms format=" + out.ext;
   $("vdl").disabled = false;
@@ -1315,7 +1460,8 @@ $("vgo").onclick = async function () {
     if (enc.stopped) { $("vst").textContent = "Dihentikan."; }
     else {
       $("vst").textContent = "Menyusun video…";
-      vEnc = { frames: enc.frames, asc: enc.asc, sr: enc.sr, priming: enc.priming, diag: enc.diag };
+      vEnc = { frames: enc.frames, asc: enc.asc, sr: enc.sr, priming: enc.priming,
+        tailPadding: enc.tailPadding, primingAdjusted: enc.primingAdjusted, diag: enc.diag };
       buildResult();
     }
   } catch (e) {

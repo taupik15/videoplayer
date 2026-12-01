@@ -105,6 +105,7 @@ async function onLoad(m) {
     sessions.push({ role: part.role, session: session });
     part.buf = null;
   }
+  checkCancel();
   var info = envInfo();
   info.op = "loaded";
   info.loadMs = performance.now() - t0;
@@ -118,8 +119,9 @@ async function onLoad(m) {
 async function onRunRange(m) {
   if (!sessions.length) throw new Error("Model belum dimuat di Worker");
   cancelFlag = false;
-  var L = new Float32Array(m.l);
-  var R = new Float32Array(m.r);
+  /* Buffers are transferred from the main thread; reuse them instead of copying. */
+  var L = m.l instanceof Float32Array ? m.l : new Float32Array(m.l);
+  var R = m.r instanceof Float32Array ? m.r : new Float32Array(m.r);
   var outLen = m.outLen | 0;
   if (!(outLen > 0)) throw new Error("Panjang keluaran tidak sah");
   var peak = modelBytes;

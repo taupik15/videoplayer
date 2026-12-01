@@ -41,12 +41,15 @@ async function topLevel(file) {
   while (pos + 8 <= file.size) {
     var u = new Uint8Array(await file.slice(pos, pos + 16).arrayBuffer());
     var z = rd32(u, 0), h = 8;
-    if (z === 1) { z = rd32(u, 8) * 4294967296 + rd32(u, 12); h = 16; }
-    else if (z === 0) z = file.size - pos;
-    if (z < h) break;
-    out.push({ type: tp(u, 4), start: pos, hdr: h, end: Math.min(pos + z, file.size) });
+    if (z === 1) {
+      if (u.byteLength < 16) throw new Error("Header box MP4 64-bit terpotong.");
+      z = rd32(u, 8) * 4294967296 + rd32(u, 12); h = 16;
+    } else if (z === 0) z = file.size - pos;
+    if (!Number.isSafeInteger(z) || z < h || z > file.size - pos) throw new Error("Ukuran box MP4 tidak valid pada offset " + pos + ".");
+    out.push({ type: tp(u, 4), start: pos, hdr: h, end: pos + z });
     pos += z;
   }
+  if (pos !== file.size) throw new Error("Struktur box MP4 terpotong pada akhir berkas.");
   return out;
 }
 
@@ -90,9 +93,11 @@ async function analyze(file) {
   var ver = moov[mvhd.start + mvhd.hdr];
   var tsOff = mvhd.start + mvhd.hdr + (ver === 1 ? 20 : 12);
   var movieTs = rd32(moov, tsOff);
+  if (!movieTs) return { ok: false, reason: "Skala waktu mvhd nol atau tidak valid." };
   var durSec = ver === 1
     ? (rd32(moov, tsOff + 4) * 4294967296 + rd32(moov, tsOff + 8)) / movieTs
     : rd32(moov, tsOff + 4) / movieTs;
+  if (!isFinite(durSec) || durSec <= 0) return { ok: false, reason: "Durasi MP4/MOV tidak valid." };
   var info = { ok: true, file: file, moov: moov, moovBox: moovB, ftyp: ftyp, kids: kids, mvhd: mvhd, traks: traks,
     movieTs: movieTs, durSec: durSec, tracks: [] };
   var vcodec = "", hasAudio = false, hasVideo = false;
@@ -210,6 +215,9 @@ function remux(info, audio, brand) {
   var moovNew = build(delta, audioOff);
   var total = 0, i;
   for (i = 0; i < audio.frames.length; i++) total += audio.frames[i].length;
+  if (!Number.isSafeInteger(total) || total > 0xffffffff - 8 || audioOff + 8 + total > 0xffffffff) {
+    throw new Error("Hasil MP4/MOV melewati batas offset/ukuran 4 GB yang didukung.");
+  }
   var head = new Uint8Array(8);
   wr32(head, 0, total + 8);
   head.set(X.str4("mdat"), 4);
