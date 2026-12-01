@@ -5,7 +5,7 @@
    pecahan 2 menit sama dengan memproses berkas utuh.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js");
+importScripts("dsp.js?v=60");
 importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js");
 
 var ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -144,8 +144,10 @@ async function onRunRange(m) {
     peakBytes: peak,
     envThreads: ort.env.wasm.numThreads,
     l: out.l,
-    r: out.r
-  }, [out.l.buffer, out.r.buffer]);
+    r: out.r,
+    accL: out.accL,
+    accR: out.accR
+  }, [out.l.buffer, out.r.buffer, out.accL.buffer, out.accR.buffer]);
 }
 
 async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
@@ -163,7 +165,7 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
     var xL = Dsp.pcmWindow(L, local, cfg.CH);
     var xR = Dsp.pcmWindow(R, local, cfg.CH);
     var inp = new Float32Array(4 * cfg.F * cfg.T);
-    note(inp.byteLength + xL.byteLength + xR.byteLength + outL.byteLength * 2);
+    note(inp.byteLength + xL.byteLength + xR.byteLength + outL.byteLength * 4);
     var t0 = performance.now();
     Dsp.mdxStft(xL, cfg, pack.win, inp, 0);
     Dsp.mdxStft(xR, cfg, pack.win, inp, 1);
@@ -195,8 +197,14 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
       outR.set(segR.subarray(from, from + n), to);
     }
   }
+  var accL = new Float32Array(outLen), accR = new Float32Array(outLen);
+  for (var q = 0; q < outLen; q++) {
+    var src = outStart - bufStart + q;
+    accL[q] = (src >= 0 && src < L.length ? L[src] : 0) - outL[q];
+    accR[q] = (src >= 0 && src < R.length ? R[src] : 0) - outR[q];
+  }
   return {
-    l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, accMs: 0, istftMs: istftMs,
+    l: outL, r: outR, accL: accL, accR: accR, stftMs: stftMs, vocalMs: vocalMs, accMs: 0, istftMs: istftMs,
     chunks: chunks, splits: 0, outSamples: outLen
   };
 }
@@ -211,8 +219,14 @@ async function runSpleeterRange(L, R, bufStart, outStart, outLen, note, m) {
   outR.set(full.r.subarray(src0, src0 + n));
   full.l = null;
   full.r = null;
+  var accL = new Float32Array(outLen), accR = new Float32Array(outLen);
+  for (var q = 0; q < outLen; q++) {
+    var src = src0 + q;
+    accL[q] = (src >= 0 && src < L.length ? L[src] : 0) - outL[q];
+    accR[q] = (src >= 0 && src < R.length ? R[src] : 0) - outR[q];
+  }
   return {
-    l: outL, r: outR, stftMs: full.stftMs, vocalMs: full.vocalMs, accMs: full.accMs, istftMs: full.istftMs,
+    l: outL, r: outR, accL: accL, accR: accR, stftMs: full.stftMs, vocalMs: full.vocalMs, accMs: full.accMs, istftMs: full.istftMs,
     chunks: 0, splits: full.splits, outSamples: n
   };
 }

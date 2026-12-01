@@ -1,80 +1,85 @@
-# Vokal sepanjang berkas (fase 2, v5)
+# VideoPlayer v6.0 — pemisah vokal, remix audio, dan pengganti audio video
 
-Halaman statis. Memproses seluruh audio, menyimpan vokal tiap 2 menit, lalu bisa digabung. Bukan pemutar video. Tidak memakai WebGPU.
+Aplikasi web statis untuk memproses audio/video secara lokal di browser menggunakan ONNX Runtime Web (WASM). Tidak memerlukan Node.js, npm, backend, atau proses build untuk dipasang. Ini bukan pemutar video biasa.
 
-## Isi
+## Isi paket
 
-- `index.html` — halaman
-- `worker.js` — inferensi WASM, satu model
-- `dsp.js` — FFT / STFT
-- `mp4mux.js` — pembaca dan penulis MP4/MOV: ganti audio tanpa encode ulang video
-- `exporter.js` — ekspor: pecahan durasi, WAV, MP3, AAC/M4A (muxer M4A sendiri), resampler
-- `encoder.js` — worker MP3 (lamejs dimuat dari jsDelivr hanya saat MP3 dipilih)
-- `coi-serviceworker.js` — COOP/COEP supaya thread lebih dari 1
+- `index.html` — antarmuka, pemrosesan berkas, antrean, penyimpanan, dan ekspor.
+- `worker.js` — inferensi ONNX/WASM dan pembentukan stem keluaran.
+- `dsp.js` — FFT/STFT dan fungsi DSP.
+- `exporter.js` — WAV/MP3/AAC, remix stem, trim, fade, resampling, dan AAC untuk video.
+- `mp4mux.js` — pembacaan dan remux MP4/MOV tanpa encode ulang video.
+- `encoder.js` — worker MP3 (lamejs dimuat dari jsDelivr saat MP3 dipilih).
+- `zip.js` — pembuat ZIP tanpa dependensi eksternal untuk hasil batch.
+- `coi-serviceworker.js` — isolasi lintas-origin agar browser yang mendukung dapat menjalankan WASM multi-thread.
+- `tests/self-test.js` — pengujian regresi Node.js/FFmpeg untuk maintainer.
+- `TESTING.md`, catatan rilis, status roadmap, dan instruksi QA perangkat.
 
-Model tidak ada di ZIP. Diunduh dari Hugging Face (ukuran dan SHA-256 dicek). Aset rilis GitHub tidak dipakai: respons HTTP 200-nya tidak mengirim Access-Control-Allow-Origin.
+Model ONNX tidak disertakan dalam ZIP. Model diunduh sesuai pilihan dari Hugging Face; ukuran dan SHA-256 diverifikasi sebelum dimuat ke Worker/cache.
 
-## Model
+## Model yang tersedia
 
-Spleeter 2-stem fp32, fp16, dan int8 (vokal dan iringan, soft-mask). UVR_MDXNET_9482. Kim Vocal 2. Satu model per jalan. Jangan jalankan dua berkas sekaligus.
+Pilihan yang dipertahankan dari v5.2: Spleeter fp32/fp16/int8, UVR_MDXNET_9482, dan Kim Vocal 2. Hanya satu model digunakan pada satu waktu.
 
-Pecahan (default 2 menit) dikumpulkan dari jendela sekitar 15 detik. Float dibuang setelah WAV 16-bit tertulis. Penyimpanan hasil berurutan: OPFS, IndexedDB, lalu fallback memori terbatas 128 MiB. MDX menyambung pada kisi chunk yang sama dengan berkas utuh. Spleeter memakai hop 1024 dari sampel 0, dengan konteks di kiri dan kanan.
+**Catatan penting tentang track instrumental:** pada v6.0, track instrumental umum dibentuk sebagai residu `audio sumber − vokal hasil model`. Ini memungkinkan dua track dipreview, diatur volumenya, dan diekspor. Residu bukan prediksi instrumental independen dari model dan dapat membawa artefak/kebocoran vokal. Hasil pemisahan Spleeter juga tetap bergantung pada model dan karakter musik sumber.
 
-Video panjang harus MP4/MOV AAC. Berkas lain hanya kalau di bawah 40 MB, dan setelah decode tidak lebih dari 8 menit.
+## Fitur v6.0
 
-## Ekspor
+### Stabilitas dan penyimpanan
 
-Kartu Ekspor memakai pecahan 2 menit yang sudah jadi, tanpa memproses ulang. Pecah per 2 menit, 5 menit, custom (menit), atau tanpa pecah. Format: WAV (sample rate 44,1 / 32 / 22,05 kHz), MP3 (96-320 kbps), AAC/M4A (96-256 kbps, hanya muncul kalau browser punya WebCodecs AudioEncoder AAC). WAV 44,1 kHz dirakit dari potongan Blob di penyimpanan, tidak dibaca ke memori. Pengaturan terakhir disimpan di localStorage.
+- Reset hasil, player, dan URL pratinjau ketika file diganti.
+- Validasi ukuran dan SHA-256 model sebelum Worker/cache.
+- Unduhan model dapat dibatalkan melalui `AbortController`.
+- Hasil disimpan melalui OPFS, lalu IndexedDB, dengan fallback RAM dibatasi 128 MiB.
+- Perkiraan kapasitas penyimpanan mempertimbangkan dua track.
+- Peringatan ketika tab masuk background; browser tetap dapat menangguhkan proses jika iPhone dikunci atau Safari dibackground.
 
-## Video
+### Dua track dan pengaturan audio
 
-Impor MP4/MOV (H.264 atau HEVC), audionya diproses seperti biasa. Setelah selesai, kartu Video bisa memasukkan vokal ke video: track video disalin apa adanya, audio lama dibuang dari daftar track, audio baru dienkode AAC lewat WebCodecs. Berkas asli disalin sebagai potongan Blob (tidak dibaca ke memori), jadi hasilnya kira-kira ukuran video asli ditambah audio baru (data audio lama masih ada di berkas tetapi tidak dipakai). Hasil MP4 atau MOV, moov di depan.
+- Setiap bagian menghasilkan track vokal serta instrumental residu.
+- Preview dan unduh setiap track per bagian.
+- Ekspor vokal saja, instrumental saja, atau campuran.
+- Pengaturan gain independen untuk vokal/instrumental.
+- Trim awal/akhir, fade in, dan fade out.
+- Preview 30 detik dari setelan remix sebelum ekspor.
+- Pengaturan ekspor terakhir disimpan di localStorage.
+- WAV (44,1 / 32 / 22,05 kHz), MP3 (96–320 kbps), dan AAC/M4A (96–256 kbps saat browser menyediakan WebCodecs AAC).
 
-Batas: video VP9/AV1 dan MKV/WebM/AVI tidak bisa digabung, hanya ekspor audio. MP4 terfragmentasi ditolak. Hasil di atas 4 GB belum didukung. Audio asli AAC dan MP3 dibaca per potongan; kodek lain hanya lewat jalur berkas di bawah 40 MB.
+### Penggantian audio video
 
-## GitHub Pages
+- MP4/MOV didukung sesuai batas codec/container yang dijelaskan di bawah.
+- Video disalin tanpa encode ulang; track audio baru dienkode AAC.
+- Memilih vokal, instrumental residu, atau campuran untuk track audio pengganti.
+- Dapat mencampur audio sumber dengan gain terpisah.
+- Perubahan posisi audio (ms) dan pilihan MP4/MOV tetap tersedia.
+- Pengaturan trim/fade berlaku pada audio yang diekspor; saat durasi audio dipotong, audio hasil dapat lebih pendek dari video.
 
-1. Unggah isi ZIP ini ke root repositori (berkasnya langsung di root).
-2. Settings → Pages → branch `main`, folder `/ (root)`.
-3. Buka URL situs di tab paling atas, lalu muat ulang sekali.
+### Batch dan antarmuka
 
-`?nocoi=1` mematikan isolasi. Di dalam iframe, multi-thread tidak dinyalakan.
+- Tambah beberapa file ke antrean; antrean berjalan satu per satu dengan satu model.
+- Hapus item dari antrean, jeda/lanjut di batas jendela pemrosesan, atau hentikan batch.
+- ZIP berisi file WAV vokal dan instrumental residu untuk tiap sumber yang berhasil.
+- Riwayat lokal hingga 12 aktivitas terakhir.
+- Antarmuka responsif dengan warna netral/beige, estimasi ukuran, progress, dan pesan error.
 
-## Perubahan v5
+## Batasan penting
 
-Fase A:
-- Pratinjau tidak lagi hilang saat memilih MOV. Pratinjau memakai salinan MP4 dengan isi sama; file unduhan tetap format pilihan. Kalau pratinjau gagal diputar, muncul pesan, dan file tetap bisa diunduh.
-- Teks "Info teknis" (diagnostik encoder) sekarang punya baris sendiri dan tidak tertimpa. Versi halaman tampil di footer, dan skrip dimuat dengan parameter versi agar tidak memakai cache lama GitHub Pages.
-- Muxer: `esds` lengkap (bufferSize, bitrate), `elst` untuk membuang priming AAC (nominal 2112 sampel; v5.2 menyesuaikan dengan sampel ekstra yang benar-benar tersedia), dan trek audio gaya QuickTime (`hdlr` mhlr/dhlr) untuk hasil MOV. M4A hasil ekspor ikut memakai `elst`.
-- Pembanding audio: pilihan "Audio hasil" dan "Audio asli" di pratinjau, waktu putar dipertahankan saat berpindah.
-- Geser audio (ms) untuk koreksi sinkron manual. Mengubah format atau geser menyusun ulang hasil tanpa encode ulang.
+- Pengujian inferensi ONNX aktual dan perilaku WebCodecs AAC bergantung browser/perangkat; harness Node/FFmpeg tidak membuktikan kompatibilitas Safari/iPhone.
+- Tidak ada jaminan proses terus berjalan saat Safari masuk background, layar iPhone terkunci, atau sistem mengakhiri tab.
+- Video replacement ditujukan untuk MP4/MOV dengan video H.264/HEVC dan input audio AAC/MP3. Format/kodek video lain hanya bisa dicoba untuk ekspor audio bila browser dapat membacanya.
+- MP4 terfragmentasi tidak didukung untuk video replacement.
+- Output video di atas 4 GB tidak didukung.
+- Audio non-MP4/MOV dimuat utuh dan dibatasi ukuran/durasi: maksimum 40 MB dan sekitar 8 menit setelah decode. Untuk file lebih panjang, gunakan MP4/MOV dengan audio AAC/MP3.
+- Batch menghasilkan dua file audio per sumber; batch tidak membuat video replacement untuk tiap file.
+- ZIP klasik memiliki batas 4 GB dan tidak menggunakan kompresi.
+- Track instrumental residu bukan stem terpisah yang dihasilkan langsung oleh model.
 
-Fase B (Batch 3):
-- Nama file hasil bisa diisi sendiri.
-- Perkiraan ukuran memakai ukuran blok data asli, moov, dan audio baru.
-- Video yang hasilnya diperkirakan di atas 4 GB ditolak sejak awal dengan pesan jelas.
+## Pasang di GitHub Pages
 
-Diuji dengan ffmpeg/ffprobe (decode OK): H.264 MOV, HEVC (hvc1) MOV dan MP4, H.264 dengan audio MP3, video tanpa audio, moov di akhir berkas, geser audio. MP4 terfragmentasi ditolak dengan pesan. Belum diuji di Safari/iPhone: pemutaran MOV, M4A di VLC dan iPhone, nilai priming 2112.
+1. Ekstrak ZIP.
+2. Unggah **isi folder proyek** langsung ke root repositori GitHub Pages (termasuk `index.html`, JS, `coi-serviceworker.js`, `zip.js`, dan folder `tests`).
+3. Pilih Settings → Pages → branch `main`, folder `/ (root)`.
+4. Buka situs lewat HTTPS di tab paling atas dan muat ulang.
+5. Untuk WASM multi-thread, jangan buka di iframe. `?nocoi=1` mematikan isolasi.
 
-## Perubahan v5.1
-- Panjang pecahan saat proses bisa dipilih: 2, 5, 10 menit, atau custom (0,5 sampai 15 menit, kelipatan 15 detik). Tidak ada pilihan "tanpa batas" karena tiap pecahan ditampung utuh di memori sampai selesai. Ekspor di bawah memakai rentang sampel, jadi tetap bebas dipecah ulang (2 menit, 5 menit, dst) berapa pun panjang pecahan prosesnya.
-
-
-## Perubahan v5.2
-
-- Mengganti berkas sumber membuang hasil/pecahan sebelumnya, membersihkan OPFS dan IndexedDB, mengosongkan pemutar, serta melepas URL objek pratinjau agar hasil dari berkas lama tidak ikut diekspor ke berkas baru.
-- Model yang diambil dari cache maupun jaringan wajib lolos pemeriksaan ukuran dan SHA-256. Model yang gagal validasi ditolak sebelum diteruskan ke ONNX Worker atau ditulis ke cache. Cache lama yang tidak cocok dibuang.
-- Unduhan model dapat dibatalkan memakai `AbortController`, termasuk saat pembacaan stream.
-- Penyimpanan hasil memakai OPFS, dengan fallback IndexedDB dan fallback RAM yang dibatasi 128 MiB. Perkiraan kebutuhan penyimpanan ditampilkan sebelum proses; metadata durasi berkas non-MP4 diperiksa sebelum decode utuh.
-- Resampler WAV 32/22,05 kHz dan resampler input memakai low-pass windowed-sinc Blackman, bukan interpolasi linear. Resampler streaming mempertahankan konteks di batas potongan dan melakukan flush di akhir.
-- AAC priming disesuaikan bila encoder hanya menyediakan jumlah sampel ekstra yang lebih kecil dari nilai nominal 2112. Aplikasi tidak memangkas lebih banyak sampel daripada yang tersedia; nilai terpakai tercatat pada diagnostik dan ditampilkan sebagai catatan untuk pemeriksaan sinkronisasi.
-- Parser top-level MP4 memvalidasi panjang box dan menolak struktur terpotong/tidak valid. Muxer juga memeriksa batas ukuran 32-bit/4 GB sebelum menulis `mdat`.
-- Worker menggunakan ulang buffer Float32Array yang ditransfer, untuk menghindari salinan memori yang tidak diperlukan.
-- Menambahkan `tests/self-test.js` untuk DSP, resampling, WAV, normalisasi AAC, M4A/MP4/MOV, posisi `moov`, video tanpa audio, MP4 terfragmentasi, dan validasi struktur.
-- Model ONNX yang sudah tervalidasi ditransfer langsung ke Worker agar tidak membuat salinan penuh kedua.
-
-### QA v5.2
-
-Lingkungan uji: Node.js v22.16.0, FFmpeg/ffprobe 7.x. `node tests/self-test.js` lulus pada pengujian DSP, resampler (termasuk uji batas potongan), ekspor WAV 22,05 kHz, normalisasi AAC, pembuatan M4A, remux MP4 H.264 + AAC, MP4 dengan `moov` di akhir, dan penolakan box MP4 yang rusak. Hasil M4A/MP4 diuji dengan `ffprobe` dan didekode penuh oleh FFmpeg.
-
-Belum diuji pada perangkat: iOS Safari/iPhone, OPFS/IndexedDB fallback browser, pengunduhan model Hugging Face, inferensi ONNX aktual, dan `AudioEncoder` WebCodecs milik Safari. Karena itu pemeriksaan AAC priming di perangkat dan perilaku unduhan iPhone masih memerlukan QA manual.
+Tidak ada Node/build yang harus dijalankan untuk deployment. Node.js dan FFmpeg hanya diperlukan jika ingin menjalankan harness QA.
