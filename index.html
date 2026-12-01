@@ -75,7 +75,7 @@ footer{color:var(--mut);font-size:.75rem}
 <header>
 <p class="sub">Fase 2 · v2</p>
 <h1>Vokal sepanjang berkas</h1>
-<p class="sub">Musik dihilangkan untuk seluruh durasi. Hasil diproses per 2 menit, lalu bisa diekspor dengan pecahan, format, dan bitrate pilihan. Untuk video MP4/MOV, vokal hasil bisa dimasukkan kembali ke video. Tidak memakai WebGPU.</p>
+<p class="sub">Musik dihilangkan untuk seluruh durasi. Hasil diproses per pecahan (awalnya 2 menit, bisa diubah), lalu bisa diekspor dengan pecahan, format, dan bitrate pilihan. Untuk video MP4/MOV, vokal hasil bisa dimasukkan kembali ke video. Tidak memakai WebGPU.</p>
 </header>
 <p id="iso" class="sub"></p>
 <div class="card">
@@ -98,6 +98,18 @@ footer{color:var(--mut);font-size:.75rem}
 <option value="3" selected>3</option>
 </select>
 </label>
+<label style="margin-top:8px">Panjang pecahan saat proses
+<select id="pcsel">
+<option value="2" selected>2 menit (paling aman)</option>
+<option value="5">5 menit</option>
+<option value="10">10 menit</option>
+<option value="custom">Custom</option>
+</select>
+</label>
+<label id="pccustomWrap" style="margin-top:8px" hidden>Menit per pecahan (0,5 sampai 15)
+<input id="pccustom" type="number" min="0.5" max="15" step="0.5" value="3" inputmode="decimal">
+</label>
+<p id="pcnote" class="sub" style="margin-top:6px"></p>
 <p id="detail" class="sub" style="margin-top:8px"></p>
 <div class="row" style="margin-top:10px">
 <button id="prep" type="button" disabled>Siapkan model</button>
@@ -112,7 +124,7 @@ footer{color:var(--mut);font-size:.75rem}
 <p id="err"></p>
 <div class="card">
 <h2>Pecahan</h2>
-<p class="sub">Satu antrian. Model tetap di memori. Audio masuk per jendela sekitar 15 detik, dikumpulkan sampai 2 menit, lalu float-nya dibuang. Sambungan mengikuti kisi model, bukan dipotong mentah.</p>
+<p class="sub">Satu antrian. Model tetap di memori. Audio masuk per jendela sekitar 15 detik, dikumpulkan sampai satu pecahan penuh, lalu float-nya dibuang. Sambungan mengikuti kisi model, bukan dipotong mentah.</p>
 <ul id="list"></ul>
 <audio id="player" controls preload="none"></audio>
 <div class="row" style="margin-top:10px">
@@ -194,18 +206,42 @@ footer{color:var(--mut);font-size:.75rem}
 <p id="vdiag" class="sub" style="margin-top:6px;word-break:break-all"></p>
 </div>
 <footer>
-<p class="sub" id="ver">Pemutar fase 2, versi 5</p>
+<p class="sub" id="ver">Pemutar fase 2, versi 5.1</p>
 Spleeter 2-stem (MIT, sherpa-onnx) dari Hugging Face. UVR_MDXNET_9482 (UVR, MIT). Kim Vocal 2 (KimberleyJSN). ONNX Runtime Web 1.22.0, hanya WASM. Aset rilis GitHub tidak dipakai karena tidak mengirim CORS.
 </footer>
 </main>
-<script src="exporter.js?v=5"></script>
-<script src="mp4mux.js?v=5"></script>
+<script src="exporter.js?v=51"></script>
+<script src="mp4mux.js?v=51"></script>
 <script>
 (function () {
 "use strict";
 var SR = 44100;
 var PIECE = 120 * SR;
 var SUB = 15 * SR;
+/* Panjang pecahan: kelipatan 15 detik (satu jendela), 0,5 sampai 15 menit. */
+function readPiece() {
+  var v = $("pcsel").value, min;
+  if (v === "custom") min = parseFloat(String($("pccustom").value).replace(",", "."));
+  else min = +v;
+  if (!isFinite(min) || min <= 0) min = 2;
+  if (min > 15) { min = 15; $("pccustom").value = "15"; }
+  if (min < 0.5) { min = 0.5; $("pccustom").value = "0.5"; }
+  return Math.max(1, Math.round(min * 60 / 15)) * SUB;
+}
+function applyPiece() {
+  $("pccustomWrap").hidden = $("pcsel").value !== "custom";
+  PIECE = readPiece();
+  var mins = PIECE / SR / 60;
+  $("pcnote").textContent = "Satu pecahan " + clock(PIECE / SR) + ". Ditampung di memori sampai selesai, sekitar " + Math.round(mins * 11)
+    + " MB (dua kali lipat sebentar saat disimpan). Kalau halaman refresh atau crash, bagian yang sedang jalan ikut hilang, jadi pecahan besar berisiko di iPhone. Ekspor di bawah tidak terpengaruh: boleh dipecah ulang berapa pun.";
+  if (typeof source !== "undefined" && source) {
+    source.pieces = Math.ceil(source.samples / PIECE);
+    source.note = source.note.replace(/\d+ pecahan/, source.pieces + " pecahan");
+    var last = source.samples - (source.pieces - 1) * PIECE;
+    $("info").textContent = source.note + " Pecahan terakhir " + clock(last / SR) + "."
+      + (source.resampled ? " Audio diubah ke 44.100 Hz." : "");
+  }
+}
 var MAX_FULL = 40 * 1024 * 1024;
 var MAX_HOLD = 8 * 60 * SR;
 var $ = function (id) { return document.getElementById(id); };
@@ -317,6 +353,8 @@ function setBusy(on) {
   $("file").disabled = on;
   modelEl.disabled = on;
   threadEl.disabled = on;
+  $("pcsel").disabled = on;
+  $("pccustom").disabled = on;
   $("merge").disabled = on || pieces.length < 2;
   updateExportUi();
 }
@@ -1293,6 +1331,10 @@ $("vdl").onclick = function () {
   downloadBlob(vResult.blob, vBaseName() + "." + vResult.ext);
 };
 
+$("pcsel").onchange = applyPiece;
+$("pccustom").onchange = applyPiece;
+$("pccustom").oninput = applyPiece;
+applyPiece();
 initExport();
 setBusy(false);
 })();

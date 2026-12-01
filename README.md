@@ -55,3 +55,6 @@ Fase B (Batch 3):
 - Video yang hasilnya diperkirakan di atas 4 GB ditolak sejak awal dengan pesan jelas.
 
 Diuji dengan ffmpeg/ffprobe (decode OK): H.264 MOV, HEVC (hvc1) MOV dan MP4, H.264 dengan audio MP3, video tanpa audio, moov di akhir berkas, geser audio. MP4 terfragmentasi ditolak dengan pesan. Belum diuji di Safari/iPhone: pemutaran MOV, M4A di VLC dan iPhone, nilai priming 2112.
+
+## Perubahan v5.1
+- Panjang pecahan saat proses bisa dipilih: 2, 5, 10 menit, atau custom (0,5 sampai 15 menit, kelipatan 15 detik). Tidak ada pilihan "tanpa batas" karena tiap pecahan ditampung utuh di memori sampai selesai. Ekspor di bawah memakai rentang sampel, jadi tetap bebas dipecah ulang (2 menit, 5 menit, dst) berapa pun panjang pecahan prosesnya.
