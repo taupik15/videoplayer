@@ -174,7 +174,7 @@ function parseAdts(buffer) {
   for (const file of ['dsp.js', 'exporter.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js']) {
     command(process.execPath, ['--check', path.join(__dirname, '..', file)]);
   }
-  assert(html.includes('exporter.js?v=90') && html.includes('versi 9.0') && html.includes('zip.js?v=90') && html.includes('worker.js?v=90') && html.includes('coi-serviceworker.js?v=90'), 'cache-busted v9.0 assets/version not found');
+  assert(html.includes('exporter.js?v=100') && html.includes('versi 10.0') && html.includes('zip.js?v=100') && html.includes('worker.js?v=100') && html.includes('coi-serviceworker.js?v=100'), 'cache-busted v10.0 assets/version not found');
   assert(html.includes('--page:#f8f5ed') && html.includes('color-scheme:light') && !html.includes('prefers-color-scheme:dark'), 'bright cream theme must remain light even when the device uses dark mode');
   assert(html.includes('id="batchCard"') && html.includes('<details class="card disclosure-card" id="batchCard">') && html.includes('id="historyCard"'), 'secondary batch/history sections should be compact disclosure panels');
   assert(html.includes('@media(max-width:520px)') && html.includes('@media(max-width:360px)') && html.includes('summary:focus-visible'), 'mobile layout or keyboard focus styling missing');
@@ -205,10 +205,10 @@ function parseAdts(buffer) {
   assert(html.includes('fallbackDbRequest("readwrite", "put"') && html.includes('getDirectory()'), 'OPFS/IndexedDB persistence fallback missing');
   assert(html.includes('async function demux(f)') && html.includes('async function readMp4(mp, from, len)'), 'MP4/MOV source-audio demux missing');
   assert(html.includes('accept="video/*,audio/*'), 'audio/video input selector missing');
-  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v9 assets, cream minimalist UI, vocal-only controls, persistent chunk/thread settings, 1/2/3 thread options, no-split result mode, elapsed timing, storage fallback, batch and source-video audio demux present`);
+  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v10 assets, cream minimalist UI, vocal-only controls, persistent chunk/thread settings, 1/2/3 thread options, no-split result mode, elapsed timing, storage fallback, batch and source-video audio demux present`);
 
   const workerSource = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
-  assert(workerSource.includes('dsp.js?v=90'), 'worker DSP cache marker must be refreshed for v9.0');
+  assert(workerSource.includes('dsp.js?v=100'), 'worker DSP cache marker must be refreshed for v10.0');
   assert(workerSource.includes('role === "guide"') && workerSource.includes('guideSess.run'), 'Spleeter internal comparison model is not connected');
   assert(workerSource.includes('l: out.l') && workerSource.includes('r: out.r'), 'worker vocal output transfer missing');
   assert(!workerSource.includes('accL') && !workerSource.includes('accR'), 'worker still creates/export residual accompaniment stems');
