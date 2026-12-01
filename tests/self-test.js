@@ -7,7 +7,6 @@ const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 const Dsp = require('../dsp.js');
 const Exporter = require('../exporter.js');
-const Mp4Mux = require('../mp4mux.js');
 const ZipStore = require('../zip.js');
 
 function command(bin, args, options = {}) {
@@ -60,7 +59,6 @@ function parseAdts(buffer) {
 
 (async () => {
   const report = [];
-
   report.push(`DSP self-test: ${Dsp.selfTest()}`);
 
   const input = sineInt16(1000, 44100);
@@ -76,7 +74,7 @@ function parseAdts(buffer) {
   const high = resampleChunks(sineInt16(15000, 44100), 2048);
   const stopRms = rms(high);
   assert(stopRms < 10, `15 kHz alias suppression too weak: RMS ${stopRms}`);
-  report.push(`Resampler: 44.1→22.05 kHz = ${oneChunk.length / 2} frames; 1 kHz RMS=${passRms.toFixed(1)}; 15 kHz alias RMS=${stopRms.toFixed(2)}; chunk delta=${diff}`);
+  report.push(`Stereo resampler: 44.1→22.05 kHz; 1 kHz RMS=${passRms.toFixed(1)}; 15 kHz alias RMS=${stopRms.toFixed(2)}; chunk delta=${diff}`);
 
   const f = new Float32Array(44100);
   for (let i = 0; i < f.length; i++) f[i] = Math.sin(2 * Math.PI * 15000 * i / 44100);
@@ -86,7 +84,7 @@ function parseAdts(buffer) {
   assert(floatRms < 0.002, `float resampler anti-alias test failed: ${floatRms}`);
   const f32 = Exporter.resampleFloat(f, 44100, 32000);
   assert.equal(f32.length, 32000);
-  report.push(`Float resampler anti-alias RMS=${floatRms.toFixed(6)}; 32 kHz output frames=${f32.length}`);
+  report.push(`Float resampler: anti-alias RMS=${floatRms.toFixed(6)}; 32 kHz output frames=${f32.length}`);
 
   const pcmWav = new Blob([Exporter.wavHeader(44100, 44100), input], { type: 'audio/wav' });
   let downsampledBlob = null;
@@ -104,54 +102,32 @@ function parseAdts(buffer) {
   assert.equal(downView.getUint32(40, true), 22050 * 4);
   const downPcm = new Int16Array(downsampledBytes, 44);
   assert(rms(downPcm) > 7000 && rms(downPcm) < 9500, 'export pipeline lost passband tone');
-  report.push('Export pipeline: generated stereo WAV at 22.05 kHz with correct header/data length');
-
-  const wavHeader = new DataView(Exporter.wavHeader(44100, 44100));
-  assert.equal(wavHeader.getUint32(24, true), 44100);
-  assert.equal(wavHeader.getUint32(40, true), 44100 * 4);
-  report.push('WAV header: stereo PCM16, 44.1 kHz, data length validated');
+  report.push('Vocal WAV export: stereo 22.05 kHz header, sample count, and passband audio validated');
 
   const flatVocal = new Int16Array(44100 * 2);
-  const flatAcc = new Int16Array(44100 * 2);
-  for (let i = 0; i < 44100; i++) { flatVocal[i * 2] = flatVocal[i * 2 + 1] = 10000; flatAcc[i * 2] = flatAcc[i * 2 + 1] = 4000; }
+  for (let i = 0; i < 44100; i++) flatVocal[i * 2] = flatVocal[i * 2 + 1] = 10000;
   const vocalStem = new Blob([Exporter.wavHeader(44100, 44100), flatVocal], { type: 'audio/wav' });
-  const accStem = new Blob([Exporter.wavHeader(44100, 44100), flatAcc], { type: 'audio/wav' });
-  let mixedBlob = null;
+  let vocalExport = null;
   await Exporter.run({
     pieces: [{ samples: 44100, getBlob: async () => vocalStem }],
-    accPieces: [{ samples: 44100, getBlob: async () => accStem }],
-    trackMode: 'mix', vocalGain: 0.5, accGain: 0.25,
-    trimStartSamples: 100, trimEndSamples: 200, fadeInSamples: 500, fadeOutSamples: 500,
+    vocalGain: 0.5, trimStartSamples: 100, trimEndSamples: 200,
+    fadeInSamples: 500, fadeOutSamples: 500,
     segSec: 0, fmt: 'wav', sr: 44100,
-    shouldStop: () => false, nameFor: () => 'mix.wav', onFile: blob => { mixedBlob = blob; }
+    shouldStop: () => false, nameFor: () => 'vocal.wav', onFile: blob => { vocalExport = blob; }
   });
-  const mixedBytes = await mixedBlob.arrayBuffer();
-  const mixedView = new DataView(mixedBytes);
-  assert.equal(mixedView.getUint32(40, true), 43800 * 4, 'trimmed mix duration/header mismatch');
-  const mixedPcm = new Int16Array(mixedBytes, 44);
-  assert(Math.abs(mixedPcm[22000 * 2] - 6000) <= 2, `stem gain/mix incorrect: ${mixedPcm[22000 * 2]}`);
-  assert.equal(mixedPcm[0], 0, 'fade-in should start at silence');
-  assert(Math.abs(mixedPcm[mixedPcm.length - 2]) < 30, 'fade-out should approach silence');
-  report.push('Stem remix pipeline: vocal + residual mix, independent gain, trim and fade-in/fade-out verified on rendered WAV');
-
-  let originalMixBlob = null;
-  await Exporter.run({
-    pieces: [{ samples: 44100, getBlob: async () => vocalStem }],
-    trackMode: 'vocal', vocalGain: 1, originalGain: 0.5,
-    originalRead: async (_from, count) => ({ l: new Float32Array(count).fill(0.25), r: new Float32Array(count).fill(0.25) }),
-    segSec: 0, fmt: 'wav', sr: 44100, shouldStop: () => false,
-    nameFor: () => 'original-mix.wav', onFile: blob => { originalMixBlob = blob; }
-  });
-  const originalMixPcm = new Int16Array(await originalMixBlob.arrayBuffer(), 44);
-  assert(Math.abs(originalMixPcm[22000 * 2] - 14096) <= 2, `original audio mix gain incorrect: ${originalMixPcm[22000 * 2]}`);
-  report.push('Original-source mix: 50% original audio is added to the selected stem at the expected gain');
+  const vocalBytes = await vocalExport.arrayBuffer();
+  const vocalView = new DataView(vocalBytes);
+  assert.equal(vocalView.getUint32(40, true), 43800 * 4, 'vocal trim duration/header mismatch');
+  const vocalPcm = new Int16Array(vocalBytes, 44);
+  assert.equal(vocalPcm[0], 0, 'vocal fade-in should start at silence');
+  assert(Math.abs(vocalPcm[22000 * 2] - 5000) <= 2, `vocal gain incorrect: ${vocalPcm[22000 * 2]}`);
+  assert(Math.abs(vocalPcm[vocalPcm.length - 2]) < 30, 'vocal fade-out should approach silence');
+  report.push('Vocal-only export: 50% gain, trim, fade-in and fade-out verified in rendered PCM WAV');
 
   const previewResult = await Exporter.preview({
     pieces: [{ samples: 44100, getBlob: async () => vocalStem }],
-    accPieces: [{ samples: 44100, getBlob: async () => accStem }],
-    trackMode: 'mix', vocalGain: 0.5, accGain: 0.25,
-    trimStartSamples: 100, trimEndSamples: 200, fadeInSamples: 500, fadeOutSamples: 500,
-    previewSeconds: 0.5
+    vocalGain: 0.5, trimStartSamples: 100, trimEndSamples: 200,
+    fadeInSamples: 500, fadeOutSamples: 500, previewSeconds: 0.5
   });
   assert.equal(previewResult.stopped, false);
   assert.equal(previewResult.samples, 22050);
@@ -159,119 +135,88 @@ function parseAdts(buffer) {
   assert.equal(new DataView(previewBytes).getUint32(40, true), 22050 * 4);
   const previewPcm = new Int16Array(previewBytes, 44);
   assert.equal(previewPcm[0], 0, 'preview fade-in should begin at silence');
-  assert.equal(previewPcm[1000 * 2], 6000, 'preview gain/mix should be applied after fade-in');
-  report.push('Preview renderer: short WAV preview uses the selected stem mix and trim/gain settings without downloading');
+  assert.equal(previewPcm[1000 * 2], 5000, 'preview vocal gain should be applied');
+  report.push('Vocal preview: 30-second-capable renderer uses vocal gain, trim and fade settings');
+
+  const stopped = await Exporter.run({
+    pieces: [{ samples: 44100, getBlob: async () => vocalStem }],
+    segSec: 0, fmt: 'wav', sr: 44100, shouldStop: () => true,
+    nameFor: () => 'stopped.wav', onFile: () => { throw new Error('cancelled export must not emit a file'); }
+  });
+  assert.equal(stopped.stopped, true);
+  report.push('Export cancellation: stop flag prevents file emission at the next chunk boundary');
 
   const zipBlob = await ZipStore.create([
-    { name: 'one.txt', blob: new Blob(['alpha'], { type: 'text/plain' }) },
-    { name: 'folder/two.txt', blob: new Blob(['beta'], { type: 'text/plain' }) }
+    { name: '01-song-vokal.wav', blob: vocalStem },
+    { name: '02-video-vokal.wav', blob: pcmWav }
   ]);
   const zipPath = path.join(os.tmpdir(), `videoplayer-zip-${process.pid}.zip`);
   try {
     fs.writeFileSync(zipPath, Buffer.from(await zipBlob.arrayBuffer()));
     command('unzip', ['-t', zipPath]);
-    assert.equal(command('unzip', ['-p', zipPath, 'one.txt']).stdout, 'alpha');
-    assert.equal(command('unzip', ['-p', zipPath, 'folder/two.txt']).stdout, 'beta');
+    assert(command('unzip', ['-l', zipPath]).stdout.includes('01-song-vokal.wav'));
+    assert(command('unzip', ['-l', zipPath]).stdout.includes('02-video-vokal.wav'));
+    assert.equal(command('unzip', ['-p', zipPath, '01-song-vokal.wav']).stdout.length > 44, true);
   } finally { try { fs.rmSync(zipPath, { force: true }); } catch {} }
-  report.push('Batch ZIP writer: stored entries, CRC32, central directory and nested filenames passed unzip integrity/content checks');
+  report.push('Batch ZIP: vocal-only WAV entries, CRC32, central directory and archive integrity validated');
 
   const adts = Uint8Array.of(0xff, 0xf1, 0x50, 0x80, 0x01, 0x9f, 0xfc, 1, 2, 3, 4, 5);
   const norm = Exporter.normalizeAac([adts], null, 44100, 2);
   assert.equal(norm.frames.length, 1);
   assert.equal(norm.frames[0].length, 5, 'ADTS header should be removed');
   assert.deepEqual(Array.from(norm.asc), [0x12, 0x10]);
-  report.push('AAC normalizer: ADTS header stripped; AAC-LC ASC validated');
+  report.push('AAC normalizer: ADTS header stripped and AAC-LC AudioSpecificConfig validated');
 
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x => x[1]);
   assert(inlineScripts.length >= 2, 'expected inline bootstrap and app scripts');
   for (const script of inlineScripts) new vm.Script(script);
-  for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js', 'zip.js']) {
+  for (const file of ['dsp.js', 'exporter.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js']) {
     command(process.execPath, ['--check', path.join(__dirname, '..', file)]);
   }
-  assert(html.includes('exporter.js?v=60') && html.includes('versi 6.0') && html.includes('zip.js?v=60'), 'cache-busted v6.0 assets/version not found');
-  assert(html.includes('await clearStore();') && html.includes('modelUsed = ""'), 'file-change reset path missing');
-  assert(html.includes('Model tidak akan dimuat ke Worker') && html.includes('AbortController'), 'model integrity/cancellation guard missing');
-  assert(html.includes('MEMORY_FALLBACK_LIMIT = 128 * 1024 * 1024') && html.includes('fallbackDbRequest("readwrite", "put"'), 'bounded storage fallback missing');
-  assert(html.includes('id=\"xtrack\"') && html.includes('id=\"xtrimStart\"') && html.includes('id=\"xfadeIn\"'), 'audio editing controls missing');
-  assert(html.includes('id=\"batchStart\"') && html.includes('ZipStore.create') && html.includes('batchPaused'), 'batch queue / pause / ZIP integration missing');
+  assert(html.includes('exporter.js?v=70') && html.includes('versi 7.0') && html.includes('zip.js?v=70'), 'cache-busted v7.0 assets/version not found');
+  assert(!html.includes('mp4mux.js') && !html.includes('id="xtrack"'), 'legacy video-remux or instrumental-track UI remains');
+  assert(!html.includes('trackMode') && !html.includes('originalGain') && !html.includes('accPieces'), 'legacy remix state remains in UI');
+  assert(html.includes('id="xvgain"') && html.includes('id="xtrimStart"') && html.includes('id="xfadeIn"'), 'vocal output controls missing');
+  assert(html.includes('id="batchStart"') && html.includes('ZipStore.create') && html.includes('batchPaused'), 'batch queue / pause / ZIP integration missing');
+  assert(html.includes('MEMORY_FALLBACK_LIMIT = (IS_MOBILE ? 48 : 128) * 1024 * 1024'), 'device-aware memory fallback missing');
+  assert(html.includes('MAX_FULL = (IS_MOBILE ? 24 : 40) * 1024 * 1024') && html.includes('MAX_HOLD = (IS_MOBILE ? 6 : 8) * 60 * SR'), 'device-aware non-MP4 limits missing');
+  assert(html.includes('function setupThreadOptions()') && html.includes('IS_MOBILE ? 2 : 4'), 'adaptive WASM thread policy missing');
+  assert(html.includes('fallbackDbRequest("readwrite", "put"') && html.includes('getDirectory()'), 'OPFS/IndexedDB persistence fallback missing');
+  assert(html.includes('async function demux(f)') && html.includes('async function readMp4(mp, from, len)'), 'MP4/MOV source-audio demux missing');
+  assert(html.includes('accept="video/*,audio/*'), 'audio/video input selector missing');
+  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v7 assets, vocal-only controls, adaptive mobile limits, storage fallback, batch and source-video audio demux present`);
+
   const workerSource = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
-  assert(workerSource.includes('accL: out.accL') && workerSource.includes('accL[q] = (src >= 0 && src < L.length ? L[src] : 0) - outL[q]'), 'worker residual stem transfer/formula missing');
-  report.push(`HTML/JavaScript syntax: ${inlineScripts.length} inline script blocks parsed; v6.0 assets, dual-stem, audio edit, batch, state reset, integrity and cancellation guards present`);
+  assert(workerSource.includes('role === "guide"') && workerSource.includes('guideSess.run'), 'Spleeter internal comparison model is not connected');
+  assert(workerSource.includes('l: out.l') && workerSource.includes('r: out.r'), 'worker vocal output transfer missing');
+  assert(!workerSource.includes('accL') && !workerSource.includes('accR'), 'worker still creates/export residual accompaniment stems');
+  assert(!workerSource.includes('new Float32Array(vTensor.data)') && !workerSource.includes('new Float32Array(guideTensor.data)'), 'Spleeter ORT output tensors are unnecessarily duplicated');
+  report.push('Worker QA: Spleeter guide model retained only for vocal-mask estimation; only vocal PCM is transferred; avoid duplicate ORT output buffers');
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'videoplayer-qa-'));
   try {
-    const sampleMp4 = path.join(tmp, 'source.mp4');
-    const aacAdts = path.join(tmp, 'new-audio.aac');
-    const remuxed = path.join(tmp, 'remuxed.mp4');
-    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:duration=2', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100:duration=2', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-movflags', '+faststart', '-shortest', sampleMp4]);
+    const aacAdts = path.join(tmp, 'source.aac');
+    const m4aPath = path.join(tmp, 'vocal-output.m4a');
     command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=660:sample_rate=44100:duration=2', '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-f', 'adts', aacAdts]);
-    const src = new File([fs.readFileSync(sampleMp4)], 'source.mp4', { type: 'video/mp4' });
-    const info = await Mp4Mux.analyze(src);
-    assert.equal(info.ok, true, info.reason || 'MP4 analyzer rejected generated MP4');
-    assert.equal(info.videoCodec, 'avc1');
-    assert.equal(info.hasAudio, true);
     const frames = parseAdts(fs.readFileSync(aacAdts));
-    const inputFrames = 88200;
-    const appliedPriming = Math.min(Exporter.AAC_PRIMING, Math.max(0, frames.length * 1024 - inputFrames));
-    const m4a = Exporter.muxM4A(frames, Exporter.makeAsc(44100, 2), 44100, { priming: appliedPriming });
-    const m4aPath = path.join(tmp, 'audio-only.m4a');
+    const normed = Exporter.normalizeAac(frames, null, 44100, 2);
+    const targetSamples = 88200;
+    const appliedPriming = Math.min(Exporter.AAC_PRIMING, Math.max(0, normed.frames.length * 1024 - targetSamples));
+    const m4a = Exporter.muxM4A(normed.frames, normed.asc || Exporter.makeAsc(44100, 2), 44100, { priming: appliedPriming });
     fs.writeFileSync(m4aPath, Buffer.from(await m4a.arrayBuffer()));
-    const m4aProbe = JSON.parse(command('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,sample_rate,channels', '-of', 'json', m4aPath]).stdout);
-    assert(m4aProbe.streams.some(x => x.codec_type === 'audio' && x.codec_name === 'aac'), 'M4A AAC stream missing');
+    const probe = JSON.parse(command('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,sample_rate,channels', '-of', 'json', m4aPath]).stdout);
+    assert(probe.streams.some(x => x.codec_type === 'audio' && x.codec_name === 'aac'), 'M4A AAC stream missing');
     command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', m4aPath, '-f', 'null', '-']);
-    const m4aMeta = JSON.parse(command('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', m4aPath]).stdout);
-    const m4aDuration = Number(m4aMeta.format.duration);
-    assert(m4aDuration > 1.9 && m4aDuration < 2.1, `M4A duration outside 2s tolerance: ${m4aDuration}`);
-    report.push(`M4A integration: ${frames.length} raw AAC frames; applied priming=${appliedPriming} samples (requested=${Exporter.AAC_PRIMING}); duration=${m4aDuration.toFixed(3)}s; ffprobe AAC stream and full decode passed`);
-
-    const muxed = Mp4Mux.remux(info, { frames, asc: Exporter.makeAsc(44100, 2), sr: 44100, priming: appliedPriming, shiftMs: 0 }, 'mp4');
-    fs.writeFileSync(remuxed, Buffer.from(await muxed.blob.arrayBuffer()));
-    const probe = JSON.parse(command('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,sample_rate,channels', '-of', 'json', remuxed]).stdout);
-    const streams = probe.streams || [];
-    assert(streams.some(x => x.codec_type === 'video' && x.codec_name === 'h264'), 'remuxed video stream missing');
-    assert(streams.some(x => x.codec_type === 'audio' && x.codec_name === 'aac'), 'remuxed AAC stream missing');
-    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', remuxed, '-f', 'null', '-']);
-    report.push(`MP4 integration: ${info.videoCodec}/${info.videoCodec === 'avc1' ? 'H.264' : 'video'} source analyzed; ${frames.length} AAC frames remuxed; ffprobe streams=${streams.map(x => x.codec_type + ':' + x.codec_name).join(', ')}; full decode passed`);
-
-    const moovTail = path.join(tmp, 'moov-at-end.mp4');
-    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:duration=1', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100:duration=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-ac', '2', '-shortest', moovTail]);
-    const tailInfo = await Mp4Mux.analyze(new File([fs.readFileSync(moovTail)], 'moov-at-end.mp4', { type: 'video/mp4' }));
-    assert.equal(tailInfo.ok, true, tailInfo.reason || 'MP4 with moov at end rejected');
-    report.push('MP4 layout: moov-at-end input parsed successfully');
-
-    const videoOnly = path.join(tmp, 'video-only.mp4');
-    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:duration=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', videoOnly]);
-    const videoOnlyInfo = await Mp4Mux.analyze(new File([fs.readFileSync(videoOnly)], 'video-only.mp4', { type: 'video/mp4' }));
-    assert.equal(videoOnlyInfo.ok, true, videoOnlyInfo.reason || 'video-only MP4 should be eligible for new audio track');
-    assert.equal(videoOnlyInfo.hasAudio, false);
-    report.push('MP4 source without audio: accepted for adding a new AAC track');
-
-    const fragmented = path.join(tmp, 'fragmented.mp4');
-    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:duration=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-movflags', 'frag_keyframe+empty_moov', fragmented]);
-    const fragmentedInfo = await Mp4Mux.analyze(new File([fs.readFileSync(fragmented)], 'fragmented.mp4', { type: 'video/mp4' }));
-    assert.equal(fragmentedInfo.ok, false);
-    assert.match(fragmentedInfo.reason, /terfragmentasi/);
-    report.push('Fragmented MP4: rejected with the documented unsupported-format reason');
-
-    const movSource = path.join(tmp, 'source.mov');
-    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', sampleMp4, '-c', 'copy', '-f', 'mov', movSource]);
-    const movInfo = await Mp4Mux.analyze(new File([fs.readFileSync(movSource)], 'source.mov', { type: 'video/quicktime' }));
-    assert.equal(movInfo.ok, true, movInfo.reason || 'H.264 MOV rejected');
-    const movOut = Mp4Mux.remux(movInfo, { frames, asc: Exporter.makeAsc(44100, 2), sr: 44100, priming: appliedPriming, shiftMs: 0 }, 'mov');
-    const movOutPath = path.join(tmp, 'remuxed.mov');
-    fs.writeFileSync(movOutPath, Buffer.from(await movOut.blob.arrayBuffer()));
-    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', movOutPath, '-f', 'null', '-']);
-    report.push('MOV integration: H.264 MOV + replacement AAC remux decoded successfully');
-
-    const malformed = new File([Uint8Array.of(0, 0, 1, 0, 102, 116, 121, 112, 0)], 'broken.mp4', { type: 'video/mp4' });
-    await assert.rejects(() => Mp4Mux.analyze(malformed), /Ukuran box MP4 tidak valid|terpotong/);
-    report.push('MP4 validation: malformed top-level box rejected cleanly');
+    const meta = JSON.parse(command('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', m4aPath]).stdout);
+    const duration = Number(meta.format.duration);
+    assert(duration > 1.9 && duration < 2.1, `M4A duration outside 2s tolerance: ${duration}`);
+    report.push(`M4A container: AAC-LC audio stream, ${normed.frames.length} frames, ${duration.toFixed(3)}s duration; ffprobe and complete FFmpeg decode passed`);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
-  report.push('Runtime limits: browser UI, model downloads/inference, IndexedDB/OPFS fallback, WebCodecs AAC behavior, iOS Safari and iPhone download UI are not exercised by this Node/FFmpeg harness.');
+  report.push('Not covered by this automation: actual ONNX inference/model downloads, real browser UI, OPFS/IndexedDB quota conditions, WebCodecs AAC availability, MP3 Worker runtime, source MP4/MOV decoder behavior across browsers, and physical iPhone/Android Safari tests.');
   process.stdout.write(report.join('\n') + '\n');
 })().catch(err => {
   console.error(err && err.stack || err);
