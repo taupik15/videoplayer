@@ -75,7 +75,7 @@ footer{color:var(--mut);font-size:.75rem}
 <header>
 <p class="sub">Fase 2 · v2</p>
 <h1>Vokal sepanjang berkas</h1>
-<p class="sub">Musik dihilangkan untuk seluruh durasi. Hasil diproses per 2 menit, lalu bisa diekspor dengan pecahan, format, dan bitrate pilihan. Bukan pemutar video. Tidak memakai WebGPU.</p>
+<p class="sub">Musik dihilangkan untuk seluruh durasi. Hasil diproses per 2 menit, lalu bisa diekspor dengan pecahan, format, dan bitrate pilihan. Untuk video MP4/MOV, vokal hasil bisa dimasukkan kembali ke video. Tidak memakai WebGPU.</p>
 </header>
 <p id="iso" class="sub"></p>
 <div class="card">
@@ -84,7 +84,7 @@ footer{color:var(--mut);font-size:.75rem}
 <label class="filebtn" for="file">Pilih audio atau video</label>
 <input id="file" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v">
 </div>
-<p id="info" class="sub" style="margin-top:8px">Belum ada berkas. Video panjang harus MP4 atau MOV dengan audio AAC.</p>
+<p id="info" class="sub" style="margin-top:8px">Belum ada berkas. Video panjang harus MP4 atau MOV dengan audio AAC atau MP3.</p>
 </div>
 <div class="card">
 <h2>Model</h2>
@@ -154,11 +154,38 @@ footer{color:var(--mut);font-size:.75rem}
 </div>
 <p id="xst" class="sub" style="margin-top:8px"></p>
 </div>
+<div class="card" id="vcard" hidden>
+<h2>Video</h2>
+<p id="vinfo" class="sub"></p>
+<video id="vview" controls playsinline preload="metadata" style="width:100%;margin-top:8px;border-radius:10px;background:#000"></video>
+<label style="margin-top:8px">Bitrate audio AAC
+<select id="vkbps">
+<option value="96">96 kbps</option>
+<option value="128">128 kbps</option>
+<option value="160" selected>160 kbps</option>
+<option value="192">192 kbps</option>
+<option value="256">256 kbps</option>
+</select>
+</label>
+<label style="margin-top:8px">Format hasil
+<select id="vbrand">
+<option value="same">Sama dengan sumber</option>
+<option value="mp4">MP4</option>
+<option value="mov">MOV</option>
+</select>
+</label>
+<div class="row" style="margin-top:10px">
+<button id="vgo" type="button" disabled>Masukkan vokal ke video</button>
+<button id="vdl" type="button" class="ghost" disabled>Unduh video</button>
+</div>
+<p id="vst" class="sub" style="margin-top:8px"></p>
+</div>
 <footer>
 Spleeter 2-stem (MIT, sherpa-onnx) dari Hugging Face. UVR_MDXNET_9482 (UVR, MIT). Kim Vocal 2 (KimberleyJSN). ONNX Runtime Web 1.22.0, hanya WASM. Aset rilis GitHub tidak dipakai karena tidak mengirim CORS.
 </footer>
 </main>
 <script src="exporter.js"></script>
+<script src="mp4mux.js"></script>
 <script>
 (function () {
 "use strict";
@@ -439,13 +466,17 @@ async function demux(f) {
   if (fl & 32) p += 2;
   if (desc() !== 4) throw new Error("Struktur AAC tidak dikenali.");
   var oti = dv.getUint8(p); p += 13;
-  if (oti !== 0x40 && oti !== 0x66 && oti !== 0x67 && oti !== 0x68) throw new Error("Audio ini bukan AAC (object type 0x" + oti.toString(16) + ").");
-  if (desc() !== 5) throw new Error("AudioSpecificConfig tidak ketemu.");
-  var b0 = dv.getUint8(p), b1 = dv.getUint8(p + 1);
-  var ot = b0 >> 3, fi = ((b0 & 7) << 1) | (b1 >> 7), ch = (b1 >> 3) & 15;
-  if (ot === 31 || fi > 12 || ch < 1 || ch > 7) throw new Error("Profil AAC ini tidak didukung.");
-  var sbr = ot === 5 || ot === 29;
-  if (sbr) ot = 2;
+  var isMp3 = oti === 0x6b || oti === 0x69;
+  var ot = 2, fi = 0, ch = 2, sbr = false;
+  if (!isMp3) {
+    if (oti !== 0x40 && oti !== 0x66 && oti !== 0x67 && oti !== 0x68) throw new Error("Audio ini bukan AAC atau MP3 (object type 0x" + oti.toString(16) + ").");
+    if (desc() !== 5) throw new Error("AudioSpecificConfig tidak ketemu.");
+    var b0 = dv.getUint8(p), b1 = dv.getUint8(p + 1);
+    ot = b0 >> 3; fi = ((b0 & 7) << 1) | (b1 >> 7); ch = (b1 >> 3) & 15;
+    if (ot === 31 || fi > 12 || ch < 1 || ch > 7) throw new Error("Profil AAC ini tidak didukung.");
+    sbr = ot === 5 || ot === 29;
+    if (sbr) ot = 2;
+  }
   var zs = kid(dv, stbl, "stsz"), nF = dv.getUint32(zs.s + 8), uni = dv.getUint32(zs.s + 4);
   var sz = new Uint32Array(nF);
   for (var j = 0; j < nF; j++) sz[j] = uni || dv.getUint32(zs.s + 12 + j * 4);
@@ -471,10 +502,23 @@ async function demux(f) {
     }
   }
   if (!rate) throw new Error("Skala waktu trek audio nol.");
-  return { f: f, nF: nF, sz: sz, off: off, rate: rate, ot: ot, fi: fi, ch: ch, skip: skip, spf: sbr ? 2048 : 1024 };
+  return { f: f, nF: nF, sz: sz, off: off, rate: rate, ot: ot, fi: fi, ch: ch, skip: skip, mp3: isMp3, spf: isMp3 ? (rate >= 32000 ? 1152 : 576) : (sbr ? 2048 : 1024) };
 }
 async function adtsRange(m, a, b) {
   var tot = 0, i;
+  if (m.mp3) {
+    for (i = a; i < b; i++) tot += m.sz[i];
+    var mo = new Uint8Array(tot), mw = 0;
+    i = a;
+    while (i < b) {
+      var mj = i, me = m.off[i] + m.sz[i];
+      while (mj + 1 < b && m.off[mj + 1] === me) { mj++; me += m.sz[mj]; }
+      var mr = new Uint8Array(await m.f.slice(m.off[i], me).arrayBuffer());
+      mo.set(mr, mw); mw += mr.length;
+      i = mj + 1;
+    }
+    return mo;
+  }
   for (i = a; i < b; i++) tot += m.sz[i] + 7;
   var out = new Uint8Array(tot), w = 0;
   i = a;
@@ -583,8 +627,8 @@ async function openFile(file) {
     if (samples < SR / 5) throw new Error("Audio terlalu pendek (kurang dari 0,2 detik).");
     var piecesN = Math.ceil(samples / PIECE);
     return {
-      name: file.name, samples: samples, pieces: piecesN, resampled: mp.rate !== SR,
-      note: "MP4/MOV AAC, " + clock(samples / SR) + ", " + piecesN + " pecahan. Skala trek " + mp.rate + " Hz.",
+      name: file.name, file: file, samples: samples, pieces: piecesN, resampled: mp.rate !== SR,
+      note: "MP4/MOV " + (mp.mp3 ? "MP3" : "AAC") + ", " + clock(samples / SR) + ", " + piecesN + " pecahan. Skala trek " + mp.rate + " Hz.",
       read: function (from, len) { return readMp4(mp, from, len); }
     };
   }
@@ -748,14 +792,17 @@ $("file").onchange = async function (ev) {
   setErr(null); setWarn(""); setBar(null);
   setStatus("Membaca struktur berkas…");
   try {
+    videoInfo = null; vResult = null;
     source = await openFile(f);
+    await loadVideo(f);
     var last = source.samples - (source.pieces - 1) * PIECE;
     $("info").textContent = source.note + " Pecahan terakhir " + clock(last / SR) + "."
       + (source.resampled ? " Audio diubah ke 44.100 Hz." : "");
     setStatus("Berkas siap. Siapkan model, lalu proses semua.");
     setBusy(false);
   } catch (e) {
-    source = null;
+    source = null; videoInfo = null; vResult = null;
+    paintVideo();
     $("info").textContent = "Berkas tidak dipakai.";
     setErr(e);
     setStatus("Gagal membaca berkas.");
@@ -831,6 +878,7 @@ $("go").onclick = async function () {
   if (loadedKey.split("|")[0] !== model.id) { setErr(new Error("Model di sesi bukan yang dipilih. Tekan Siapkan model.")); return; }
   if (pieces.length && !confirm("Pecahan yang sudah ada akan dihapus, lalu berkas diproses dari awal. Lanjut?")) return;
   setBusy(true); setErr(null); stopFlag = false;
+  vResult = null; paintVideo();
   modelUsed = model.id;
   try { await clearStore(); } catch (e) {}
   var total = source.samples;
@@ -984,6 +1032,7 @@ function saveX() {
   } catch (e) {}
 }
 function updateExportUi() {
+  updateVideoUi();
   if (!$("xfmt") || !$("xfmt").options.length) return;
   var f = $("xfmt").value;
   $("xcustomWrap").hidden = $("xsplit").value !== "custom";
@@ -1084,6 +1133,89 @@ $("xgo").onclick = async function () {
   setBar(null);
   exportBusy = false;
   updateExportUi();
+};
+
+/* ---------- Video: ganti audio ---------- */
+var videoInfo = null, vResult = null, vUrl = "", vFile = null;
+function setVideoSrc(blob) {
+  if (vUrl) { URL.revokeObjectURL(vUrl); vUrl = ""; }
+  var v = $("vview");
+  if (!blob) { v.removeAttribute("src"); v.load(); return; }
+  vUrl = URL.createObjectURL(blob);
+  v.src = vUrl;
+  v.load();
+}
+async function loadVideo(f) {
+  videoInfo = null;
+  try { videoInfo = await Mp4Mux.analyze(f); } catch (e) { videoInfo = null; }
+  vFile = f;
+  paintVideo();
+}
+function videoComplete() {
+  return !!source && xTotalFrames() >= source.samples - SR / 2;
+}
+function paintVideo() {
+  var has = !!(videoInfo && videoInfo.videoCodec);
+  $("vcard").hidden = !has;
+  if (!has) { setVideoSrc(null); $("vst").textContent = ""; updateVideoUi(); return; }
+  if (!vResult && vFile && !vUrl) setVideoSrc(vFile);
+  var t;
+  if (videoInfo.ok) {
+    var codec = /^(hvc1|hev1|dvh1|dvhe)$/.test(videoInfo.videoCodec) ? "HEVC" : "H.264";
+    t = "Video " + codec + ", " + clock(videoInfo.durSec) + ", " + mb(vFile.size) + ". Video disalin apa adanya, audio lama diganti vokal hasil proses.";
+    if (!videoInfo.hasAudio) t += " (Video ini tanpa audio asli, jadi audionya ditambahkan.)";
+  } else t = videoInfo.reason;
+  $("vinfo").textContent = t;
+  updateVideoUi();
+}
+function updateVideoUi() {
+  if (!$("vgo")) return;
+  var ok = !!(videoInfo && videoInfo.ok);
+  var done = videoComplete();
+  $("vgo").disabled = busy || exportBusy || !ok || !done || !aacOk;
+  $("vdl").disabled = !vResult;
+  $("vkbps").disabled = exportBusy;
+  $("vbrand").disabled = exportBusy;
+  if (ok && !exportBusy && !vResult) {
+    if (!aacOk) $("vst").textContent = "Browser ini tidak punya encoder AAC, jadi audio belum bisa dimasukkan ke video.";
+    else if (!pieces.length) $("vst").textContent = "Proses audionya dulu sampai selesai.";
+    else if (!done) $("vst").textContent = "Pemrosesan belum selesai. Audio harus selesai seluruhnya supaya sama panjang dengan video.";
+    else $("vst").textContent = "Siap. Perkiraan hasil " + mb(vFile.size + (+$("vkbps").value) * 125 * videoInfo.durSec) + ".";
+  }
+}
+$("vkbps").onchange = updateVideoUi;
+$("vgo").onclick = async function () {
+  if (exportBusy || busy || !videoInfo || !videoInfo.ok) return;
+  exportBusy = true; exportStop = false; vResult = null;
+  setErr(null); updateExportUi();
+  $("vst").textContent = "Mengencode audio ke AAC…";
+  try {
+    var enc = await Exporter.encodeAac({
+      pieces: pieces.map(function (rec) { return { samples: rec.samples, getBlob: function () { return blobOf(rec); } }; }),
+      kbps: +$("vkbps").value,
+      shouldStop: function () { return exportStop; },
+      onProgress: function (fr) { setBar(fr); $("vst").textContent = "Mengencode audio ke AAC… " + Math.round(fr * 100) + "%"; }
+    });
+    if (enc.stopped) { $("vst").textContent = "Dihentikan."; }
+    else {
+      $("vst").textContent = "Menyusun video…";
+      var out = Mp4Mux.remux(videoInfo, { frames: enc.frames, asc: enc.asc, sr: enc.sr }, $("vbrand").value);
+      vResult = out;
+      setVideoSrc(out.blob);
+      $("vst").textContent = "Selesai: " + mb(out.bytes) + " (." + out.ext + "). Putar di atas untuk memeriksa, lalu unduh. [" + enc.diag + "]";
+    }
+  } catch (e) {
+    setErr(e);
+    $("vst").textContent = "Gagal menyusun video.";
+  }
+  setBar(null);
+  exportBusy = false;
+  updateExportUi();
+};
+$("vdl").onclick = function () {
+  if (!vResult) return;
+  var base = (source && source.name ? source.name : "video").replace(/\.[^.]+$/, "");
+  downloadBlob(vResult.blob, base + "-vokal." + vResult.ext);
 };
 
 initExport();

@@ -7,6 +7,7 @@ Halaman statis. Memproses seluruh audio, menyimpan vokal tiap 2 menit, lalu bisa
 - `index.html` — halaman
 - `worker.js` — inferensi WASM, satu model
 - `dsp.js` — FFT / STFT
+- `mp4mux.js` — pembaca dan penulis MP4/MOV: ganti audio tanpa encode ulang video
 - `exporter.js` — ekspor: pecahan durasi, WAV, MP3, AAC/M4A (muxer M4A sendiri), resampler
 - `encoder.js` — worker MP3 (lamejs dimuat dari jsDelivr hanya saat MP3 dipilih)
 - `coi-serviceworker.js` — COOP/COEP supaya thread lebih dari 1
@@ -24,6 +25,12 @@ Video panjang harus MP4/MOV AAC. Berkas lain hanya kalau di bawah 40 MB, dan set
 ## Ekspor
 
 Kartu Ekspor memakai pecahan 2 menit yang sudah jadi, tanpa memproses ulang. Pecah per 2 menit, 5 menit, custom (menit), atau tanpa pecah. Format: WAV (sample rate 44,1 / 32 / 22,05 kHz), MP3 (96-320 kbps), AAC/M4A (96-256 kbps, hanya muncul kalau browser punya WebCodecs AudioEncoder AAC). WAV 44,1 kHz dirakit dari potongan Blob di penyimpanan, tidak dibaca ke memori. Pengaturan terakhir disimpan di localStorage.
+
+## Video
+
+Impor MP4/MOV (H.264 atau HEVC), audionya diproses seperti biasa. Setelah selesai, kartu Video bisa memasukkan vokal ke video: track video disalin apa adanya, audio lama dibuang dari daftar track, audio baru dienkode AAC lewat WebCodecs. Berkas asli disalin sebagai potongan Blob (tidak dibaca ke memori), jadi hasilnya kira-kira ukuran video asli ditambah audio baru (data audio lama masih ada di berkas tetapi tidak dipakai). Hasil MP4 atau MOV, moov di depan.
+
+Batas: video VP9/AV1 dan MKV/WebM/AVI tidak bisa digabung, hanya ekspor audio. MP4 terfragmentasi ditolak. Hasil di atas 4 GB belum didukung. Audio asli AAC dan MP3 dibaca per potongan; kodek lain hanya lewat jalur berkas di bawah 40 MB.
 
 ## GitHub Pages
 

@@ -87,12 +87,14 @@ function makeAsc(sr, ch) {
   return Uint8Array.of((v >> 8) & 255, v & 255);
 }
 
-function moovBox(frames, asc, sr, offset) {
+var MATRIX = [].concat(u32(0x00010000), u32(0), u32(0), u32(0), u32(0x00010000), u32(0), u32(0), u32(0), u32(0x40000000));
+
+/* Trek audio AAC. movieTs = skala waktu mvhd (untuk durasi tkhd), offset = posisi data di berkas. */
+function trakBox(frames, asc, sr, trackId, movieTs, offset) {
   var n = frames.length;
   var dur = n * 1024;
-  var matrix = [].concat(u32(0x00010000), u32(0), u32(0), u32(0), u32(0x00010000), u32(0), u32(0), u32(0), u32(0x40000000));
-  var mvhd = box("mvhd", [].concat(u32(0), u32(0), u32(0), u32(sr), u32(dur), u32(0x00010000), u16(0x0100), zeros(10), matrix, zeros(24), u32(2)));
-  var tkhd = box("tkhd", [].concat(u32(3), u32(0), u32(0), u32(1), u32(0), u32(dur), zeros(8), u16(0), u16(0), u16(0x0100), u16(0), matrix, u32(0), u32(0)));
+  var movDur = Math.round(dur / sr * movieTs);
+  var tkhd = box("tkhd", [].concat(u32(3), u32(0), u32(0), u32(trackId), u32(0), u32(movDur), zeros(8), u16(0), u16(0), u16(0x0100), u16(0), MATRIX, u32(0), u32(0)));
   var mdhd = box("mdhd", [].concat(u32(0), u32(0), u32(0), u32(sr), u32(dur), u16(0x55c4), u16(0)));
   var hdlr = box("hdlr", [].concat(u32(0), u32(0), str4("soun"), zeros(12), Array.from("SoundHandler").map(function (c) { return c.charCodeAt(0); }), [0]));
   var smhd = box("smhd", [].concat(u32(0), u16(0), u16(0)));
@@ -115,8 +117,44 @@ function moovBox(frames, asc, sr, offset) {
   var stbl = box("stbl", stsd, stts, stsc, stsz, stco);
   var minf = box("minf", smhd, dinf, stbl);
   var mdia = box("mdia", mdhd, hdlr, minf);
-  var trak = box("trak", tkhd, mdia);
-  return box("moov", mvhd, trak);
+  return box("trak", tkhd, mdia);
+}
+
+function moovBox(frames, asc, sr, offset) {
+  var dur = frames.length * 1024;
+  var mvhd = box("mvhd", [].concat(u32(0), u32(0), u32(0), u32(sr), u32(dur), u32(0x00010000), u16(0x0100), zeros(10), MATRIX, zeros(24), u32(2)));
+  return box("moov", mvhd, trakBox(frames, asc, sr, 1, sr, offset));
+}
+
+/* ---------- Normalisasi keluaran AudioEncoder ---------- */
+/* Beberapa implementasi (Safari) bisa mengeluarkan ADTS, bukan AAC mentah, dan
+   description yang bukan AudioSpecificConfig murni. Di sini keduanya dibereskan. */
+function normalizeAac(frames, desc, sr, ch) {
+  var out = [], asc = null, adts = 0, empty = 0, i;
+  for (i = 0; i < frames.length; i++) {
+    var f = frames[i];
+    if (!f.length) { empty++; continue; }
+    if (f.length > 7 && f[0] === 0xff && (f[1] & 0xf0) === 0xf0) {
+      adts++;
+      var hl = (f[1] & 1) ? 7 : 9;
+      if (!asc) {
+        var ot = ((f[2] >> 6) & 3) + 1, fi = (f[2] >> 2) & 15, c = ((f[2] & 1) << 2) | (f[3] >> 6);
+        var v = (ot << 11) | (fi << 7) | (c << 3);
+        asc = Uint8Array.of((v >> 8) & 255, v & 255);
+      }
+      out.push(f.subarray(hl));
+    } else out.push(f);
+  }
+  var idx = SR_TABLE.indexOf(sr);
+  if (!asc && desc && desc.length >= 2) {
+    var ot2 = desc[0] >> 3, fi2 = ((desc[0] & 7) << 1) | (desc[1] >> 7);
+    if ((ot2 === 2 || ot2 === 5 || ot2 === 29) && fi2 === idx && desc.length <= 8) asc = desc;
+  }
+  if (!asc) asc = makeAsc(sr, ch || 2);
+  var hex = function (u, n) { var t = ""; for (var k = 0; k < Math.min(n, u.length); k++) t += (u[k] < 16 ? "0" : "") + u[k].toString(16); return t; };
+  var diag = "frame=" + out.length + (adts ? " adts=" + adts : "") + (empty ? " kosong=" + empty : "")
+    + " asc=" + hex(asc, 8) + " desc=" + (desc ? hex(desc, 8) + "/" + desc.length : "-") + " f0=" + (out.length ? hex(out[0], 6) : "-");
+  return { frames: out, asc: asc, diag: diag };
 }
 
 /* Mengembalikan Blob audio/mp4. frames = array Uint8Array (satu per frame AAC). */
@@ -196,11 +234,20 @@ function aacSink(sr, kbps) {
       chunk.copyTo(b);
       frames.push(b);
       var d = meta && meta.decoderConfig && meta.decoderConfig.description;
-      if (d && !desc) desc = new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d);
+      if (d && !desc) {
+        var u = d instanceof ArrayBuffer ? new Uint8Array(d) : new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+        desc = new Uint8Array(u);
+      }
     },
     error: function (e) { err = e; }
   });
   enc.configure({ codec: "mp4a.40.2", sampleRate: sr, numberOfChannels: 2, bitrate: kbps * 1000 });
+  async function raw() {
+    await enc.flush();
+    enc.close();
+    if (err) throw new Error("Encoder AAC gagal: " + (err.message || err));
+    return normalizeAac(frames, desc, sr, 2);
+  }
   return {
     push: async function (i16) {
       if (err) throw new Error("Encoder AAC gagal: " + (err.message || err));
@@ -214,11 +261,10 @@ function aacSink(sr, kbps) {
       ad.close();
       while (enc.encodeQueueSize > 8 && !err) await sleep(5);
     },
+    raw: raw,
     finish: async function () {
-      await enc.flush();
-      enc.close();
-      if (err) throw new Error("Encoder AAC gagal: " + (err.message || err));
-      return muxM4A(frames, desc || makeAsc(sr, 2), sr);
+      var r = await raw();
+      return muxM4A(r.frames, r.asc, sr);
     },
     abort: function () { try { enc.close(); } catch (e) {} }
   };
@@ -228,6 +274,40 @@ function aacSink(sr, kbps) {
 function bytesPerSec(fmt, sr, kbps) {
   if (fmt === "wav") return sr * 4;
   return kbps * 125;
+}
+
+/* Mengalirkan PCM dari pecahan s0..s1 (frame) ke sink, per potongan kecil. */
+async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
+  var STEP = 131072;
+  for (var i = 0; i < pieces.length; i++) {
+    var a = Math.max(s0, starts[i]), b = Math.min(s1, starts[i] + pieces[i].samples);
+    if (b <= a) continue;
+    var pb = await pieces[i].getBlob();
+    for (var f = a; f < b; f += STEP) {
+      if (opts.shouldStop && opts.shouldStop()) return { stopped: true };
+      var g = Math.min(b, f + STEP);
+      var ab = await pb.slice(HEAD + (f - starts[i]) * 4, HEAD + (g - starts[i]) * 4).arrayBuffer();
+      var pcm = new Int16Array(ab);
+      if (rs) pcm = rs(pcm);
+      await sink.push(pcm);
+      if (onFrac) onFrac((g - s0) / (s1 - s0));
+    }
+  }
+  return { stopped: false };
+}
+
+/* Seluruh pecahan -> frame AAC mentah (untuk dimasukkan ke video). */
+async function encodeAac(opts) {
+  var pieces = opts.pieces, total = 0, starts = [], i;
+  for (i = 0; i < pieces.length; i++) { starts.push(total); total += pieces[i].samples; }
+  if (!total) throw new Error("Belum ada pecahan.");
+  var sink = aacSink(SR_IN, opts.kbps);
+  try {
+    var fed = await feedPieces(opts, pieces, starts, 0, total, sink, null, opts.onProgress);
+    if (fed.stopped) { sink.abort(); return { stopped: true }; }
+    var r = await sink.raw();
+    return { stopped: false, frames: r.frames, asc: r.asc, sr: SR_IN, diag: r.diag };
+  } catch (e) { sink.abort(); throw e; }
 }
 
 /* ---------- Orkestrasi ---------- */
@@ -267,22 +347,11 @@ async function run(opts) {
         : opts.fmt === "mp3" ? mp3Sink(opts, SR_IN, opts.kbps)
         : aacSink(SR_IN, opts.kbps);
       var rs = outSr !== SR_IN ? makeResampler(SR_IN, outSr) : null;
-      var STEP = 131072;
       try {
-        for (i = 0; i < pieces.length; i++) {
-          var a2 = Math.max(s0, starts[i]), b2 = Math.min(s1, starts[i] + pieces[i].samples);
-          if (b2 <= a2) continue;
-          var pb2 = await pieces[i].getBlob();
-          for (var f = a2; f < b2; f += STEP) {
-            if (opts.shouldStop && opts.shouldStop()) { sink.abort(); return { stopped: true, done: k, n: nSeg }; }
-            var g = Math.min(b2, f + STEP);
-            var ab = await pb2.slice(HEAD + (f - starts[i]) * 4, HEAD + (g - starts[i]) * 4).arrayBuffer();
-            var pcm = new Int16Array(ab);
-            if (rs) pcm = rs(pcm);
-            await sink.push(pcm);
-            if (opts.onProgress) opts.onProgress(k, nSeg, (g - s0) / (s1 - s0), "");
-          }
-        }
+        var fed = await feedPieces(opts, pieces, starts, s0, s1, sink, rs, function (fr) {
+          if (opts.onProgress) opts.onProgress(k, nSeg, fr, "");
+        });
+        if (fed.stopped) { sink.abort(); return { stopped: true, done: k, n: nSeg }; }
         blob = await sink.finish();
       } catch (e) { sink.abort(); throw e; }
     }
@@ -295,7 +364,8 @@ async function run(opts) {
 
 var api = {
   wavHeader: wavHeader, makeResampler: makeResampler, muxM4A: muxM4A, makeAsc: makeAsc,
-  aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, SR_IN: SR_IN
+  aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, encodeAac: encodeAac,
+  trakBox: trakBox, normalizeAac: normalizeAac, box: box, u32: u32, str4: str4, SR_IN: SR_IN
 };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 else root.Exporter = api;

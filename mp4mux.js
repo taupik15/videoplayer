@@ -1,0 +1,213 @@
+/* Ganti audio di MP4/MOV tanpa ffmpeg dan tanpa encode ulang video.
+   Berkas asli (blok mdat) disalin apa adanya sebagai potongan Blob, jadi tidak
+   dibaca ke memori. Yang ditulis ulang hanya ftyp dan moov (kecil), plus trek
+   audio AAC baru yang ditaruh di mdat tambahan di akhir berkas. */
+(function (root) {
+"use strict";
+var X = (typeof require !== "undefined" && typeof module !== "undefined") ? require("./exporter.js") : root.Exporter;
+
+var VIDEO_OK = ["avc1", "avc3", "hvc1", "hev1", "dvh1", "dvhe"];
+var CONTAINERS = { trak: 1, mdia: 1, minf: 1, stbl: 1 };
+
+function tp(u, o) { return String.fromCharCode(u[o], u[o + 1], u[o + 2], u[o + 3]); }
+function rd32(u, o) { return ((u[o] << 24) | (u[o + 1] << 16) | (u[o + 2] << 8) | u[o + 3]) >>> 0; }
+function wr32(u, o, v) { u[o] = (v >>> 24) & 255; u[o + 1] = (v >>> 16) & 255; u[o + 2] = (v >>> 8) & 255; u[o + 3] = v & 255; }
+
+/* Daftar box di u[s..e): [{type, start, hdr, end}] */
+function list(u, s, e) {
+  var out = [];
+  while (s + 8 <= e) {
+    var z = rd32(u, s), h = 8;
+    if (z === 1) {
+      if (s + 16 > e) break;
+      z = rd32(u, s + 8) * 4294967296 + rd32(u, s + 12);
+      h = 16;
+    } else if (z === 0) z = e - s;
+    if (z < h || s + z > e) break;
+    out.push({ type: tp(u, s + 4), start: s, hdr: h, end: s + z });
+    s += z;
+  }
+  return out;
+}
+function child(u, box, type) {
+  var l = list(u, box.start + box.hdr, box.end);
+  for (var i = 0; i < l.length; i++) if (l[i].type === type) return l[i];
+  return null;
+}
+
+/* Daftar box top-level dari Blob, hanya header yang dibaca. */
+async function topLevel(file) {
+  var out = [], pos = 0;
+  while (pos + 8 <= file.size) {
+    var u = new Uint8Array(await file.slice(pos, pos + 16).arrayBuffer());
+    var z = rd32(u, 0), h = 8;
+    if (z === 1) { z = rd32(u, 8) * 4294967296 + rd32(u, 12); h = 16; }
+    else if (z === 0) z = file.size - pos;
+    if (z < h) break;
+    out.push({ type: tp(u, 4), start: pos, hdr: h, end: Math.min(pos + z, file.size) });
+    pos += z;
+  }
+  return out;
+}
+
+function trakInfo(moov, tr) {
+  var mdia = child(moov, tr, "mdia");
+  var hd = mdia && child(moov, mdia, "hdlr");
+  var handler = hd ? tp(moov, hd.start + hd.hdr + 8) : "";
+  var codec = "";
+  var minf = mdia && child(moov, mdia, "minf");
+  var stbl = minf && child(moov, minf, "stbl");
+  var sd = stbl && child(moov, stbl, "stsd");
+  if (sd) codec = tp(moov, sd.start + sd.hdr + 12);
+  return { handler: handler, codec: codec };
+}
+
+/* Analisis berkas. Hasil: { ok, reason, ... }. Tidak membaca mdat. */
+async function analyze(file) {
+  var top = await topLevel(file);
+  var moovB = null, ftypB = null, mdats = [], frag = false;
+  top.forEach(function (b) {
+    if (b.type === "moov" && !moovB) moovB = b;
+    else if (b.type === "ftyp" && !ftypB) ftypB = b;
+    else if (b.type === "mdat") mdats.push(b);
+    else if (b.type === "moof") frag = true;
+  });
+  if (!moovB) return { ok: false, reason: "Bukan MP4/MOV (tidak ada moov)." };
+  if (frag) return { ok: false, reason: "MP4 terfragmentasi belum didukung untuk digabung." };
+  if (!mdats.length) return { ok: false, reason: "Data media (mdat) tidak ditemukan." };
+  var moov = new Uint8Array(await file.slice(moovB.start, moovB.end).arrayBuffer());
+  var ftyp = ftypB ? new Uint8Array(await file.slice(ftypB.start, ftypB.end).arrayBuffer()) : null;
+  var root0 = { start: 0, hdr: moovB.hdr, end: moov.length };
+  var kids = list(moov, root0.start + root0.hdr, root0.end);
+  var mvhd = null, traks = [], mvex = false;
+  kids.forEach(function (k) {
+    if (k.type === "mvhd") mvhd = k;
+    else if (k.type === "trak") traks.push(k);
+    else if (k.type === "mvex") mvex = true;
+  });
+  if (mvex) return { ok: false, reason: "MP4 terfragmentasi belum didukung untuk digabung." };
+  if (!mvhd) return { ok: false, reason: "mvhd tidak ditemukan." };
+  var ver = moov[mvhd.start + mvhd.hdr];
+  var tsOff = mvhd.start + mvhd.hdr + (ver === 1 ? 20 : 12);
+  var movieTs = rd32(moov, tsOff);
+  var durSec = ver === 1
+    ? (rd32(moov, tsOff + 4) * 4294967296 + rd32(moov, tsOff + 8)) / movieTs
+    : rd32(moov, tsOff + 4) / movieTs;
+  var info = { ok: true, file: file, moov: moov, moovBox: moovB, ftyp: ftyp, kids: kids, mvhd: mvhd, traks: traks,
+    movieTs: movieTs, durSec: durSec, tracks: [] };
+  var vcodec = "", hasAudio = false, hasVideo = false;
+  traks.forEach(function (t) {
+    var ti = trakInfo(moov, t);
+    info.tracks.push(ti);
+    if (ti.handler === "vide" && !hasVideo) { hasVideo = true; vcodec = ti.codec; }
+    if (ti.handler === "soun") hasAudio = true;
+  });
+  info.hasAudio = hasAudio;
+  info.videoCodec = vcodec;
+  info.brand = ftyp ? tp(ftyp, 8) : "";
+  var bs = Infinity, be = 0;
+  mdats.forEach(function (m) { bs = Math.min(bs, m.start); be = Math.max(be, m.end); });
+  info.blockStart = bs; info.blockEnd = be;
+  if (!hasVideo) { info.ok = false; info.reason = "Berkas ini tidak punya trek video."; return info; }
+  if (VIDEO_OK.indexOf(vcodec) < 0) {
+    info.ok = false;
+    info.reason = "Kodek video '" + vcodec.trim() + "' tidak bisa disalin ke MP4/MOV tanpa encode ulang. Hanya H.264 dan HEVC. Audionya tetap bisa diekspor.";
+  }
+  return info;
+}
+
+/* Tambah delta ke semua offset stco/co64 di dalam salinan trak (panjang tidak berubah). */
+function shiftOffsets(trak, delta) {
+  function walk(s, e) {
+    var l = list(trak, s, e);
+    for (var i = 0; i < l.length; i++) {
+      var b = l[i], bs = b.start + b.hdr;
+      if (CONTAINERS[b.type]) walk(bs, b.end);
+      else if (b.type === "stco") {
+        var n = rd32(trak, bs + 4);
+        for (var k = 0; k < n; k++) {
+          var v = rd32(trak, bs + 8 + k * 4) + delta;
+          if (v < 0 || v > 4294967295) throw new Error("Offset sampel di luar 4 GB. Berkas ini butuh co64 dan belum didukung.");
+          wr32(trak, bs + 8 + k * 4, v);
+        }
+      } else if (b.type === "co64") {
+        var n2 = rd32(trak, bs + 4);
+        for (var k2 = 0; k2 < n2; k2++) {
+          var o = bs + 8 + k2 * 8;
+          var v2 = rd32(trak, o) * 4294967296 + rd32(trak, o + 4) + delta;
+          if (v2 < 0) throw new Error("Offset sampel tidak valid.");
+          wr32(trak, o, Math.floor(v2 / 4294967296));
+          wr32(trak, o + 4, v2 % 4294967296);
+        }
+      }
+    }
+  }
+  walk(0, trak.length);
+}
+
+function ftypFor(info, brand) {
+  var b = X.box, s4 = X.str4, u32 = X.u32;
+  if (brand === "mov") return b("ftyp", s4("qt  "), u32(0), s4("qt  "));
+  if (brand === "mp4") return b("ftyp", s4("mp42"), u32(0), s4("isom"), s4("mp42"));
+  if (info.ftyp) return info.ftyp;
+  return b("ftyp", s4("mp42"), u32(0), s4("isom"), s4("mp42"));
+}
+
+/* audio: { frames: [Uint8Array], asc, sr }. brand: "mp4" | "mov" | "same".
+   Mengembalikan { blob, ext, bytes }. */
+function remux(info, audio, brand) {
+  if (!info.ok) throw new Error(info.reason || "Berkas tidak bisa digabung.");
+  if (!audio.frames || !audio.frames.length) throw new Error("Audio hasil kosong.");
+  var moov = info.moov;
+  var ftyp = ftypFor(info, brand || "same");
+  var maxId = 0;
+  var keptRanges = [];
+  info.traks.forEach(function (t, i) {
+    var tk = child(moov, t, "tkhd");
+    var ver = moov[tk.start + tk.hdr];
+    var id = rd32(moov, tk.start + tk.hdr + (ver === 1 ? 20 : 12));
+    if (id > maxId) maxId = id;
+    if (info.tracks[i].handler !== "soun") keptRanges.push(t);
+  });
+  var newId = maxId + 1;
+  var blockLen = info.blockEnd - info.blockStart;
+
+  function build(delta, audioOff) {
+    var parts = [];
+    info.kids.forEach(function (k) {
+      if (k.type === "trak") {
+        var idx = info.traks.indexOf(k);
+        if (info.tracks[idx].handler === "soun") return;
+        var copy = moov.slice(k.start, k.end);
+        shiftOffsets(copy, delta);
+        parts.push(copy);
+      } else if (k.type === "mvhd") {
+        var m = moov.slice(k.start, k.end);
+        wr32(m, m.length - 4, newId + 1);
+        parts.push(m);
+      } else parts.push(moov.slice(k.start, k.end));
+    });
+    parts.push(X.trakBox(audio.frames, audio.asc, audio.sr, newId, info.movieTs, audioOff));
+    return X.box.apply(null, ["moov"].concat(parts));
+  }
+  var probe = build(0, 0);
+  var newStart = ftyp.length + probe.length;
+  var delta = newStart - info.blockStart;
+  var audioOff = newStart + blockLen + 8;
+  if (audioOff > 4294967295) throw new Error("Hasil lebih dari 4 GB, belum didukung.");
+  var moovNew = build(delta, audioOff);
+  var total = 0, i;
+  for (i = 0; i < audio.frames.length; i++) total += audio.frames[i].length;
+  var head = new Uint8Array(8);
+  wr32(head, 0, total + 8);
+  head.set(X.str4("mdat"), 4);
+  var useMov = brand === "mov" || (brand !== "mp4" && /^qt/.test(info.brand));
+  var blob = new Blob([ftyp, moovNew, info.file.slice(info.blockStart, info.blockEnd), head].concat(audio.frames),
+    { type: useMov ? "video/quicktime" : "video/mp4" });
+  return { blob: blob, ext: useMov ? "mov" : "mp4", bytes: blob.size };
+}
+
+var api = { analyze: analyze, remux: remux, VIDEO_OK: VIDEO_OK };
+if (typeof module !== "undefined" && module.exports) module.exports = api;
+else root.Mp4Mux = api;
+})(typeof self !== "undefined" ? self : this);
