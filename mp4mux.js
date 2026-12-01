@@ -153,13 +153,25 @@ function ftypFor(info, brand) {
   return b("ftyp", s4("mp42"), u32(0), s4("isom"), s4("mp42"));
 }
 
-/* audio: { frames: [Uint8Array], asc, sr }. brand: "mp4" | "mov" | "same".
+/* Perkiraan ukuran hasil: blok mdat asli + moov baru + audio baru. Audio lama tetap
+   ada di blok asli (tidak dibuang), jadi hasil selalu sedikit lebih besar dari sumber. */
+function estimate(info, kbps, sr) {
+  var secs = info.durSec, n = Math.ceil(secs * (sr || 44100) / 1024);
+  var audio = Math.round(kbps * 125 * secs);
+  var moovNew = info.moov.length + 700 + n * 4;
+  var total = 28 + moovNew + (info.blockEnd - info.blockStart) + 8 + audio;
+  return { bytes: total, tooBig: total > 4294967295 - 65536 };
+}
+
+/* audio: { frames: [Uint8Array], asc, sr, priming, shiftMs }. brand: "mp4" | "mov" | "same".
    Mengembalikan { blob, ext, bytes }. */
 function remux(info, audio, brand) {
   if (!info.ok) throw new Error(info.reason || "Berkas tidak bisa digabung.");
   if (!audio.frames || !audio.frames.length) throw new Error("Audio hasil kosong.");
   var moov = info.moov;
   var ftyp = ftypFor(info, brand || "same");
+  var useMov = brand === "mov" || (brand !== "mp4" && /^qt/.test(info.brand));
+  var aopts = { priming: audio.priming || 0, shiftMs: audio.shiftMs || 0, qt: useMov };
   var maxId = 0;
   var keptRanges = [];
   info.traks.forEach(function (t, i) {
@@ -187,7 +199,7 @@ function remux(info, audio, brand) {
         parts.push(m);
       } else parts.push(moov.slice(k.start, k.end));
     });
-    parts.push(X.trakBox(audio.frames, audio.asc, audio.sr, newId, info.movieTs, audioOff));
+    parts.push(X.trakBox(audio.frames, audio.asc, audio.sr, newId, info.movieTs, audioOff, aopts));
     return X.box.apply(null, ["moov"].concat(parts));
   }
   var probe = build(0, 0);
@@ -201,13 +213,12 @@ function remux(info, audio, brand) {
   var head = new Uint8Array(8);
   wr32(head, 0, total + 8);
   head.set(X.str4("mdat"), 4);
-  var useMov = brand === "mov" || (brand !== "mp4" && /^qt/.test(info.brand));
   var blob = new Blob([ftyp, moovNew, info.file.slice(info.blockStart, info.blockEnd), head].concat(audio.frames),
     { type: useMov ? "video/quicktime" : "video/mp4" });
   return { blob: blob, ext: useMov ? "mov" : "mp4", bytes: blob.size };
 }
 
-var api = { analyze: analyze, remux: remux, VIDEO_OK: VIDEO_OK };
+var api = { analyze: analyze, remux: remux, estimate: estimate, VIDEO_OK: VIDEO_OK };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 else root.Mp4Mux = api;
 })(typeof self !== "undefined" ? self : this);

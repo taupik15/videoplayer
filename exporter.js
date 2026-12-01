@@ -89,19 +89,50 @@ function makeAsc(sr, ch) {
 
 var MATRIX = [].concat(u32(0x00010000), u32(0), u32(0), u32(0), u32(0x00010000), u32(0), u32(0), u32(0), u32(0x40000000));
 
-/* Trek audio AAC. movieTs = skala waktu mvhd (untuk durasi tkhd), offset = posisi data di berkas. */
-function trakBox(frames, asc, sr, trackId, movieTs, offset) {
-  var n = frames.length;
+/* Delay priming encoder AAC (AudioToolbox/Safari) dalam sampel. */
+var AAC_PRIMING = 2112;
+function pascal(t) { var a = [t.length]; for (var i = 0; i < t.length; i++) a.push(t.charCodeAt(i)); return a; }
+
+/* Trek audio AAC. movieTs = skala waktu mvhd (untuk durasi tkhd), offset = posisi data di berkas.
+   opts: { priming: sampel awal yang dibuang lewat elst, shiftMs: geser audio (+ = lebih lambat),
+           qt: gaya QuickTime (hdlr mhlr/dhlr) untuk berkas .mov }.
+   Mengembalikan { trak, movDur } supaya pemanggil bisa mengisi durasi mvhd. */
+function trakBoxEx(frames, asc, sr, trackId, movieTs, offset, opts) {
+  opts = opts || {};
+  var n = frames.length, i;
   var dur = n * 1024;
-  var movDur = Math.round(dur / sr * movieTs);
+  var bytes = 0, maxF = 0;
+  for (i = 0; i < n; i++) { bytes += frames[i].length; if (frames[i].length > maxF) maxF = frames[i].length; }
+  var avgBps = Math.round(bytes * 8 / (dur / sr));
+  var maxBps = Math.round(maxF * 8 * sr / 1024);
+
+  /* Edit list: buang priming, dan geser audio kalau diminta. */
+  var priming = Math.max(0, opts.priming | 0);
+  var shift = Math.round((opts.shiftMs || 0) / 1000 * sr);
+  var delay = shift > 0 ? shift : 0;
+  var mediaStart = Math.min(dur - 1024, priming + (shift < 0 ? -shift : 0));
+  if (mediaStart < 0) mediaStart = 0;
+  var segDur = Math.round((dur - mediaStart) / sr * movieTs);
+  var emptyDur = Math.round(delay / sr * movieTs);
+  var movDur = segDur + emptyDur;
+  var edts = [];
+  if (mediaStart > 0 || delay > 0) {
+    var ents = [], cnt = 0;
+    if (delay > 0) { ents = ents.concat(u32(emptyDur), u32(0xffffffff), u32(0x00010000)); cnt++; }
+    ents = ents.concat(u32(segDur), u32(mediaStart), u32(0x00010000)); cnt++;
+    edts = [box("edts", box("elst", [].concat(u32(0), u32(cnt), ents)))];
+  }
+
   var tkhd = box("tkhd", [].concat(u32(3), u32(0), u32(0), u32(trackId), u32(0), u32(movDur), zeros(8), u16(0), u16(0), u16(0x0100), u16(0), MATRIX, u32(0), u32(0)));
   var mdhd = box("mdhd", [].concat(u32(0), u32(0), u32(0), u32(sr), u32(dur), u16(0x55c4), u16(0)));
-  var hdlr = box("hdlr", [].concat(u32(0), u32(0), str4("soun"), zeros(12), Array.from("SoundHandler").map(function (c) { return c.charCodeAt(0); }), [0]));
+  var hdlr = opts.qt
+    ? box("hdlr", [].concat(u32(0), str4("mhlr"), str4("soun"), u32(0), u32(0), u32(0), pascal("SoundHandler")))
+    : box("hdlr", [].concat(u32(0), u32(0), str4("soun"), zeros(12), Array.from("SoundHandler").map(function (c) { return c.charCodeAt(0); }), [0]));
   var smhd = box("smhd", [].concat(u32(0), u16(0), u16(0)));
   var dref = box("dref", [].concat(u32(0), u32(1)), box("url ", u32(1)));
   var dinf = box("dinf", dref);
   var dsi = [0x05, asc.length].concat(Array.from(asc));
-  var dcd = [0x04, 13 + dsi.length, 0x40, 0x15, 0, 0, 0].concat(u32(0), u32(0), dsi);
+  var dcd = [0x04, 13 + dsi.length, 0x40, 0x15, 0, 0, 0].concat(u32(maxBps), u32(avgBps), dsi);
   var slc = [0x06, 1, 0x02];
   var esd = [0x03, 3 + dcd.length + slc.length, 0, 0, 0].concat(dcd, slc);
   var esds = box("esds", u32(0), esd);
@@ -111,19 +142,24 @@ function trakBox(frames, asc, sr, trackId, movieTs, offset) {
   var stsc = box("stsc", [].concat(u32(0), u32(1), u32(1), u32(n), u32(1)));
   var sizes = new Uint8Array(12 + n * 4);
   sizes.set(u32(0), 0); sizes.set(u32(0), 4); sizes.set(u32(n), 8);
-  for (var i = 0; i < n; i++) sizes.set(u32(frames[i].length), 12 + i * 4);
+  for (i = 0; i < n; i++) sizes.set(u32(frames[i].length), 12 + i * 4);
   var stsz = box("stsz", sizes);
   var stco = box("stco", [].concat(u32(0), u32(1), u32(offset)));
   var stbl = box("stbl", stsd, stts, stsc, stsz, stco);
-  var minf = box("minf", smhd, dinf, stbl);
+  var minf = opts.qt
+    ? box("minf", smhd, box("hdlr", [].concat(u32(0), str4("dhlr"), str4("alis"), u32(0), u32(0), u32(0), pascal("DataHandler"))), dinf, stbl)
+    : box("minf", smhd, dinf, stbl);
   var mdia = box("mdia", mdhd, hdlr, minf);
-  return box("trak", tkhd, mdia);
+  return { trak: box.apply(null, ["trak", tkhd].concat(edts, [mdia])), movDur: movDur };
+}
+function trakBox(frames, asc, sr, trackId, movieTs, offset, opts) {
+  return trakBoxEx(frames, asc, sr, trackId, movieTs, offset, opts).trak;
 }
 
-function moovBox(frames, asc, sr, offset) {
-  var dur = frames.length * 1024;
-  var mvhd = box("mvhd", [].concat(u32(0), u32(0), u32(0), u32(sr), u32(dur), u32(0x00010000), u16(0x0100), zeros(10), MATRIX, zeros(24), u32(2)));
-  return box("moov", mvhd, trakBox(frames, asc, sr, 1, sr, offset));
+function moovBox(frames, asc, sr, offset, opts) {
+  var t = trakBoxEx(frames, asc, sr, 1, sr, offset, opts);
+  var mvhd = box("mvhd", [].concat(u32(0), u32(0), u32(0), u32(sr), u32(t.movDur), u32(0x00010000), u16(0x0100), zeros(10), MATRIX, zeros(24), u32(2)));
+  return box("moov", mvhd, t.trak);
 }
 
 /* ---------- Normalisasi keluaran AudioEncoder ---------- */
@@ -158,12 +194,12 @@ function normalizeAac(frames, desc, sr, ch) {
 }
 
 /* Mengembalikan Blob audio/mp4. frames = array Uint8Array (satu per frame AAC). */
-function muxM4A(frames, asc, sr) {
+function muxM4A(frames, asc, sr, opts) {
   if (!frames.length) throw new Error("Tidak ada frame AAC yang dihasilkan.");
   var ftyp = box("ftyp", str4("M4A "), u32(0), str4("M4A "), str4("mp42"), str4("isom"));
-  var moovLen = moovBox(frames, asc, sr, 0).length;
+  var moovLen = moovBox(frames, asc, sr, 0, opts).length;
   var offset = ftyp.length + moovLen + 8;
-  var moov = moovBox(frames, asc, sr, offset);
+  var moov = moovBox(frames, asc, sr, offset, opts);
   var total = 0;
   for (var i = 0; i < frames.length; i++) total += frames[i].length;
   var mdatHead = new Uint8Array(8);
@@ -264,7 +300,7 @@ function aacSink(sr, kbps) {
     raw: raw,
     finish: async function () {
       var r = await raw();
-      return muxM4A(r.frames, r.asc, sr);
+      return muxM4A(r.frames, r.asc, sr, { priming: AAC_PRIMING });
     },
     abort: function () { try { enc.close(); } catch (e) {} }
   };
@@ -306,7 +342,7 @@ async function encodeAac(opts) {
     var fed = await feedPieces(opts, pieces, starts, 0, total, sink, null, opts.onProgress);
     if (fed.stopped) { sink.abort(); return { stopped: true }; }
     var r = await sink.raw();
-    return { stopped: false, frames: r.frames, asc: r.asc, sr: SR_IN, diag: r.diag };
+    return { stopped: false, frames: r.frames, asc: r.asc, sr: SR_IN, diag: r.diag, priming: AAC_PRIMING };
   } catch (e) { sink.abort(); throw e; }
 }
 
@@ -365,7 +401,7 @@ async function run(opts) {
 var api = {
   wavHeader: wavHeader, makeResampler: makeResampler, muxM4A: muxM4A, makeAsc: makeAsc,
   aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, encodeAac: encodeAac,
-  trakBox: trakBox, normalizeAac: normalizeAac, box: box, u32: u32, str4: str4, SR_IN: SR_IN
+  trakBox: trakBox, trakBoxEx: trakBoxEx, AAC_PRIMING: AAC_PRIMING, normalizeAac: normalizeAac, box: box, u32: u32, str4: str4, SR_IN: SR_IN
 };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 else root.Exporter = api;

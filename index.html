@@ -53,7 +53,7 @@ p{margin:0}
 label{display:grid;gap:4px;font-size:.86rem;font-weight:600}
 select,button,input{font:inherit}
 [hidden]{display:none!important}
-select,input[type=number]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+select,input[type=number],input[type=text]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 button{background:var(--ac);color:var(--on);border:0;border-radius:10px;padding:12px 14px;font-weight:650;min-height:44px}
 button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
@@ -174,18 +174,32 @@ footer{color:var(--mut);font-size:.75rem}
 <option value="mov">MOV</option>
 </select>
 </label>
+<label style="margin-top:8px">Nama file hasil (tanpa ekstensi, boleh kosong)
+<input id="vname" type="text" placeholder="nama-video-vokal" autocomplete="off">
+</label>
+<label style="margin-top:8px">Geser audio (ms, 0 = tanpa geser; plus = audio lebih lambat, minus = lebih cepat)
+<input id="vofs" type="number" value="0" min="-500" max="500" step="10" inputmode="numeric">
+</label>
 <div class="row" style="margin-top:10px">
 <button id="vgo" type="button" disabled>Masukkan vokal ke video</button>
 <button id="vdl" type="button" class="ghost" disabled>Unduh video</button>
 </div>
+<label id="vcmpw" style="margin-top:8px" hidden>Pratinjau: bandingkan audio
+<select id="vcmp">
+<option value="res">Audio hasil (vokal)</option>
+<option value="orig">Audio asli</option>
+</select>
+</label>
 <p id="vst" class="sub" style="margin-top:8px"></p>
+<p id="vdiag" class="sub" style="margin-top:6px;word-break:break-all"></p>
 </div>
 <footer>
+<p class="sub" id="ver">Pemutar fase 2, versi 5</p>
 Spleeter 2-stem (MIT, sherpa-onnx) dari Hugging Face. UVR_MDXNET_9482 (UVR, MIT). Kim Vocal 2 (KimberleyJSN). ONNX Runtime Web 1.22.0, hanya WASM. Aset rilis GitHub tidak dipakai karena tidak mengirim CORS.
 </footer>
 </main>
-<script src="exporter.js"></script>
-<script src="mp4mux.js"></script>
+<script src="exporter.js?v=5"></script>
+<script src="mp4mux.js?v=5"></script>
 <script>
 (function () {
 "use strict";
@@ -1136,16 +1150,32 @@ $("xgo").onclick = async function () {
 };
 
 /* ---------- Video: ganti audio ---------- */
-var videoInfo = null, vResult = null, vUrl = "", vFile = null;
-function setVideoSrc(blob) {
-  if (vUrl) { URL.revokeObjectURL(vUrl); vUrl = ""; }
-  var v = $("vview");
-  if (!blob) { v.removeAttribute("src"); v.load(); return; }
-  vUrl = URL.createObjectURL(blob);
-  v.src = vUrl;
+var videoInfo = null, vResult = null, vFile = null, vEnc = null;
+var vUrls = { orig: "", res: "" };
+function revokeV(k) { if (vUrls[k]) { URL.revokeObjectURL(vUrls[k]); vUrls[k] = ""; } }
+/* Tampilkan pratinjau "orig" (video sumber) atau "res" (hasil). keep = lanjut dari waktu yang sama. */
+function showPreview(kind, keep) {
+  var v = $("vview"), url = kind ? vUrls[kind] : "";
+  if (!url) { v.onloadedmetadata = null; v.removeAttribute("src"); v.load(); return; }
+  var t = 0, playing = false;
+  if (keep) { try { t = v.currentTime || 0; playing = !v.paused && !v.ended; } catch (e) {} }
+  v.onloadedmetadata = function () {
+    v.onloadedmetadata = null;
+    try { if (t > 0 && t < v.duration) v.currentTime = t; } catch (e) {}
+    if (playing) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+  };
+  v.src = url;
   v.load();
 }
+$("vview").onerror = function () {
+  var v = $("vview");
+  if (vUrls.res && v.getAttribute("src") === vUrls.res) {
+    $("vdiag").textContent = "Pratinjau hasil tidak bisa diputar di browser ini. File hasil tetap bisa diunduh, lalu putar di VLC atau Foto. Coba format MP4 kalau MOV bermasalah.";
+  }
+};
+$("vcmp").onchange = function () { showPreview($("vcmp").value, true); };
 async function loadVideo(f) {
+  revokeV("orig"); revokeV("res"); vEnc = null;
   videoInfo = null;
   try { videoInfo = await Mp4Mux.analyze(f); } catch (e) { videoInfo = null; }
   vFile = f;
@@ -1154,16 +1184,27 @@ async function loadVideo(f) {
 function videoComplete() {
   return !!source && xTotalFrames() >= source.samples - SR / 2;
 }
+function vEstimate() {
+  if (!videoInfo || !videoInfo.ok) return null;
+  return Mp4Mux.estimate(videoInfo, +$("vkbps").value, 44100);
+}
 function paintVideo() {
   var has = !!(videoInfo && videoInfo.videoCodec);
   $("vcard").hidden = !has;
-  if (!has) { setVideoSrc(null); $("vst").textContent = ""; updateVideoUi(); return; }
-  if (!vResult && vFile && !vUrl) setVideoSrc(vFile);
+  var hadRes = !!vUrls.res;
+  if (!vResult) { vEnc = null; revokeV("res"); $("vcmpw").hidden = true; $("vdiag").textContent = ""; }
+  if (!has) { revokeV("orig"); showPreview(null); $("vst").textContent = ""; updateVideoUi(); return; }
+  if (!vResult && vFile) {
+    if (!vUrls.orig) { vUrls.orig = URL.createObjectURL(vFile); showPreview("orig"); }
+    else if (hadRes) showPreview("orig");
+  }
   var t;
   if (videoInfo.ok) {
     var codec = /^(hvc1|hev1|dvh1|dvhe)$/.test(videoInfo.videoCodec) ? "HEVC" : "H.264";
     t = "Video " + codec + ", " + clock(videoInfo.durSec) + ", " + mb(vFile.size) + ". Video disalin apa adanya, audio lama diganti vokal hasil proses.";
     if (!videoInfo.hasAudio) t += " (Video ini tanpa audio asli, jadi audionya ditambahkan.)";
+    var est = vEstimate();
+    if (est && est.tooBig) t += " Hasil diperkirakan " + num(est.bytes / 1073741824, 2) + " GB, melewati batas 4 GB, jadi video ini belum bisa digabung. Audionya tetap bisa diekspor.";
   } else t = videoInfo.reason;
   $("vinfo").textContent = t;
   updateVideoUi();
@@ -1171,22 +1212,59 @@ function paintVideo() {
 function updateVideoUi() {
   if (!$("vgo")) return;
   var ok = !!(videoInfo && videoInfo.ok);
+  var est = vEstimate();
+  var big = !!(est && est.tooBig);
   var done = videoComplete();
-  $("vgo").disabled = busy || exportBusy || !ok || !done || !aacOk;
+  $("vgo").disabled = busy || exportBusy || !ok || big || !done || !aacOk;
   $("vdl").disabled = !vResult;
   $("vkbps").disabled = exportBusy;
   $("vbrand").disabled = exportBusy;
+  $("vofs").disabled = exportBusy;
+  $("vname").disabled = exportBusy;
+  $("vcmp").disabled = exportBusy;
   if (ok && !exportBusy && !vResult) {
-    if (!aacOk) $("vst").textContent = "Browser ini tidak punya encoder AAC, jadi audio belum bisa dimasukkan ke video.";
+    if (big) $("vst").textContent = "Video terlalu besar untuk digabung (hasil lebih dari 4 GB). Pakai video yang lebih kecil, atau ekspor audionya saja.";
+    else if (!aacOk) $("vst").textContent = "Browser ini tidak punya encoder AAC, jadi audio belum bisa dimasukkan ke video.";
     else if (!pieces.length) $("vst").textContent = "Proses audionya dulu sampai selesai.";
     else if (!done) $("vst").textContent = "Pemrosesan belum selesai. Audio harus selesai seluruhnya supaya sama panjang dengan video.";
-    else $("vst").textContent = "Siap. Perkiraan hasil " + mb(vFile.size + (+$("vkbps").value) * 125 * videoInfo.durSec) + ".";
+    else $("vst").textContent = "Siap. Perkiraan hasil " + mb(est.bytes) + " (audio lama tetap ada di berkas, tidak dipakai).";
   }
 }
+function vBaseName() {
+  var n = ($("vname").value || "").replace(/\.[^.\\\/]*$/, "").replace(/[\\\/:*?"<>|]/g, "").trim();
+  if (n) return n;
+  return (source && source.name ? source.name : "video").replace(/\.[^.]+$/, "") + "-vokal";
+}
+/* Susun ulang hasil dari audio AAC yang sudah di-encode (tanpa encode ulang). */
+function buildResult() {
+  var shift = Math.max(-500, Math.min(500, +$("vofs").value || 0));
+  var a = { frames: vEnc.frames, asc: vEnc.asc, sr: vEnc.sr, priming: vEnc.priming, shiftMs: shift };
+  var out = Mp4Mux.remux(videoInfo, a, $("vbrand").value);
+  /* Safari sering menolak memutar blob MOV. Pratinjau selalu memakai salinan MP4 (isi sama);
+     yang diunduh tetap format pilihan. */
+  var prev = out.ext === "mov" ? Mp4Mux.remux(videoInfo, a, "mp4") : out;
+  vResult = out;
+  revokeV("res");
+  vUrls.res = URL.createObjectURL(prev.blob);
+  $("vcmpw").hidden = false;
+  if ($("vcmp").value !== "orig") { showPreview("res", true); }
+  var note = out.ext === "mov" ? " Pratinjau memakai salinan MP4 dengan isi yang sama (Safari sering menolak MOV); file unduhan tetap .mov." : "";
+  $("vst").textContent = "Selesai: " + mb(out.bytes) + " (." + out.ext + "). Putar di atas untuk memeriksa, bandingkan dengan audio asli, lalu unduh." + note;
+  $("vdiag").textContent = "Info teknis: [" + vEnc.diag + "] priming=" + vEnc.priming + " geser=" + shift + "ms format=" + out.ext;
+  $("vdl").disabled = false;
+}
+function rebuildIfReady() {
+  if (!vEnc || exportBusy) return;
+  try { buildResult(); } catch (e) { setErr(e); $("vst").textContent = "Gagal menyusun ulang video."; }
+}
 $("vkbps").onchange = updateVideoUi;
+$("vbrand").onchange = rebuildIfReady;
+$("vofs").onchange = rebuildIfReady;
 $("vgo").onclick = async function () {
   if (exportBusy || busy || !videoInfo || !videoInfo.ok) return;
-  exportBusy = true; exportStop = false; vResult = null;
+  exportBusy = true; exportStop = false; vResult = null; vEnc = null;
+  revokeV("res"); $("vcmpw").hidden = true; $("vdiag").textContent = "";
+  if (vUrls.orig) showPreview("orig");
   setErr(null); updateExportUi();
   $("vst").textContent = "Mengencode audio ke AAC…";
   try {
@@ -1199,10 +1277,8 @@ $("vgo").onclick = async function () {
     if (enc.stopped) { $("vst").textContent = "Dihentikan."; }
     else {
       $("vst").textContent = "Menyusun video…";
-      var out = Mp4Mux.remux(videoInfo, { frames: enc.frames, asc: enc.asc, sr: enc.sr }, $("vbrand").value);
-      vResult = out;
-      setVideoSrc(out.blob);
-      $("vst").textContent = "Selesai: " + mb(out.bytes) + " (." + out.ext + "). Putar di atas untuk memeriksa, lalu unduh. [" + enc.diag + "]";
+      vEnc = { frames: enc.frames, asc: enc.asc, sr: enc.sr, priming: enc.priming, diag: enc.diag };
+      buildResult();
     }
   } catch (e) {
     setErr(e);
@@ -1214,8 +1290,7 @@ $("vgo").onclick = async function () {
 };
 $("vdl").onclick = function () {
   if (!vResult) return;
-  var base = (source && source.name ? source.name : "video").replace(/\.[^.]+$/, "");
-  downloadBlob(vResult.blob, base + "-vokal." + vResult.ext);
+  downloadBlob(vResult.blob, vBaseName() + "." + vResult.ext);
 };
 
 initExport();

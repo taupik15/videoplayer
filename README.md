@@ -1,4 +1,4 @@
-# Vokal sepanjang berkas (fase 2, v2)
+# Vokal sepanjang berkas (fase 2, v5)
 
 Halaman statis. Memproses seluruh audio, menyimpan vokal tiap 2 menit, lalu bisa digabung. Bukan pemutar video. Tidak memakai WebGPU.
 
@@ -39,3 +39,19 @@ Batas: video VP9/AV1 dan MKV/WebM/AVI tidak bisa digabung, hanya ekspor audio. M
 3. Buka URL situs di tab paling atas, lalu muat ulang sekali.
 
 `?nocoi=1` mematikan isolasi. Di dalam iframe, multi-thread tidak dinyalakan.
+
+## Perubahan v5
+
+Fase A:
+- Pratinjau tidak lagi hilang saat memilih MOV. Pratinjau memakai salinan MP4 dengan isi sama; file unduhan tetap format pilihan. Kalau pratinjau gagal diputar, muncul pesan, dan file tetap bisa diunduh.
+- Teks "Info teknis" (diagnostik encoder) sekarang punya baris sendiri dan tidak tertimpa. Versi halaman tampil di footer, dan skrip dimuat dengan `?v=5` supaya tidak memakai cache lama GitHub Pages.
+- Muxer: `esds` lengkap (bufferSize, bitrate), `elst` untuk membuang priming AAC (2112 sampel), dan trek audio gaya QuickTime (`hdlr` mhlr/dhlr) untuk hasil MOV. M4A hasil ekspor ikut memakai `elst`.
+- Pembanding audio: pilihan "Audio hasil" dan "Audio asli" di pratinjau, waktu putar dipertahankan saat berpindah.
+- Geser audio (ms) untuk koreksi sinkron manual. Mengubah format atau geser menyusun ulang hasil tanpa encode ulang.
+
+Fase B (Batch 3):
+- Nama file hasil bisa diisi sendiri.
+- Perkiraan ukuran memakai ukuran blok data asli, moov, dan audio baru.
+- Video yang hasilnya diperkirakan di atas 4 GB ditolak sejak awal dengan pesan jelas.
+
+Diuji dengan ffmpeg/ffprobe (decode OK): H.264 MOV, HEVC (hvc1) MOV dan MP4, H.264 dengan audio MP3, video tanpa audio, moov di akhir berkas, geser audio. MP4 terfragmentasi ditolak dengan pesan. Belum diuji di Safari/iPhone: pemutaran MOV, M4A di VLC dan iPhone, nilai priming 2112.
