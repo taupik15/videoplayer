@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light">
-<title>VideoPlayer v10.0 — Vocal Remover</title>
+<title>VideoPlayer v10.1 — Vocal Remover</title>
 <script>
 /* Isolasi COOP/COEP hanya di halaman paling atas. Iframe pratinjau tidak didaftarkan. */
 (function () {
@@ -136,6 +136,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,.filebtn:focus-vis
 ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 li{border-top:1px solid var(--line);padding-top:10px}
 audio{display:block;width:100%;margin-top:8px;border-radius:12px}
+.video-preview{display:block;width:100%;max-height:420px;margin-top:10px;border-radius:12px;background:#171512;object-fit:contain}
+.video-meta{margin-top:6px;font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
 details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;color:var(--ink);font-size:.9rem;font-weight:700}
 summary::-webkit-details-marker{display:none}
@@ -176,7 +178,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <body>
 <main>
 <header class="hero">
-<p class="hero-kicker">Studio audio · v10.0</p>
+<p class="hero-kicker">Studio audio · v10.1</p>
 <h1>Vocal Remover</h1>
 <p class="sub">Pisahkan vokal dari audio atau video, dengarkan hasilnya, lalu ekspor sesuai kebutuhan.</p>
 </header>
@@ -302,16 +304,67 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 </div>
 <p id="xst" class="sub" style="margin-top:8px"></p>
 </div>
+<section class="card" id="vcard" hidden aria-labelledby="videoHeading">
+<h2 id="videoHeading">Video</h2>
+<p id="vinfo" class="sub">Video sumber akan tampil di sini.</p>
+<video id="vview" class="video-preview" controls playsinline preload="metadata"></video>
+<p id="vmeta" class="video-meta"></p>
+<label id="vcmpw" style="margin-top:10px" hidden>Pratinjau video
+<select id="vcmp">
+<option value="res">Hasil vokal</option>
+<option value="orig">Video asli</option>
+</select>
+</label>
+<details class="adv" style="margin-top:12px">
+<summary>Pengaturan ekspor video</summary>
+<div class="grid2" style="margin-top:8px">
+<label>Bitrate audio AAC
+<select id="vkbps">
+<option value="96">96 kbps</option>
+<option value="128">128 kbps</option>
+<option value="160" selected>160 kbps</option>
+<option value="192">192 kbps</option>
+<option value="256">256 kbps</option>
+</select>
+</label>
+<label>Format video
+<select id="vbrand">
+<option value="same">Sama dengan sumber</option>
+<option value="mp4">MP4</option>
+<option value="mov">MOV</option>
+</select>
+</label>
+<label>Nama file hasil
+<input id="vname" type="text" placeholder="nama-video-vokal" autocomplete="off">
+</label>
+<label>Volume audio asli yang dicampur <span id="vorigGainLabel" class="sub">0%</span>
+<input id="vorigGain" type="range" min="0" max="100" step="1" value="0">
+</label>
+<label>Geser audio (ms)
+<input id="vofs" type="number" value="0" min="-500" max="500" step="10" inputmode="numeric">
+</label>
+</div>
+<p class="sub" style="margin-top:6px">Nilai positif membuat audio lebih lambat; nilai negatif membuat audio lebih cepat. Video tidak di-encode ulang. Hanya trek audio yang diganti dengan vokal hasil pemrosesan.</p>
+</details>
+<div class="row" style="margin-top:12px">
+<button id="vgo" type="button" disabled>Simpan Vokal ke Video</button>
+<button id="vstop" type="button" class="ghost" disabled>Berhenti</button>
+<button id="vdl" type="button" class="ghost" disabled>Unduh Video</button>
+</div>
+<p id="vst" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>
+<p id="vdiag" class="sub" style="margin-top:6px;word-break:break-all"></p>
+</section>
 <details class="card disclosure-card" id="historyCard">
 <summary>Riwayat aktivitas <span class="sub">Disimpan di perangkat ini</span></summary>
 <div id="historyList" class="sub disclosure-content">Belum ada riwayat.</div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.1</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </main>
-<script src="exporter.js?v=100"></script>
+<script src="exporter.js?v=101"></script>
+<script src="mp4mux.js?v=101"></script>
 <script src="zip.js?v=100"></script>
 <script>
 (function () {
@@ -1328,6 +1381,7 @@ $("batchStop").onclick = function () {
 $("batchStart").onclick = async function () {
   if (batchBusy || busy || !batchQueue.length || !source) return;
   batchBusy = true; batchStop = false; batchPaused = false; updateBatchUi();
+  clearVideo();
   var batchStartedAt = performance.now();
   var batchFileTimes = [];
   $("batchTiming").textContent = "Waktu batch sedang dihitung…";
@@ -1402,12 +1456,14 @@ $("file").onchange = async function (ev) {
   setBusy(true);
   setStatus("Membersihkan hasil berkas sebelumnya…");
   source = null; modelUsed = "";
+  clearVideo();
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = ""; }
   $("player").pause(); $("player").removeAttribute("src"); $("player").load();
   
   try { await clearStore(); } catch (clearError) {}
   setStatus("Membaca struktur berkas…");
   try {
+    await loadVideo(f);
     source = await openFile(f);
     var last = source.samples - (source.pieces - 1) * PIECE;
     $("info").textContent = source.note + " Pecahan terakhir " + clock(last / SR) + "."
@@ -1729,6 +1785,8 @@ $("merge").onclick = async function () {
 
 /* ---------- Ekspor ---------- */
 var exportBusy = false, exportStop = false, mp3W = null, aacOk = false;
+var videoInfo = null, videoFile = null, videoResult = null, videoEncoded = null, videoExporting = false;
+var videoUrls = { orig: "", res: "" };
 var XKEY = "pemutar-v3-vocal-ekspor";
 var KBPS = { mp3: [96, 128, 160, 192, 256, 320], aac: [96, 128, 160, 192, 256] };
 var KDEF = { mp3: 192, aac: 160 };
@@ -1812,6 +1870,7 @@ function updateExportUi() {
   $("xpreview").disabled = busy || exportBusy || !pieces.length || xs.outputSamples <= 0;
   $("xstop").disabled = !exportBusy;
   ["xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut"].forEach(function (id) { $(id).disabled = exportBusy || busy; });
+  updateVideoUi();
 }
 function initExport() {
   var fx = $("xfmt");
@@ -1851,6 +1910,192 @@ function initExport() {
   $(id).onchange = $(id).oninput = function () { saveX(); updateGainLabels(); updateExportUi(); };
 });
 $("xfmt").onchange = function () { fillKbps(); saveX(); updateExportUi(); };
+
+/* ---------- Video: replace source audio with the processed vocal track ---------- */
+function isVideoFile(f) {
+  if (!f) return false;
+  if (f.type && /^video\//i.test(f.type)) return true;
+  return /\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(f.name || "");
+}
+function revokeVideoUrl(k) {
+  if (videoUrls[k]) { try { URL.revokeObjectURL(videoUrls[k]); } catch (e) {} videoUrls[k] = ""; }
+}
+function clearVideo() {
+  var v = $("vview");
+  if (v) { try { v.pause(); } catch (e) {} v.onloadedmetadata = null; v.removeAttribute("src"); try { v.load(); } catch (e) {} }
+  revokeVideoUrl("orig"); revokeVideoUrl("res");
+  videoInfo = null; videoFile = null; videoResult = null; videoEncoded = null;
+  if ($("vcard")) { $("vcard").hidden = true; $("vinfo").textContent = ""; $("vmeta").textContent = ""; $("vst").textContent = ""; $("vdiag").textContent = ""; $("vcmpw").hidden = true; }
+  updateVideoUi();
+}
+function showVideoPreview(kind, keep) {
+  var v = $("vview"), url = kind ? videoUrls[kind] : "";
+  if (!v) return;
+  if (!url) { v.onloadedmetadata = null; v.removeAttribute("src"); try { v.load(); } catch (e) {} return; }
+  var t = 0, playing = false;
+  if (keep) { try { t = v.currentTime || 0; playing = !v.paused && !v.ended; } catch (e) {} }
+  v.onloadedmetadata = function () {
+    v.onloadedmetadata = null;
+    var meta = [];
+    if (isFinite(v.duration)) meta.push(clock(v.duration));
+    if (v.videoWidth && v.videoHeight) meta.push(v.videoWidth + " × " + v.videoHeight);
+    if (videoFile) meta.push(mb(videoFile.size));
+    $("vmeta").textContent = meta.join(" · ");
+    try { if (t > 0 && t < v.duration) v.currentTime = t; } catch (e) {}
+    if (playing) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+  };
+  v.src = url;
+  try { v.load(); } catch (e) {}
+}
+async function loadVideo(f) {
+  clearVideo();
+  if (!isVideoFile(f)) return;
+  videoFile = f;
+  $("vcard").hidden = false;
+  videoUrls.orig = URL.createObjectURL(f);
+  showVideoPreview("orig");
+  $("vinfo").textContent = "Memeriksa struktur video untuk ekspor tanpa encode ulang…";
+  try {
+    videoInfo = await Mp4Mux.analyze(f);
+  } catch (e) {
+    videoInfo = { ok: false, reason: "Struktur video tidak dapat dianalisis untuk ekspor: " + (e.message || e) };
+  }
+  paintVideo();
+}
+function videoComplete() {
+  return !!source && pieces.length > 0 && xTotalFrames() >= source.samples - 1;
+}
+function videoEstimate() {
+  if (!videoInfo || !videoInfo.ok) return null;
+  try { return Mp4Mux.estimate(videoInfo, +$("vkbps").value, SR); } catch (e) { return null; }
+}
+function paintVideo() {
+  if (!videoFile) { $("vcard").hidden = true; updateVideoUi(); return; }
+  $("vcard").hidden = false;
+  if (videoInfo && videoInfo.ok) {
+    var codec = /^(hvc1|hev1|dvh1|dvhe)$/.test(videoInfo.videoCodec) ? "HEVC" : "H.264";
+    $("vinfo").textContent = "Video " + codec + ". Video asli akan dipertahankan tanpa encode ulang; audio sumber diganti dengan hasil vokal.";
+  } else {
+    $("vinfo").textContent = (videoInfo && videoInfo.reason) || "Video dapat dipratinjau, tetapi belum dapat dianalisis untuk ekspor.";
+  }
+  updateVideoUi();
+}
+function updateVideoUi() {
+  if (!$("vcard") || $("vcard").hidden) return;
+  var ok = !!(videoInfo && videoInfo.ok);
+  var est = videoEstimate();
+  var tooBig = !!(est && est.tooBig);
+  var done = videoComplete();
+  $("vgo").disabled = busy || exportBusy || !ok || !est || tooBig || !done || !aacOk;
+  $("vdl").disabled = !videoResult || exportBusy;
+  $("vstop").disabled = !videoExporting;
+  ["vkbps", "vbrand", "vname", "vorigGain", "vofs"].forEach(function (id) { $(id).disabled = busy || exportBusy; });
+  $("vorigGainLabel").textContent = $("vorigGain").value + "%";
+  $("vcmp").disabled = exportBusy;
+  if (exportBusy) return;
+  if (videoResult) return;
+  if (!ok) return;
+  if (!est) $("vst").textContent = "Ukuran hasil video tidak dapat diperkirakan. Ekspor video dinonaktifkan demi keamanan berkas.";
+  else if (tooBig) $("vst").textContent = "Perkiraan hasil melewati batas offset 4 GB yang didukung. Gunakan video yang lebih kecil atau ekspor audionya saja.";
+  else if (!aacOk) $("vst").textContent = "Browser ini tidak menyediakan encoder AAC yang diperlukan untuk ekspor video.";
+  else if (!source) $("vst").textContent = "Audio video belum berhasil dibaca. Periksa format dan trek audio sumber.";
+  else if (!pieces.length) $("vst").textContent = "Proses vokal terlebih dahulu. Preview video asli sudah tersedia.";
+  else if (!done) $("vst").textContent = "Menunggu seluruh bagian vokal selesai diproses sebelum video dapat diekspor.";
+  else $("vst").textContent = "Siap. Perkiraan ukuran hasil " + mb(est.bytes) + ". Audio asli dicampur " + $("vorigGain").value + "%. Pilih bitrate/format, lalu tekan Simpan Vokal ke Video.";
+}
+function videoBaseName() {
+  var n = ($("vname").value || "").replace(/\.[^.\\/]*$/, "").replace(/[\\/:*?"<>|]/g, "").trim();
+  if (n) return n;
+  return (videoFile && videoFile.name ? videoFile.name : "video").replace(/\.[^.]+$/, "") + "-vokal";
+}
+function buildVideoResult() {
+  var shift = Math.max(-500, Math.min(500, +$("vofs").value || 0));
+  var a = { frames: videoEncoded.frames, asc: videoEncoded.asc, sr: videoEncoded.sr, priming: videoEncoded.priming, shiftMs: shift };
+  var out = Mp4Mux.remux(videoInfo, a, $("vbrand").value);
+  /* Safari dapat menolak MOV; preview MP4 mempertahankan isi audio/video yang sama. */
+  var preview = out.ext === "mov" ? Mp4Mux.remux(videoInfo, a, "mp4") : out;
+  videoResult = out;
+  revokeVideoUrl("res");
+  videoUrls.res = URL.createObjectURL(preview.blob);
+  $("vcmpw").hidden = false;
+  if ($("vcmp").value !== "orig") showVideoPreview("res", true);
+  var note = out.ext === "mov" ? " Preview memakai MP4; file unduhan tetap MOV." : "";
+  if (videoEncoded.priming < Exporter.AAC_PRIMING) note += " AAC priming disesuaikan oleh encoder; periksa sinkronisasi sebelum memakai hasil.";
+  $("vst").textContent = "Selesai: " + mb(out.bytes) + " (." + out.ext + "). Putar preview, bandingkan dengan video asli, lalu unduh." + note;
+  $("vdiag").textContent = "Info ekspor: AAC " + $("vkbps").value + " kbps · audio asli " + $("vorigGain").value + "% · priming=" + videoEncoded.priming + " · offset=" + shift + " ms · format=" + out.ext;
+  $("vdl").disabled = false;
+  addHistory("Video", videoBaseName() + "." + out.ext, out.bytes);
+}
+function rebuildVideoIfReady() {
+  if (!videoEncoded || exportBusy || !videoInfo || !videoInfo.ok) return;
+  try { buildVideoResult(); } catch (e) { setErr(e); $("vst").textContent = "Gagal menyusun ulang video. Periksa format atau offset audio."; }
+}
+$("vview").onerror = function () {
+  if (videoUrls.res && $("vview").getAttribute("src") === videoUrls.res) {
+    $("vdiag").textContent = "Preview hasil tidak bisa diputar browser ini. File tetap dapat diunduh; coba putar melalui aplikasi pemutar video.";
+  }
+};
+$("vcmp").onchange = function () { showVideoPreview($("vcmp").value, true); };
+$("vkbps").onchange = function () {
+  /* Bitrate is part of the AAC encoder configuration; a previous result must not be mislabeled. */
+  if (videoResult || videoEncoded) {
+    videoResult = null; videoEncoded = null; revokeVideoUrl("res");
+    $("vcmpw").hidden = true;
+    if (videoUrls.orig) showVideoPreview("orig", true);
+    $("vdiag").textContent = "";
+  }
+  updateVideoUi();
+};
+$("vbrand").onchange = rebuildVideoIfReady;
+$("vofs").onchange = rebuildVideoIfReady;
+$("vorigGain").oninput = function () { $("vorigGainLabel").textContent = $("vorigGain").value + "%"; };
+$("vorigGain").onchange = function () {
+  if (videoResult || videoEncoded) {
+    videoResult = null; videoEncoded = null; revokeVideoUrl("res");
+    $("vcmpw").hidden = true;
+    if (videoUrls.orig) showVideoPreview("orig", true);
+    $("vdiag").textContent = "";
+  }
+  updateVideoUi();
+};
+$("vgo").onclick = async function () {
+  if (exportBusy || busy || !videoInfo || !videoInfo.ok || !videoComplete() || !aacOk) return;
+  videoExporting = true; exportBusy = true; exportStop = false; videoResult = null; videoEncoded = null;
+  revokeVideoUrl("res"); $("vcmpw").hidden = true; $("vdiag").textContent = "";
+  if (videoUrls.orig) showVideoPreview("orig", true);
+  setErr(null); updateExportUi(); setBar(0);
+  $("vst").textContent = "Mengencode hasil vokal ke AAC…";
+  try {
+    var enc = await Exporter.encodeAac({
+      pieces: pieces.map(function (rec) { return { samples: rec.samples, getBlob: function () { return blobOf(rec); } }; }),
+      vocalGain: 1, trimStartSamples: 0, trimEndSamples: 0, fadeInSamples: 0, fadeOutSamples: 0,
+      originalGain: (+$("vorigGain").value || 0) / 100,
+      originalRead: (+$("vorigGain").value || 0) > 0 && source ? source.read : null,
+      kbps: +$("vkbps").value,
+      shouldStop: function () { return exportStop; },
+      onProgress: function (fr) { setBar(fr); $("vst").textContent = "Mengencode hasil vokal ke AAC… " + Math.round(fr * 100) + "%"; }
+    });
+    if (enc.stopped) $("vst").textContent = "Ekspor video dihentikan. Video asli tetap tersedia.";
+    else {
+      $("vst").textContent = "Menyusun ulang trek video…";
+      videoEncoded = { frames: enc.frames, asc: enc.asc, sr: enc.sr, priming: enc.priming, diag: enc.diag };
+      buildVideoResult();
+    }
+  } catch (e) {
+    setErr(e);
+    $("vst").textContent = "Ekspor video gagal: " + (e.message || e);
+  }
+  setBar(null); videoExporting = false; exportBusy = false; updateExportUi();
+};
+$("vstop").onclick = function () {
+  if (!videoExporting) return;
+  exportStop = true;
+  $("vst").textContent = "Permintaan berhenti dikirim; ekspor akan dihentikan pada batas potongan AAC berikutnya…";
+};
+$("vdl").onclick = function () {
+  if (!videoResult) return;
+  downloadBlob(videoResult.blob, videoBaseName() + "." + videoResult.ext);
+};
 
 $("xpreview").onclick = async function () {
   if (exportBusy || busy || !pieces.length) return;

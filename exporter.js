@@ -383,6 +383,7 @@ async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
   var STEP = 65536;
   var trimStart = Math.max(0, opts.trimStartSamples | 0);
   var gainV = Math.max(0, Math.min(1.5, Number(opts.vocalGain == null ? 1 : opts.vocalGain)));
+  var originalGain = Math.max(0, Math.min(1, Number(opts.originalGain || 0)));
   var fadeIn = Math.max(0, opts.fadeInSamples | 0);
   var fadeOut = Math.max(0, opts.fadeOutSamples | 0);
   var totalOut = opts.outputSamples || (s1 - s0);
@@ -391,6 +392,8 @@ async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
     var g = Math.min(s1, f + STEP);
     var sourceFrom = trimStart + f, sourceTo = trimStart + g;
     var vData = await readTrackRange(pieces, starts, sourceFrom, sourceTo);
+    var original = originalGain > 0 && typeof opts.originalRead === "function"
+      ? await opts.originalRead(sourceFrom, g - f) : null;
     var out = new Int16Array((g - f) * 2);
     for (var j = 0; j < g - f; j++) {
       var envelope = 1;
@@ -398,7 +401,13 @@ async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
       if (fadeOut > 0 && totalOut - (f + j) <= fadeOut) envelope = Math.min(envelope, Math.max(0, (totalOut - (f + j)) / fadeOut));
       for (var ch = 0; ch < 2; ch++) {
         var ix = j * 2 + ch;
-        var sample = vData[ix] * gainV * envelope;
+        var sample = vData[ix] * gainV;
+        if (original) {
+          var originalChannel = ch === 0 ? original.l : original.r;
+          var originalSample = originalChannel && j < originalChannel.length ? originalChannel[j] : 0;
+          sample += originalSample * (originalSample < 0 ? 32768 : 32767) * originalGain;
+        }
+        sample *= envelope;
         out[ix] = Math.max(-32768, Math.min(32767, Math.round(sample)));
       }
     }
@@ -411,6 +420,37 @@ async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
     if (tail.length) await sink.push(tail);
   }
   return { stopped: false };
+}
+
+/* Encode the completed vocal pieces as raw AAC frames for MP4/MOV remuxing.
+   This keeps the v10 vocal-only PCM path and does not create an instrumental stem. */
+async function encodeAac(opts) {
+  var pieces = opts.pieces || [], total = 0, starts = [], i;
+  for (i = 0; i < pieces.length; i++) { starts.push(total); total += pieces[i].samples; }
+  if (!total) throw new Error("Belum ada hasil vokal untuk dimasukkan ke video.");
+  var trimStart = Math.max(0, Math.min(total - 1, Math.round(opts.trimStartSamples || 0)));
+  var trimEnd = Math.max(0, Math.min(total - trimStart - 1, Math.round(opts.trimEndSamples || 0)));
+  var outputSamples = total - trimStart - trimEnd;
+  var feedOpts = Object.assign({}, opts, {
+    trimStartSamples: trimStart,
+    outputSamples: outputSamples,
+    fadeInSamples: Math.max(0, Math.round(opts.fadeInSamples || 0)),
+    fadeOutSamples: Math.max(0, Math.round(opts.fadeOutSamples || 0))
+  });
+  var sink = aacSink(SR_IN, opts.kbps || 160);
+  try {
+    var fed = await feedPieces(feedOpts, pieces, starts, 0, outputSamples, sink, null, opts.onProgress);
+    if (fed.stopped) { sink.abort(); return { stopped: true }; }
+    var r = await sink.raw();
+    var encodedSamples = r.frames.length * 1024;
+    var extraSamples = Math.max(0, encodedSamples - outputSamples);
+    var priming = Math.min(AAC_PRIMING, extraSamples);
+    var tailPadding = extraSamples - priming;
+    var diag = r.diag + " inputSamples=" + outputSamples + " encodedSamples=" + encodedSamples
+      + " primingRequested=" + AAC_PRIMING + " primingApplied=" + priming + " tailPadding=" + tailPadding;
+    return { stopped: false, frames: r.frames, asc: r.asc, sr: SR_IN, diag: diag, priming: priming,
+      tailPadding: tailPadding, primingAdjusted: priming !== AAC_PRIMING };
+  } catch (e) { sink.abort(); throw e; }
 }
 
 /* Render a short in-browser preview using the same track/gain/trim/fade path as export. */
@@ -493,7 +533,7 @@ async function run(opts) {
 
 var api = {
   wavHeader: wavHeader, makeResampler: makeResampler, resampleFloat: resampleFloat, muxM4A: muxM4A, makeAsc: makeAsc,
-  aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, preview: preview,
+  aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, preview: preview, encodeAac: encodeAac,
   trakBox: trakBox, trakBoxEx: trakBoxEx, AAC_PRIMING: AAC_PRIMING, normalizeAac: normalizeAac, box: box, u32: u32, str4: str4, SR_IN: SR_IN
 };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
