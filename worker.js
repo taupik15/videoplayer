@@ -2,10 +2,10 @@
    Setiap pesan runRange memproses satu jendela pendek dan mengembalikan
    hanya sampel [outStart, outStart+outLen) pada garis waktu berkas.
    MDX memakai indeks chunk global (kelipatan GEN) supaya sambungan
-   pecahan 2 menit sama dengan memproses berkas utuh.
+   batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=70");
+importScripts("dsp.js?v=80");
 importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js");
 
 var ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -61,12 +61,18 @@ async function onInit(m) {
   if (threadsRequested < 1) threadsRequested = 1;
   if (threadsRequested > 4) threadsRequested = 4;
   ort.env.wasm.wasmPaths = ORT_BASE;
-  ort.env.wasm.numThreads = threadsRequested;
+  var sharedMemoryAvailable = !!(self.crossOriginIsolated && typeof SharedArrayBuffer === "function");
+  /* Keep the requested choice visible in the UI; only the runtime falls back when
+     the browser cannot use shared WASM memory. Model weights/precision are unchanged. */
+  var activeThreads = sharedMemoryAvailable ? threadsRequested : 1;
+  ort.env.wasm.numThreads = activeThreads;
   ort.env.wasm.proxy = false;
   ort.env.wasm.simd = true;
   var info = envInfo();
   info.op = "inited";
   info.dsp = note;
+  info.sharedMemoryAvailable = sharedMemoryAvailable;
+  info.activeThreads = ort.env.wasm.numThreads;
   self.postMessage(info);
 }
 
