@@ -5,7 +5,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=90");
+importScripts("dsp.js?v=100");
 importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js");
 
 var ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -56,6 +56,7 @@ self.onmessage = function (ev) {
 };
 
 async function onInit(m) {
+  cancelFlag = false;
   var note = Dsp.selfTest();
   threadsRequested = m.threads | 0;
   if (threadsRequested < 1) threadsRequested = 1;
@@ -103,15 +104,22 @@ async function onLoad(m) {
     enableMemPattern: false
   };
   var t0 = performance.now();
-  for (var i = 0; i < m.parts.length; i++) {
+  try {
+    for (var i = 0; i < m.parts.length; i++) {
+      checkCancel();
+      var part = m.parts[i];
+      modelBytes += part.buf.byteLength;
+      var session = await ort.InferenceSession.create(new Uint8Array(part.buf), opts);
+      sessions.push({ role: part.role, session: session });
+      part.buf = null;
+    }
     checkCancel();
-    var part = m.parts[i];
-    modelBytes += part.buf.byteLength;
-    var session = await ort.InferenceSession.create(new Uint8Array(part.buf), opts);
-    sessions.push({ role: part.role, session: session });
-    part.buf = null;
+  } catch (loadErr) {
+    /* Sesi yang sudah terbentuk dilepas supaya memori WASM tidak tertahan setelah gagal/dibatalkan. */
+    await dropSessions();
+    kind = null; cfg = null; modelBytes = 0;
+    throw loadErr;
   }
-  checkCancel();
   var info = envInfo();
   info.op = "loaded";
   info.loadMs = performance.now() - t0;
@@ -181,15 +189,22 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
     });
     t0 = performance.now();
     var tensor = new ort.Tensor("float32", inp, [1, 4, cfg.F, cfg.T]);
-    var res = await session.run({ [session.inputNames[0]]: tensor });
-    vocalMs += performance.now() - t0;
-    var ot = res[session.outputNames[0]];
-    var spec = ot.data;
-    t0 = performance.now();
-    var segL = Dsp.mdxIstft(spec, 0, cfg, pack.win, pack.env);
-    var segR = Dsp.mdxIstft(spec, 1, cfg, pack.win, pack.env);
-    istftMs += performance.now() - t0;
-    try { ot.dispose(); } catch (e) {}
+    var res = null, ot = null, segL, segR;
+    try {
+      res = await session.run({ [session.inputNames[0]]: tensor });
+      vocalMs += performance.now() - t0;
+      ot = res[session.outputNames[0]];
+      var spec = ot.data;
+      t0 = performance.now();
+      segL = Dsp.mdxIstft(spec, 0, cfg, pack.win, pack.env);
+      segR = Dsp.mdxIstft(spec, 1, cfg, pack.win, pack.env);
+      istftMs += performance.now() - t0;
+    } finally {
+      /* Selalu lepaskan tensor keluaran (juga saat error) agar buffer ORT tidak menumpuk. */
+      try { if (ot) ot.dispose(); } catch (e) {}
+      try { tensor.dispose(); } catch (e) {}
+      res = null; ot = null;
+    }
     var segAbs = i * cfg.GEN;
     var abs0 = Math.max(segAbs, outStart);
     var abs1 = Math.min(segAbs + segL.length, outStart + outLen);
@@ -224,6 +239,16 @@ async function runSpleeterRange(L, R, bufStart, outStart, outLen, note, m) {
 }
 
 async function runSpleeter(L, R, note, m) {
+  var vTensor = null, guideTensor = null;
+  try {
+    return await runSpleeterInner(L, R, note, m, function (a, b) { if (a !== undefined) vTensor = a; if (b !== undefined) guideTensor = b; });
+  } finally {
+    try { if (vTensor) vTensor.dispose(); } catch (e) {}
+    try { if (guideTensor) guideTensor.dispose(); } catch (e) {}
+  }
+}
+
+async function runSpleeterInner(L, R, note, m, hold) {
   var N = 4096, hop = 1024;
   var win = Dsp.hannPeriodic(N);
   checkCancel();
@@ -266,6 +291,7 @@ async function runSpleeter(L, R, note, m) {
   vInput = null;
   var vocalMs = performance.now() - t0;
   var vTensor = vRes[vSess.outputNames[0]];
+  hold(vTensor, undefined);
   /* Keep the ORT-owned output buffer; copying it doubles peak mobile RAM. */
   var vData = vTensor.data;
   vRes = null;
@@ -277,6 +303,7 @@ async function runSpleeter(L, R, note, m) {
   guideInput = null;
   var guideMs = performance.now() - t0;
   var guideTensor = guideRes[guideSess.outputNames[0]];
+  hold(undefined, guideTensor);
   var guideData = guideTensor.data;
   guideRes = null;
   if (vData.length !== guideData.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");

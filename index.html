@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light">
-<title>VideoPlayer v9.0 — Vocal Remover</title>
+<title>VideoPlayer v10.0 — Vocal Remover</title>
 <script>
 /* Isolasi COOP/COEP hanya di halaman paling atas. Iframe pratinjau tidak didaftarkan. */
 (function () {
@@ -31,7 +31,7 @@
     try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { return; }
     location.reload();
   }
-  navigator.serviceWorker.register("coi-serviceworker.js?v=90").then(function (r) {
+  navigator.serviceWorker.register("coi-serviceworker.js?v=100").then(function (r) {
     if (r.active && !navigator.serviceWorker.controller) go();
     else if (!r.active) r.addEventListener("updatefound", function () {
       r.installing.addEventListener("statechange", function (e) {
@@ -91,7 +91,7 @@ select,button,input{font:inherit}
 select,input[type=number],input[type=text]{
   width:100%;min-width:0;min-height:46px;padding:10px 12px;
   border-radius:11px;border:1px solid var(--line);
-  background:var(--surface);color:var(--ink);font-size:.94rem;
+  background:var(--surface);color:var(--ink);font-size:1rem;
 }
 select{padding-right:34px}
 input[type=number],input[type=text]{background:var(--surface-soft)}
@@ -118,12 +118,12 @@ button:focus-visible,select:focus-visible,input:focus-visible,.filebtn:focus-vis
   outline:3px solid var(--ring);outline-offset:2px;border-color:var(--accent)
 }
 .track-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
-.track-actions button{min-height:38px;padding:8px 11px;font-size:.84rem}
+.track-actions button{min-height:44px;padding:8px 12px;font-size:.88rem}
 #batchList{display:grid;gap:7px;margin-top:10px}
 .batch-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:.84rem}
 .batch-item span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
 .batch-item span:nth-child(2){color:var(--muted);flex:0 0 auto}
-.batch-item button{min-height:34px;padding:6px 10px;font-size:.78rem;flex:0 0 auto}
+.batch-item button{min-height:44px;min-width:44px;padding:6px 12px;font-size:.84rem;flex:0 0 auto}
 .history-item{padding:8px 0;border-top:1px solid var(--line);font-size:.84rem;color:var(--muted)}
 .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
 .bar b{display:block;height:100%;width:0;background:var(--accent);border-radius:inherit;transition:width .2s ease}
@@ -146,6 +146,9 @@ details[open]>summary::after{content:"−"}
 .disclosure-card>summary .sub{margin-left:auto}
 .disclosure-card[open]{padding-bottom:16px}
 .disclosure-card[open]>.disclosure-content{padding-top:2px}
+.diag{margin:6px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--line);font:.78rem/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:auto;max-width:100%}
+details.adv{margin-top:10px}
+details.adv>summary{font-size:.86rem;font-weight:650;color:var(--muted)}
 footer{color:var(--muted);font-size:.78rem;line-height:1.55;padding:2px 3px 8px}
 footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 @media(max-width:520px){
@@ -173,7 +176,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <body>
 <main>
 <header class="hero">
-<p class="hero-kicker">Studio audio · v9.0</p>
+<p class="hero-kicker">Studio audio · v10.0</p>
 <h1>Vocal Remover</h1>
 <p class="sub">Pisahkan vokal dari audio atau video, dengarkan hasilnya, lalu ekspor sesuai kebutuhan.</p>
 </header>
@@ -212,7 +215,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <select id="threads"></select>
 <p id="threadNote" class="sub" style="margin-top:4px"></p>
 </label>
-<label style="margin-top:8px">Panjang pecahan saat proses
+<label style="margin-top:8px">Panjang segmen pemrosesan (hasil vokal disimpan per bagian)
 <select id="pcsel">
 <option value="0.5">30 detik</option>
 <option value="1">1 menit</option>
@@ -224,21 +227,24 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <option value="0">Tanpa pecah (satu hasil utuh)</option>
 </select>
 </label>
-<label id="pccustomWrap" style="margin-top:8px" hidden>Menit per pecahan (0,5 sampai 15)
+<label id="pccustomWrap" style="margin-top:8px" hidden>Menit per segmen pemrosesan (0,5 sampai 15)
 <input id="pccustom" type="number" min="0.5" max="15" step="0.5" value="3" inputmode="decimal">
 </label>
 <p id="pcnote" class="sub" style="margin-top:6px"></p>
-<p id="detail" class="sub" style="margin-top:8px"></p>
+<details class="adv"><summary>Detail teknis model</summary><p id="detail" class="sub" style="margin-top:6px"></p></details>
 <div class="row" style="margin-top:10px">
 <button id="prep" type="button" disabled>Siapkan model</button>
 <button id="go" type="button" disabled>Proses semua</button>
+<button id="resume" type="button" class="ghost" hidden>Lanjutkan dari bagian terakhir</button>
 <button id="stop" type="button" class="ghost" disabled>Berhenti</button>
 <button id="drop" type="button" class="ghost" disabled>Lepas model</button>
 </div>
+<details class="adv"><summary>Diagnostik runtime (thread, memori, kecepatan)</summary><pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre></details>
 </div>
-<div class="bar"><b id="bar"></b></div>
+<div class="bar" id="barWrap" role="progressbar" aria-label="Kemajuan proses" aria-valuemin="0" aria-valuemax="100"><b id="bar"></b></div>
 <p id="st" class="sub" role="status" aria-live="polite">Pilih berkas dulu.</p>
 <p id="processTime" class="sub timing" aria-live="polite">Waktu pemrosesan vokal akan ditampilkan setelah proses selesai.</p>
+<p id="peakNote" class="sub" aria-live="polite"></p>
 <p id="warn" role="status" aria-live="polite"></p>
 <p id="err" role="alert"></p>
 <div class="card">
@@ -254,7 +260,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <div class="card">
 <h2>Ekspor hasil</h2>
 <p class="sub">Ekspor memakai hasil yang sudah selesai tanpa menjalankan model lagi. Pilih format dan kualitas file sesuai kebutuhan.</p>
-<label style="margin-top:8px">Pecah per
+<label style="margin-top:8px">Panjang file unduhan (hanya untuk ekspor)
 <select id="xsplit">
 <option value="120">2 menit</option>
 <option value="300">5 menit</option>
@@ -262,7 +268,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <option value="0">Tanpa pecah</option>
 </select>
 </label>
-<label id="xcustomWrap" style="margin-top:8px" hidden>Menit per file
+<label id="xcustomWrap" style="margin-top:8px" hidden>Menit per file unduhan
 <input id="xcustom" type="number" min="0.5" step="0.5" value="3" inputmode="decimal">
 </label>
 <label style="margin-top:8px">Format
@@ -297,16 +303,16 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <p id="xst" class="sub" style="margin-top:8px"></p>
 </div>
 <details class="card disclosure-card" id="historyCard">
-<summary>Riwayat sesi</summary>
+<summary>Riwayat aktivitas <span class="sub">Disimpan di perangkat ini</span></summary>
 <div id="historyList" class="sub disclosure-content">Belum ada riwayat.</div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 9.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </main>
-<script src="exporter.js?v=90"></script>
-<script src="zip.js?v=90"></script>
+<script src="exporter.js?v=100"></script>
+<script src="zip.js?v=100"></script>
 <script>
 (function () {
 "use strict";
@@ -364,6 +370,7 @@ function applyPiece() {
     $("info").textContent = source.note + (noSplit ? " Seluruh hasil disimpan sebagai satu bagian." : " Bagian terakhir " + clock(last / SR) + ".")
       + (source.resampled ? " Audio diubah ke 44.100 Hz." : "");
   }
+  updateResumeUi();
 }
 var MAX_FULL = (IS_MOBILE ? 24 : 40) * 1024 * 1024;
 var MAX_HOLD = (IS_MOBILE ? 6 : 8) * 60 * SR;
@@ -428,6 +435,8 @@ var worker = null, pending = null, loadedKey = "", prepInfo = null;
 var source = null, pieces = [], busy = false, stopFlag = false, audioUrl = "";
 var batchQueue = [], batchBusy = false, batchStop = false, batchPaused = false, batchPauseResolver = null;
 var modelUsed = "", modelFetchController = null, fallbackDbPromise = null;
+var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], lastPeakEst = 0;
+var HARD_CANCEL_MS = 2500;
 var MEMORY_FALLBACK_LIMIT = (IS_MOBILE ? 48 : 128) * 1024 * 1024;
 
 function num(n, d) { return Number(n).toFixed(d).replace(".", ","); }
@@ -444,7 +453,14 @@ function elapsedLabel(ms) {
   return (h ? h + " jam " : "") + (m ? m + " menit " : "") + r + " detik";
 }
 function setStatus(t) { $("st").textContent = t; }
-function setBar(p) { $("bar").style.width = (p == null ? "0" : Math.max(0, Math.min(1, p)) * 100) + "%"; }
+function setBar(p) {
+  $("bar").style.width = (p == null ? "0" : Math.max(0, Math.min(1, p)) * 100) + "%";
+  var wrap = $("barWrap");
+  if (wrap) {
+    if (p == null) wrap.removeAttribute("aria-valuenow");
+    else wrap.setAttribute("aria-valuenow", String(Math.round(Math.max(0, Math.min(1, p)) * 100)));
+  }
+}
 function setErr(e) { $("err").textContent = e ? ("Gagal: " + (e.message || e)) : ""; }
 function setWarn(t) { $("warn").textContent = t || ""; }
 function appendWarn(t) {
@@ -498,7 +514,7 @@ renderList();
 function setBusy(on) {
   busy = on;
   $("prep").disabled = on || !source;
-  $("go").disabled = on || !source || !loadedKey;
+  $("go").disabled = on || !source;
   $("stop").disabled = !on;
   $("drop").disabled = on || !worker;
   $("file").disabled = on;
@@ -509,6 +525,7 @@ function setBusy(on) {
   $("merge").disabled = on || pieces.length < 2;
   updateExportUi();
   updateBatchUi();
+  updateResumeUi();
 }
 
 function renderList() {
@@ -534,6 +551,7 @@ function renderList() {
     row.appendChild(play); row.appendChild(dl); li.appendChild(p); li.appendChild(row); ul.appendChild(li);
   });
   $("merge").disabled = busy || pieces.length < 2;
+  updateResumeUi();
   var bytes = pieces.reduce(function (sum, rec) { return sum + rec.bytes; }, 0);
   $("mergeNote").textContent = pieces.length < 2
     ? "Gabung aktif setelah ada minimal 2 bagian. Hasil vokal digabung tanpa inferensi ulang."
@@ -543,19 +561,23 @@ function renderList() {
 
 modelEl.onchange = function () {
   paintDetail();
+  paintDiag();
+  updateResumeUi();
   if (loadedKey && loadedKey.split("|")[0] !== currentModel().id) {
-    setWarn("Model berubah. Siapkan model lagi sebelum memproses.");
+    setWarn("Model berubah. Model baru dimuat otomatis (dari cache browser bila ada) saat proses dimulai, atau tekan Siapkan model.");
     loadedKey = "";
-    $("go").disabled = true;
+    $("go").disabled = busy || !source;
   }
 };
 threadEl.onchange = function () {
   saveProcessSettings();
   if (loadedKey) {
-    setWarn("Jumlah thread berubah. Tekan Siapkan model lagi (WASM hanya bisa diatur saat sesi dibuat).");
+    setWarn("Jumlah thread berubah. Sesi dibuat ulang otomatis saat proses dimulai, atau tekan Siapkan model (WASM hanya bisa diatur saat sesi dibuat).");
     loadedKey = "";
-    $("go").disabled = true;
+    $("go").disabled = busy || !source;
   }
+  paintDiag();
+  updateResumeUi();
 };
 
 function onWorkerMessage(ev) {
@@ -619,6 +641,7 @@ function fallbackDbRequest(mode, action, key, value) {
   });
 }
 async function clearStore() {
+  resumeInfo = null;
   pieces.forEach(function (rec) { rec.blob = null; rec.handle = null; rec.dbKey = null; });
   pieces = [];
   try {
@@ -792,7 +815,7 @@ async function decodeTo44100(buf) {
       throw new Error("Browser tidak bisa membaca audio ini. " + (e2 && e2.message || e2));
     }
   }
-  return wrapResampled(await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.slice(0)));
+  return wrapResampled(await new OfflineAudioContext(2, 1, 48000).decodeAudioData(bytes.slice(0)));
 }
 function copyInto(dstL, dstR, dstAt, srcL, srcR, srcAt, count) {
   var n = count;
@@ -926,10 +949,19 @@ function wavHeader(samples, sr) {
   w(36, "data"); v.setUint32(40, dataBytes, true);
   return buf;
 }
+var peakStats = { peak: 0, clipped: 0, samples: 0 };
+function resetPeakStats() { peakStats = { peak: 0, clipped: 0, samples: 0 }; }
 function writeStereo(dst, dstSample, l, r) {
   var n = Math.min(l.length, r.length, (dst.length / 2) - dstSample);
+  peakStats.samples += n > 0 ? n : 0;
   for (var i = 0; i < n; i++) {
     var a = l[i], b = r[i];
+    /* Diagnostik saja: puncak diukur sebelum pemotongan PCM; nilai sampel tidak diubah. */
+    var pa = a < 0 ? -a : a, pb = b < 0 ? -b : b;
+    if (pa > peakStats.peak) peakStats.peak = pa;
+    if (pb > peakStats.peak) peakStats.peak = pb;
+    if (pa > 1) peakStats.clipped++;
+    if (pb > 1) peakStats.clipped++;
     if (a > 1) a = 1; else if (a < -1) a = -1;
     if (b > 1) b = 1; else if (b < -1) b = -1;
     var o = (dstSample + i) * 2;
@@ -1059,6 +1091,112 @@ async function storePiece(rec, blob) {
     }
   }
 }
+/* Penulisan bertahap: tiap jendela 15 detik langsung ditulis ke OPFS, sehingga mode Tanpa pecah
+   tidak lagi menahan seluruh PCM 16-bit + salinan Blob sekaligus. Bila OPFS tidak tersedia,
+   jendela dikumpulkan lalu disimpan lewat jalur lama (IndexedDB / memori). Byte WAV identik. */
+async function beginPiece(n, len) {
+  var hdr = wavHeader(len, SR);
+  var sink = { n: n, len: len, w: null, fh: null, parts: null, written: 0 };
+  var w = null;
+  try {
+    var root = await navigator.storage.getDirectory();
+    var dir = await root.getDirectoryHandle("pemutar-v2", { create: true });
+    var fh = await dir.getFileHandle("vokal-" + pad2(n) + ".wav", { create: true });
+    w = await fh.createWritable();
+    await w.write(hdr);
+    sink.w = w; sink.fh = fh;
+  } catch (e) {
+    if (w) { try { await w.abort(); } catch (e2) {} }
+    sink.w = null; sink.fh = null; sink.parts = [hdr];
+  }
+  return sink;
+}
+async function sinkWrite(sink, i16) {
+  if (sink.w) await sink.w.write(i16);
+  else sink.parts.push(i16);
+  sink.written += i16.length >> 1;
+}
+async function abortSink(sink) {
+  if (!sink) return;
+  if (sink.w) { try { await sink.w.abort(); } catch (e) {} sink.w = null; }
+  sink.parts = null;
+  if (activeSink === sink) activeSink = null;
+}
+async function finishPiece(sink, rec) {
+  if (sink.written !== sink.len) throw new Error("Jumlah sampel bagian " + sink.n + " tidak cocok (" + sink.written + " dari " + sink.len + ").");
+  if (sink.w) {
+    await sink.w.close();
+    sink.w = null;
+    rec.bytes = 44 + sink.len * 4;
+    rec.opfs = true; rec.storage = "OPFS"; rec.blob = null; rec.handle = sink.fh; rec.dbKey = null;
+  } else {
+    var blob = new Blob(sink.parts, { type: "audio/wav" });
+    sink.parts = null;
+    await storePiece(rec, blob);
+  }
+  if (activeSink === sink) activeSink = null;
+}
+
+/* ---------- Diagnostik runtime ---------- */
+function medianOf(a) {
+  var b = a.slice().sort(function (x, y) { return x - y; });
+  var m = b.length >> 1;
+  return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+}
+function paintDiag() {
+  var el = $("diag");
+  if (!el) return;
+  var L = [];
+  L.push("Aplikasi 10.0 · ONNX Runtime Web 1.22.0 (WASM)");
+  L.push("Model dipilih: " + currentModel().label);
+  L.push("Thread diminta: " + threadEl.value + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
+  L.push("crossOriginIsolated: " + !!self.crossOriginIsolated + " · SharedArrayBuffer: " + (typeof SharedArrayBuffer === "function") + " · logical processor: " + (navigator.hardwareConcurrency || "tidak dilaporkan"));
+  if (navigator.deviceMemory) L.push("RAM perangkat (dibulatkan browser): ≥ " + navigator.deviceMemory + " GB");
+  if (self.performance && performance.memory) L.push("JS heap halaman: " + mb(performance.memory.usedJSHeapSize) + " / batas " + mb(performance.memory.jsHeapSizeLimit));
+  if (prepInfo) L.push("Model termuat: " + mb(prepInfo.modelBytes) + " dalam " + num(prepInfo.loadMs / 1000, 1) + " dtk");
+  if (lastPeakEst) L.push("Estimasi puncak buffer Worker: " + mb(lastPeakEst) + " (hitungan aplikasi, bukan pengukuran RSS)");
+  var groups = {};
+  runLog.forEach(function (r) {
+    var k = r.model + " · diminta " + r.req + " thread, aktif " + r.act;
+    var g = groups[k] || (groups[k] = { rtf: [], bad: 0 });
+    if (r.ok === "ok" && r.audioSec > 0) g.rtf.push(r.wallMs / 1000 / r.audioSec); else g.bad++;
+  });
+  var keys = Object.keys(groups);
+  if (keys.length) {
+    L.push("Uji kecepatan sesi ini (RTF < 1 = lebih cepat dari waktu nyata):");
+    keys.forEach(function (k) {
+      var g = groups[k];
+      var avg = g.rtf.length ? g.rtf.reduce(function (a, b) { return a + b; }, 0) / g.rtf.length : null;
+      L.push("• " + k + ": " + g.rtf.length + " proses selesai" + (avg == null ? "" : ", rata-rata " + num(avg, 2) + ", median " + num(medianOf(g.rtf), 2)) + (g.bad ? ", " + g.bad + " dihentikan/gagal" : ""));
+    });
+    L.push("Bandingkan hanya jika berkas, model, panjang segmen, dan kondisi perangkat sama; ulangi minimal 5 kali.");
+  }
+  el.textContent = L.join("\n");
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then(function (e) {
+      if (e && e.quota && $("diag") === el && el.textContent.indexOf("Penyimpanan:") < 0) el.textContent += "\nPenyimpanan: terpakai " + mb(e.usage || 0) + " dari kuota " + mb(e.quota);
+    }).catch(function () {});
+  }
+}
+function resumeValid() {
+  return !!(resumeInfo && source && !busy && !batchBusy && source.name === resumeInfo.name && source.samples === resumeInfo.samples
+    && currentModel().id === resumeInfo.model && threadEl.value === resumeInfo.threads && PIECE === resumeInfo.piece && pieces.length === resumeInfo.next);
+}
+function updateResumeUi() {
+  var b = $("resume");
+  if (b) b.hidden = !resumeValid();
+}
+function peakSummary() {
+  if (!peakStats.samples) return "";
+  var pk = peakStats.peak;
+  var db = pk > 0 ? 20 * Math.log10(pk) : -Infinity;
+  var pkText = !isFinite(pk) ? "nilai tak hingga terdeteksi" : (isFinite(db) ? num(db, 2) + " dBFS (amplitudo " + num(pk, 4) + ")" : "senyap");
+  return "Puncak vokal sebelum konversi 16-bit: " + pkText + ". "
+    + (peakStats.clipped > 0
+      ? peakStats.clipped + " sampel melewati ±1,0 dan dipotong saat konversi PCM, sama seperti v9.0. Aplikasi tidak menambahkan limiter, normalisasi, atau pengurangan gain."
+      : "Tidak ada sampel yang dipotong.");
+}
+
 function downloadBlob(blob, name) {
   var url = URL.createObjectURL(blob);
   var a = document.createElement("a");
@@ -1131,7 +1269,7 @@ function updateBatchUi() {
       row.appendChild(name); row.appendChild(size); row.appendChild(remove); list.appendChild(row);
     });
   }
-  $("batchStart").disabled = batchBusy || busy || !batchQueue.length || !loadedKey;
+  $("batchStart").disabled = batchBusy || busy || !batchQueue.length || !source;
   $("batchStop").disabled = !batchBusy;
   $("batchPause").disabled = !batchBusy;
   $("batchPause").textContent = batchPaused ? "Lanjut batch" : "Jeda batch";
@@ -1165,8 +1303,8 @@ $("batchFiles").onchange = async function (ev) {
     try {
       await clearStore();
       source = await openFile(batchQueue[0]);
-            $("info").textContent = source.note + " File antrean pertama siap. Siapkan model sebelum menjalankan batch.";
-      setStatus("File antrean siap. Siapkan model, lalu jalankan antrean.");
+            $("info").textContent = source.note + " File antrean pertama siap. Model dimuat otomatis saat antrean dimulai (atau tekan Siapkan model lebih dulu).";
+      setStatus("File antrean siap. Jalankan antrean; model dimuat otomatis.");
     } catch (e) { source = null; setErr(e); setStatus("File antrean pertama gagal dibaca."); }
     setBusy(false);
   }
@@ -1188,7 +1326,7 @@ $("batchStop").onclick = function () {
   updateBatchUi();
 };
 $("batchStart").onclick = async function () {
-  if (batchBusy || busy || !batchQueue.length || !loadedKey) return;
+  if (batchBusy || busy || !batchQueue.length || !source) return;
   batchBusy = true; batchStop = false; batchPaused = false; updateBatchUi();
   var batchStartedAt = performance.now();
   var batchFileTimes = [];
@@ -1285,7 +1423,7 @@ $("file").onchange = async function (ev) {
   }
 };
 
-$("prep").onclick = async function () {
+async function prepareModel() {
   if (!source || busy) return;
   var model = currentModel();
   var threads = threadEl.value | 0;
@@ -1293,7 +1431,7 @@ $("prep").onclick = async function () {
   killWorker();
   modelFetchController = new AbortController();
   try {
-    worker = new Worker("worker.js?v=90");
+    worker = new Worker("worker.js?v=100");
     worker.onmessage = onWorkerMessage;
     worker.onerror = function (e) {
       var err = new Error(e.message || "Worker gagal dimuat");
@@ -1317,6 +1455,7 @@ $("prep").onclick = async function () {
     prepInfo = await loaded;
     fetched.forEach(function (p) { p.buf = null; });
     loadedKey = model.id + "|" + threads;
+    paintDiag();
     var ask = threads, got = prepInfo.envThreads;
     setStatus(model.label + " siap. Diminta " + ask + " thread, aktif " + got
       + (prepInfo.isolated ? " (terisolasi)" : " (tidak terisolasi)")
@@ -1332,7 +1471,7 @@ $("prep").onclick = async function () {
     setBar(null);
   } catch (e) {
     killWorker();
-    if (e && (e.name === "AbortError" || modelFetchController && modelFetchController.signal.aborted)) {
+    if (e && (e.name === "AbortError" || e.cancel || modelFetchController && modelFetchController.signal.aborted)) {
       setErr(new Error("Persiapan model dibatalkan. Tidak ada model yang belum tervalidasi yang dimuat."));
       setStatus("Persiapan model dibatalkan.");
     } else {
@@ -1343,7 +1482,8 @@ $("prep").onclick = async function () {
     modelFetchController = null;
   }
   setBusy(false);
-};
+}
+$("prep").onclick = prepareModel;
 
 $("drop").onclick = function () {
   if (busy) return;
@@ -1352,11 +1492,30 @@ $("drop").onclick = function () {
   setBusy(false);
 };
 
+/* Hard cancel: sinyal cancel lunak dikirim dulu (berhenti di batas chunk). Jika Worker belum menjawab
+   dalam HARD_CANCEL_MS (mis. satu session.run Spleeter yang panjang), Worker di-terminate. Model dan
+   pengaturan yang dipilih tidak diubah; sesi dibuat ulang dari cache browser saat proses dilanjutkan. */
+function hardCancelNow() {
+  var target = hardCancelTarget;
+  hardCancelTimer = 0; hardCancelTarget = null;
+  if (!target || pending !== target || !worker) return;
+  var e = new Error("Dihentikan (Worker dihentikan paksa).");
+  e.cancel = true;
+  killWorker();
+  setStatus("Dihentikan. Worker dibersihkan; model dimuat ulang dari cache browser saat dilanjutkan.");
+  paintDiag();
+  target.reject(e);
+}
 $("stop").onclick = function () {
   stopFlag = true;
-  setStatus("Berhenti setelah operasi yang sedang berjalan…");
+  setStatus("Menghentikan… Bagian yang sedang berjalan tidak disimpan.");
   if (modelFetchController) { try { modelFetchController.abort(); } catch (e) {} }
   try { if (worker) worker.postMessage({ op: "cancel" }); } catch (e) {}
+  if (worker && pending && (pending.op === "result" || pending.op === "loaded" || pending.op === "inited")) {
+    if (hardCancelTimer) clearTimeout(hardCancelTimer);
+    hardCancelTarget = pending;
+    hardCancelTimer = setTimeout(hardCancelNow, HARD_CANCEL_MS);
+  }
 };
 
 async function checkStorageCapacity(samples) {
@@ -1381,11 +1540,19 @@ async function checkStorageCapacity(samples) {
   return note;
 }
 
-$("go").onclick = async function () {
-  if (!source || !worker || !loadedKey || busy) return;
+async function runGo(resume) {
+  if (!source || busy) return;
+  stopFlag = false;
+  if (!worker || !loadedKey || loadedKey.split("|")[0] !== currentModel().id || loadedKey.split("|")[1] !== threadEl.value) {
+    /* Pilihan model dan thread pengguna dipakai apa adanya; model diambil dari cache browser bila ada. */
+    if (worker && !busy) killWorker();
+    await prepareModel();
+    if (!worker || !loadedKey || stopFlag) return;
+  }
   var model = currentModel();
   if (loadedKey.split("|")[0] !== model.id) { setErr(new Error("Model di sesi bukan yang dipilih. Tekan Siapkan model.")); return; }
-  if (pieces.length && !confirm("Hasil vokal yang sudah ada akan dihapus, lalu berkas diproses dari awal. Lanjut?")) return;
+  if (resume && !resumeValid()) { setErr(new Error("Pengaturan atau berkas berubah sejak proses dihentikan; lanjutkan tidak tersedia. Mulai dari awal.")); return; }
+  if (!resume && pieces.length && !confirm("Hasil vokal yang sudah ada akan dihapus, lalu berkas diproses dari awal. Lanjut?")) return;
   var runStartedAt = 0;
   lastProcessingSummary = null;
   setWarn("");
@@ -1393,7 +1560,7 @@ $("go").onclick = async function () {
   if ($("pcsel").value === "0") {
     var wholeWavBytes = source.samples * 4;
     var warningLimit = (IS_MOBILE ? 64 : 256) * 1048576;
-    var noSplitText = "Mode Tanpa pecah akan menyimpan satu WAV utuh (perkiraan " + mb(wholeWavBytes) + "). Inferensi model tetap dilakukan dalam jendela internal 15 detik, tetapi buffer hasil utuh memerlukan RAM/penyimpanan tambahan.";
+    var noSplitText = "Mode Tanpa pecah akan menyimpan satu WAV utuh (perkiraan " + mb(wholeWavBytes) + "). Inferensi model tetap dilakukan dalam jendela internal 15 detik. Bila OPFS tersedia, hasil ditulis bertahap per jendela; bila tidak, buffer hasil utuh memerlukan RAM tambahan.";
     if (wholeWavBytes > warningLimit && !confirm(noSplitText + " Risiko kehabisan memori lebih tinggi pada perangkat ini. Tetap lanjut dengan pilihan Tanpa pecah?")) {
       $("processTime").textContent = "Pemrosesan belum dimulai; pilihan Tanpa pecah tetap tersimpan.";
       return;
@@ -1403,20 +1570,27 @@ $("go").onclick = async function () {
   runStartedAt = performance.now();
   setBusy(true); setErr(null); stopFlag = false;
   modelUsed = model.id;
-  try { await clearStore(); } catch (e) {}
+  var startP = 0, runAudio = 0, runMs = 0, errored = false;
+  if (resume) startP = pieces.length;
+  else {
+    try { await clearStore(); } catch (e) {}
+    resetPeakStats();
+    $("peakNote").textContent = "";
+  }
   var total = source.samples;
   var storageNote = "";
   try { storageNote = await checkStorageCapacity(total); appendWarn(storageNote); } catch (e) {}
   var nPiece = Math.ceil(total / PIECE);
   var doneAudio = 0, doneMs = 0;
+  pieces.forEach(function (x) { doneAudio += x.samples / SR; doneMs += x.ms || 0; });
   try {
-    for (var p = 0; p < nPiece; p++) {
+    for (var p = startP; p < nPiece; p++) {
       await waitIfBatchPaused();
       if (stopFlag || batchStop) break;
       var start = p * PIECE;
       var len = Math.min(PIECE, total - start);
-      var i16 = new Int16Array(len * 2);
-      
+      var sink = await beginPiece(p + 1, len);
+      activeSink = sink;
       var subCount = Math.ceil(len / SUB);
       var times = { stft: 0, vocal: 0, guide: 0, istft: 0, wall: 0 };
       var tPiece = performance.now();
@@ -1443,25 +1617,29 @@ $("go").onclick = async function () {
           if (e.cancel || stopFlag) { finished = false; break; }
           throw e;
         }
-        var wrote = writeStereo(i16, ss - start, res.l, res.r);
+        var i16s = new Int16Array(sl * 2);
+        var wrote = writeStereo(i16s, 0, res.l, res.r);
+        await sinkWrite(sink, i16s);
+        i16s = null;
+        if (res.peakBytes > lastPeakEst) lastPeakEst = res.peakBytes;
         if (wrote < sl - 2048) setWarn("Bagian " + (p + 1) + " jendela " + (s + 1) + " hanya menulis " + wrote + " dari " + sl + " sampel.");
         times.stft += res.stftMs; times.vocal += res.vocalMs; times.guide += res.guideMs || 0; times.istft += res.istftMs;
         res.l = null; res.r = null;
       }
-      if (!finished) { i16 = null; break; }
+      if (!finished) { await abortSink(sink); break; }
       times.wall = performance.now() - tPiece;
-      var blob = wavBlob(i16, len);
-      i16 = null;
       var rec = {
         role: "vocal", n: p + 1, startSec: start / SR, endSec: (start + len) / SR, samples: len,
         rtf: (times.wall / 1000) / (len / SR), ms: times.wall, model: model.id
       };
-      await storePiece(rec, blob);
-      blob = null;
+      await finishPiece(sink, rec);
+      sink = null;
       pieces.push(rec);
       renderList();
       doneAudio += len / SR;
       doneMs += times.wall;
+      runAudio += len / SR;
+      runMs += times.wall;
       var rtfAll = (doneMs / 1000) / doneAudio;
       var remain = (total / SR) - doneAudio;
       var eta = rtfAll * remain;
@@ -1481,28 +1659,43 @@ $("go").onclick = async function () {
     var finalWarnings = [storageNote, $("warn").textContent, source.resampled ? "Audio diubah ke 44.100 Hz sebelum diproses." : ""];
     setWarn(finalWarnings.filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" "));
   } catch (e) {
+    errored = true;
     setErr(e);
-    setStatus("Berhenti karena gagal. Pecahan yang sudah selesai tidak dihapus.");
+    setStatus("Berhenti karena gagal. Bagian yang sudah selesai tidak dihapus; Worker dibersihkan dan model dimuat ulang saat dilanjutkan.");
+    await abortSink(activeSink);
+    killWorker();
   }
+  await abortSink(activeSink);
+  if (hardCancelTimer) { clearTimeout(hardCancelTimer); hardCancelTimer = 0; hardCancelTarget = null; }
   var elapsedMs = performance.now() - runStartedAt;
   var completedSamples = pieces.reduce(function (sum, rec) { return sum + rec.samples; }, 0);
   var completed = !stopFlag && !batchStop && completedSamples >= source.samples - SR / 2;
   lastProcessingSummary = { name: source.name || "audio", elapsedMs: elapsedMs, completed: completed };
+  runLog.push({ model: model.id, req: threadEl.value, act: prepInfo ? prepInfo.envThreads : "?", audioSec: runAudio, wallMs: runMs, ok: completed ? "ok" : (errored ? "gagal" : "stop") });
+  if (runLog.length > 60) runLog.shift();
+  $("peakNote").textContent = peakSummary();
+  if (!completed && pieces.length > 0 && pieces.length < nPiece && !batchBusy) {
+    resumeInfo = { name: source.name, samples: source.samples, model: model.id, threads: threadEl.value, piece: PIECE, next: pieces.length };
+    appendWarn("Bagian 1–" + pieces.length + " tersimpan. Tekan 'Lanjutkan dari bagian terakhir' untuk meneruskan dengan model dan pengaturan yang sama; hasilnya identik dengan proses tanpa henti.");
+  } else resumeInfo = null;
+  paintDiag();
   $("processTime").textContent = "Waktu pemrosesan vokal " + (source.name || "audio") + ": " + elapsedLabel(elapsedMs)
     + (completed ? " · selesai" : (stopFlag || batchStop ? " · dihentikan" : " · tidak selesai"));
   setBusy(false);
   renderList();
-};
+}
+$("go").onclick = function () { return runGo(false); };
+$("resume").onclick = function () { return runGo(true); };
 
-function wavPcm(buf) {
-  var u = new Uint8Array(buf), v = new DataView(buf);
+function wavDataLength(headBuf, totalSize) {
+  var u = new Uint8Array(headBuf), v = new DataView(headBuf);
   if (u.length < 44 || u[0] !== 82 || u[1] !== 73 || u[2] !== 70 || u[3] !== 70) throw new Error("Pecahan bukan WAV.");
   if (v.getUint16(22, true) !== 2 || v.getUint16(34, true) !== 16 || v.getUint32(24, true) !== SR) {
     throw new Error("Pecahan bukan stereo 16-bit 44.100 Hz.");
   }
   var data = v.getUint32(40, true);
-  if (44 + data > u.length) throw new Error("WAV pecahan terpotong.");
-  return u.subarray(44, 44 + data);
+  if (44 + data > totalSize) throw new Error("WAV pecahan terpotong.");
+  return data;
 }
 
 $("merge").onclick = async function () {
@@ -1515,13 +1708,16 @@ $("merge").onclick = async function () {
   setBusy(true); setErr(null);
   setStatus("Menggabungkan…");
   try {
-    var parts = [wavHeader(bytes / 4, SR)];
+    var slices = [], pcmBytes = 0;
     for (var k = 0; k < pieces.length; k++) {
-      var buf = await (await blobOf(pieces[k])).arrayBuffer();
-      parts.push(wavPcm(buf));
+      /* Hanya header 44 byte yang dibaca ke memori; data PCM digabung lewat Blob.slice tanpa salinan. */
+      var pb = await blobOf(pieces[k]);
+      var dataLen = wavDataLength(await pb.slice(0, 44).arrayBuffer(), pb.size);
+      slices.push(pb.slice(44, 44 + dataLen));
+      pcmBytes += dataLen;
       setBar((k + 1) / pieces.length);
     }
-    downloadBlob(new Blob(parts, { type: "audio/wav" }), "vokal-" + (modelUsed || "gabungan") + ".wav");
+    downloadBlob(new Blob([wavHeader(pcmBytes / 4, SR)].concat(slices), { type: "audio/wav" }), "vokal-" + (modelUsed || "gabungan") + ".wav");
     setStatus("Gabungan diunduh. Kalau browser menahan unduhan, tekan Gabung lagi.");
   } catch (e) {
     setErr(e);
