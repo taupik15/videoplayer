@@ -5,7 +5,7 @@
    pecahan 2 menit sama dengan memproses berkas utuh.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=60");
+importScripts("dsp.js?v=70");
 importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js");
 
 var ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -130,13 +130,13 @@ async function onRunRange(m) {
   if (kind === "spleeter") out = await runSpleeterRange(L, R, m.bufStart, m.outStart, outLen, note, m);
   else if (kind === "mdx") out = await runMdxRange(L, R, m.bufStart, m.outStart, outLen, note, m);
   else throw new Error("Jenis model tidak dikenal");
-  var totalMs = out.stftMs + out.vocalMs + out.accMs + out.istftMs;
+  var totalMs = out.stftMs + out.vocalMs + out.guideMs + out.istftMs;
   self.postMessage({
     op: "result",
     totalMs: totalMs,
     stftMs: out.stftMs,
     vocalMs: out.vocalMs,
-    accMs: out.accMs,
+    guideMs: out.guideMs,
     istftMs: out.istftMs,
     chunks: out.chunks || 0,
     splits: out.splits || 0,
@@ -145,9 +145,7 @@ async function onRunRange(m) {
     envThreads: ort.env.wasm.numThreads,
     l: out.l,
     r: out.r,
-    accL: out.accL,
-    accR: out.accR
-  }, [out.l.buffer, out.r.buffer, out.accL.buffer, out.accR.buffer]);
+  }, [out.l.buffer, out.r.buffer]);
 }
 
 async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
@@ -197,14 +195,8 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
       outR.set(segR.subarray(from, from + n), to);
     }
   }
-  var accL = new Float32Array(outLen), accR = new Float32Array(outLen);
-  for (var q = 0; q < outLen; q++) {
-    var src = outStart - bufStart + q;
-    accL[q] = (src >= 0 && src < L.length ? L[src] : 0) - outL[q];
-    accR[q] = (src >= 0 && src < R.length ? R[src] : 0) - outR[q];
-  }
   return {
-    l: outL, r: outR, accL: accL, accR: accR, stftMs: stftMs, vocalMs: vocalMs, accMs: 0, istftMs: istftMs,
+    l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, guideMs: 0, istftMs: istftMs,
     chunks: chunks, splits: 0, outSamples: outLen
   };
 }
@@ -219,14 +211,8 @@ async function runSpleeterRange(L, R, bufStart, outStart, outLen, note, m) {
   outR.set(full.r.subarray(src0, src0 + n));
   full.l = null;
   full.r = null;
-  var accL = new Float32Array(outLen), accR = new Float32Array(outLen);
-  for (var q = 0; q < outLen; q++) {
-    var src = src0 + q;
-    accL[q] = (src >= 0 && src < L.length ? L[src] : 0) - outL[q];
-    accR[q] = (src >= 0 && src < R.length ? R[src] : 0) - outR[q];
-  }
   return {
-    l: outL, r: outR, accL: accL, accR: accR, stftMs: full.stftMs, vocalMs: full.vocalMs, accMs: full.accMs, istftMs: full.istftMs,
+    l: outL, r: outR, stftMs: full.stftMs, vocalMs: full.vocalMs, guideMs: full.guideMs, istftMs: full.istftMs,
     chunks: 0, splits: full.splits, outSamples: n
   };
 }
@@ -259,30 +245,35 @@ async function runSpleeter(L, R, note, m) {
     }
   }
   note(mag.byteLength + left.real.byteLength * 4);
-  var vSess = null, aSess = null;
+  var vSess = null, guideSess = null;
   for (var i = 0; i < sessions.length; i++) {
     if (sessions[i].role === "vocals") vSess = sessions[i].session;
-    if (sessions[i].role === "acc") aSess = sessions[i].session;
+    if (sessions[i].role === "guide") guideSess = sessions[i].session;
   }
-  if (!vSess || !aSess) throw new Error("Model Spleeter tidak lengkap (vokal dan iringan)");
+  if (!vSess || !guideSess) throw new Error("Model Spleeter tidak lengkap (vokal dan model pembanding internal)");
   var shape = [2, splits, 512, 1024];
   checkCancel();
   self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · inferensi vokal (" + splits + " split)" });
   t0 = performance.now();
-  var vRes = await vSess.run({ [vSess.inputNames[0]]: new ort.Tensor("float32", mag.slice(), shape) });
+  var vInput = new ort.Tensor("float32", mag, shape);
+  var vRes = await vSess.run({ [vSess.inputNames[0]]: vInput });
+  vInput = null;
   var vocalMs = performance.now() - t0;
   var vTensor = vRes[vSess.outputNames[0]];
-  var vData = new Float32Array(vTensor.data);
-  try { vTensor.dispose(); } catch (e) {}
+  /* Keep the ORT-owned output buffer; copying it doubles peak mobile RAM. */
+  var vData = vTensor.data;
+  vRes = null;
   checkCancel();
-  self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · inferensi iringan" });
+  self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · pembanding mask vokal" });
   t0 = performance.now();
-  var aRes = await aSess.run({ [aSess.inputNames[0]]: new ort.Tensor("float32", mag.slice(), shape) });
-  var accMs = performance.now() - t0;
-  var aTensor = aRes[aSess.outputNames[0]];
-  var aData = new Float32Array(aTensor.data);
-  try { aTensor.dispose(); } catch (e2) {}
-  if (vData.length !== aData.length) throw new Error("Bentuk keluaran vokal dan iringan tidak sama");
+  var guideInput = new ort.Tensor("float32", mag, shape);
+  var guideRes = await guideSess.run({ [guideSess.inputNames[0]]: guideInput });
+  guideInput = null;
+  var guideMs = performance.now() - t0;
+  var guideTensor = guideRes[guideSess.outputNames[0]];
+  var guideData = guideTensor.data;
+  guideRes = null;
+  if (vData.length !== guideData.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
   t0 = performance.now();
   for (var ch = 0; ch < 2; ch++) {
     var sp = ch === 0 ? left : right;
@@ -291,7 +282,7 @@ async function runSpleeter(L, R, note, m) {
       var base = ((ch * splits + s2) * 512 + ti2) * 1024;
       var sb = t2 * sp.bins;
       for (var f2 = 0; f2 < 1024; f2++) {
-        var vv = vData[base + f2], aa = aData[base + f2];
+        var vv = vData[base + f2], aa = guideData[base + f2];
         var v2 = vv * vv, a2 = aa * aa;
         var msk = (v2 + 5e-11) / (v2 + a2 + 1e-10);
         sp.real[sb + f2] *= msk;
@@ -300,8 +291,12 @@ async function runSpleeter(L, R, note, m) {
       for (var f3 = 1024; f3 < sp.bins; f3++) { sp.real[sb + f3] = 0; sp.imag[sb + f3] = 0; }
     }
   }
+  try { vTensor.dispose(); } catch (e3) {}
+  try { guideTensor.dispose(); } catch (e4) {}
   vData = null;
-  aData = null;
+  guideData = null;
+  vTensor = null;
+  guideTensor = null;
   mag = null;
   var yL = Dsp.istftCenterFalse(left.real, left.imag, frames, N, hop, win);
   var yR = Dsp.istftCenterFalse(right.real, right.imag, frames, N, hop, win);
@@ -311,5 +306,5 @@ async function runSpleeter(L, R, note, m) {
   var copyN = Math.min(n, yL.length, yR.length);
   outL.set(yL.subarray(0, copyN));
   outR.set(yR.subarray(0, copyN));
-  return { l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, accMs: accMs, istftMs: istftMs, splits: splits, outSamples: copyN };
+  return { l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, guideMs: guideMs, istftMs: istftMs, splits: splits, outSamples: copyN };
 }

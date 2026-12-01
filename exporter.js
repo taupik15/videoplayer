@@ -377,33 +377,20 @@ async function readTrackRange(pieces, starts, from, to) {
   return out;
 }
 
-/* Streams PCM from saved vocal / residual stems. Optional trim, gain, fades and
-   original-source mix are applied in bounded chunks before encoding. */
+/* Streams only the saved vocal output. Processing is bounded to short PCM chunks.
+   Optional gain, trim, and fades are applied before encoding. */
 async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
   var STEP = 65536;
-  var mode = opts.trackMode || "vocal";
-  var accPieces = opts.accPieces || [];
-  var accStarts = opts.accStarts || [];
   var trimStart = Math.max(0, opts.trimStartSamples | 0);
   var gainV = Math.max(0, Math.min(1.5, Number(opts.vocalGain == null ? 1 : opts.vocalGain)));
-  var gainA = Math.max(0, Math.min(1.5, Number(opts.accGain == null ? 1 : opts.accGain)));
-  var originalGain = Math.max(0, Math.min(1, Number(opts.originalGain || 0)));
   var fadeIn = Math.max(0, opts.fadeInSamples | 0);
   var fadeOut = Math.max(0, opts.fadeOutSamples | 0);
   var totalOut = opts.outputSamples || (s1 - s0);
-  var needV = mode !== "acc";
-  var needA = mode !== "vocal";
-  if (needA && !accPieces.length) throw new Error("Stem instrumental belum tersedia. Proses ulang berkas dengan versi aplikasi ini.");
   for (var f = s0; f < s1; f += STEP) {
     if (opts.shouldStop && opts.shouldStop()) return { stopped: true };
     var g = Math.min(s1, f + STEP);
     var sourceFrom = trimStart + f, sourceTo = trimStart + g;
-    var vData = needV ? await readTrackRange(pieces, starts, sourceFrom, sourceTo) : null;
-    var aData = needA ? await readTrackRange(accPieces, accStarts, sourceFrom, sourceTo) : null;
-    var original = null;
-    if (originalGain > 0 && typeof opts.originalRead === "function") {
-      original = await opts.originalRead(sourceFrom, g - f);
-    }
+    var vData = await readTrackRange(pieces, starts, sourceFrom, sourceTo);
     var out = new Int16Array((g - f) * 2);
     for (var j = 0; j < g - f; j++) {
       var envelope = 1;
@@ -411,13 +398,7 @@ async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
       if (fadeOut > 0 && totalOut - (f + j) <= fadeOut) envelope = Math.min(envelope, Math.max(0, (totalOut - (f + j)) / fadeOut));
       for (var ch = 0; ch < 2; ch++) {
         var ix = j * 2 + ch;
-        var sample = (vData ? vData[ix] * gainV : 0) + (aData ? aData[ix] * gainA : 0);
-        if (original) {
-          var oa = ch === 0 ? original.l : original.r;
-          var ov = oa && j < oa.length ? oa[j] : 0;
-          sample += ov * (ov < 0 ? 32768 : 32767) * originalGain;
-        }
-        sample *= envelope;
+        var sample = vData[ix] * gainV * envelope;
         out[ix] = Math.max(-32768, Math.min(32767, Math.round(sample)));
       }
     }
@@ -432,51 +413,18 @@ async function feedPieces(opts, pieces, starts, s0, s1, sink, rs, onFrac) {
   return { stopped: false };
 }
 
-/* Seluruh pecahan -> frame AAC mentah (untuk dimasukkan ke video). */
-async function encodeAac(opts) {
-  var pieces = opts.pieces, total = 0, starts = [], i;
-  for (i = 0; i < pieces.length; i++) { starts.push(total); total += pieces[i].samples; }
-  if (!total) throw new Error("Belum ada pecahan.");
-  var accPieces = opts.accPieces || [], accStarts = [], accTotal = 0;
-  for (i = 0; i < accPieces.length; i++) { accStarts.push(accTotal); accTotal += accPieces[i].samples; }
-  var trimStart = Math.max(0, Math.min(total - 1, Math.round(opts.trimStartSamples || 0)));
-  var trimEnd = Math.max(0, Math.min(total - trimStart - 1, Math.round(opts.trimEndSamples || 0)));
-  var outputSamples = total - trimStart - trimEnd;
-  var feedOpts = Object.assign({}, opts, { trimStartSamples: trimStart, outputSamples: outputSamples,
-    fadeInSamples: Math.max(0, Math.round(opts.fadeInSamples || 0)),
-    fadeOutSamples: Math.max(0, Math.round(opts.fadeOutSamples || 0)),
-    accPieces: accPieces, accStarts: accStarts });
-  var sink = aacSink(SR_IN, opts.kbps);
-  try {
-    var fed = await feedPieces(feedOpts, pieces, starts, 0, outputSamples, sink, null, opts.onProgress);
-    if (fed.stopped) { sink.abort(); return { stopped: true }; }
-    var r = await sink.raw();
-    var encodedSamples = r.frames.length * 1024;
-    var extraSamples = Math.max(0, encodedSamples - outputSamples);
-    var priming = Math.min(AAC_PRIMING, extraSamples);
-    var tailPadding = extraSamples - priming;
-    var diag = r.diag + " inputSamples=" + outputSamples + " encodedSamples=" + encodedSamples
-      + " primingRequested=" + AAC_PRIMING + " primingApplied=" + priming + " tailPadding=" + tailPadding;
-    return { stopped: false, frames: r.frames, asc: r.asc, sr: SR_IN, diag: diag, priming: priming,
-      tailPadding: tailPadding, primingAdjusted: priming !== AAC_PRIMING };
-  } catch (e) { sink.abort(); throw e; }
-}
-
 /* Render a short in-browser preview using the same track/gain/trim/fade path as export. */
 async function preview(opts) {
   var pieces = opts.pieces || [], total = 0, starts = [], i;
   for (i = 0; i < pieces.length; i++) { starts.push(total); total += pieces[i].samples; }
   if (!total) throw new Error("Belum ada pecahan untuk dipreview.");
-  var accPieces = opts.accPieces || [], accStarts = [], accTotal = 0;
-  for (i = 0; i < accPieces.length; i++) { accStarts.push(accTotal); accTotal += accPieces[i].samples; }
   var trimStart = Math.max(0, Math.min(total - 1, Math.round(opts.trimStartSamples || 0)));
   var trimEnd = Math.max(0, Math.min(total - trimStart - 1, Math.round(opts.trimEndSamples || 0)));
   var outputSamples = total - trimStart - trimEnd;
   var previewSamples = Math.min(outputSamples, Math.max(1, Math.round((opts.previewSeconds || 30) * SR_IN)));
   var feedOpts = Object.assign({}, opts, { trimStartSamples: trimStart, outputSamples: outputSamples,
     fadeInSamples: Math.max(0, Math.round(opts.fadeInSamples || 0)),
-    fadeOutSamples: Math.max(0, Math.round(opts.fadeOutSamples || 0)),
-    accPieces: accPieces, accStarts: accStarts });
+    fadeOutSamples: Math.max(0, Math.round(opts.fadeOutSamples || 0)) });
   var sink = wavSink(SR_IN);
   try {
     var fed = await feedPieces(feedOpts, pieces, starts, 0, previewSamples, sink, null, opts.onProgress);
@@ -485,8 +433,8 @@ async function preview(opts) {
   } catch (e) { sink.abort(); throw e; }
 }
 
-/* opts: pieces [{samples,getBlob}], accPieces, trackMode, trimStartSamples,
-   trimEndSamples, vocalGain, accGain, fadeInSamples, fadeOutSamples, fmt, etc. */
+/* opts: pieces [{samples,getBlob}], trimStartSamples, trimEndSamples,
+   vocalGain, fadeInSamples, fadeOutSamples, fmt, etc. */
 async function run(opts) {
   var pieces = opts.pieces, i;
   var total = 0;
@@ -501,14 +449,11 @@ async function run(opts) {
   var outSr = opts.fmt === "wav" ? opts.sr : SR_IN;
   var starts = [], acc = 0;
   for (i = 0; i < pieces.length; i++) { starts.push(acc); acc += pieces[i].samples; }
-  var accPieces = opts.accPieces || [], accStarts = [], accTot = 0;
-  for (i = 0; i < accPieces.length; i++) { accStarts.push(accTot); accTot += accPieces[i].samples; }
   var feedOpts = Object.assign({}, opts, { trimStartSamples: trimStart, outputSamples: outputTotal,
     fadeInSamples: Math.max(0, Math.round(opts.fadeInSamples || 0)),
-    fadeOutSamples: Math.max(0, Math.round(opts.fadeOutSamples || 0)), accPieces: accPieces, accStarts: accStarts });
-  var simpleVocal = (opts.trackMode || "vocal") === "vocal" && trimStart === 0 && trimEnd === 0
-    && (opts.vocalGain == null || Number(opts.vocalGain) === 1) && !(opts.fadeInSamples || opts.fadeOutSamples)
-    && !(opts.originalGain > 0);
+    fadeOutSamples: Math.max(0, Math.round(opts.fadeOutSamples || 0)) });
+  var simpleVocal = trimStart === 0 && trimEnd === 0
+    && (opts.vocalGain == null || Number(opts.vocalGain) === 1) && !(opts.fadeInSamples || opts.fadeOutSamples);
 
   for (var k = 0; k < nSeg; k++) {
     if (opts.shouldStop && opts.shouldStop()) return { stopped: true, done: k, n: nSeg };
@@ -548,7 +493,7 @@ async function run(opts) {
 
 var api = {
   wavHeader: wavHeader, makeResampler: makeResampler, resampleFloat: resampleFloat, muxM4A: muxM4A, makeAsc: makeAsc,
-  aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, preview: preview, encodeAac: encodeAac,
+  aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, preview: preview,
   trakBox: trakBox, trakBoxEx: trakBoxEx, AAC_PRIMING: AAC_PRIMING, normalizeAac: normalizeAac, box: box, u32: u32, str4: str4, SR_IN: SR_IN
 };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
