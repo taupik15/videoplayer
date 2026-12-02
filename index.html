@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light">
-<title>VideoPlayer v10.5.0 — Vocal Remover</title>
+<title>VideoPlayer v10.5.1 — Vocal Remover</title>
 <script>
 /* Isolasi COOP/COEP hanya di halaman paling atas. Iframe pratinjau tidak didaftarkan. */
 (function () {
@@ -186,7 +186,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <body>
 <main>
 <header class="hero">
-<p class="hero-kicker">Studio audio · v10.5.0</p>
+<p class="hero-kicker">Studio audio · v10.5.1</p>
 <h1>Vocal Remover</h1>
 <p class="sub">Pisahkan vokal dari audio atau video, dengarkan hasilnya, lalu ekspor sesuai kebutuhan.</p>
 </header>
@@ -401,7 +401,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <div id="historyList" class="sub disclosure-content">Belum ada riwayat.</div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.5.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.5.1</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </main>
@@ -538,6 +538,7 @@ var linkPreviewController = null, linkPreviewTimer = 0, linkPreviewToken = 0, li
 var linkPreviewCompatUrl = "", linkPreviewAudioUrl = "";
 var compatPreviewFile = null, compatPreviewDuration = 0, previewGen = 0;
 var videoPreviewToken = 0, videoLoadToken = 0, videoPreviewCompatUrl = "", videoPreviewAudioUrl = "";
+var remoteLowerPreviewToken = 0;
 var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], lastPeakEst = 0;
 var HARD_CANCEL_MS = 2500;
 var MEMORY_FALLBACK_LIMIT = (IS_MOBILE ? 48 : 128) * 1024 * 1024;
@@ -1918,19 +1919,37 @@ async function runPetikPreviewChain(result, isCurrent) {
   }
 }
 
-function syncRemotePreviewToLower() {
-  if (!remoteVideo || videoFile) return;
+async function syncRemotePreviewToLower() {
+  if (!remoteVideo || videoFile) return false;
   var top = $("petikPreviewVideo"), lower = $("vview");
-  if (!top || !lower) return;
-  var url = top.currentSrc || top.src;
-  if (!url || top.hidden) return;
+  if (!top || !lower || top.hidden) return false;
+  /* currentSrc is authoritative after Petik/CDN/Cobalt fallback; src is the fallback
+     for browsers that have not populated currentSrc yet. */
+  var url = top.currentSrc || top.src || linkPreviewUrl;
+  if (!url) return false;
+  var token = ++remoteLowerPreviewToken;
+  var sourceRef = remoteVideo;
+  function isCurrent() { return token === remoteLowerPreviewToken && remoteVideo === sourceRef && !videoFile; }
   $("vcard").hidden = false;
-  if (lower.src !== url) {
+  if (lower.currentSrc !== url || lower.src !== url || lower.error || lower.readyState < 2) {
     try { lower.pause(); } catch (e) {}
+    lower.removeAttribute("src");
+    try { lower.load(); } catch (e) {}
+    lower.removeAttribute("crossorigin");
     lower.src = url;
     try { lower.load(); } catch (e) {}
   }
-  $("vmeta").textContent = "Preview dari tautan · video penuh belum diunduh; sumber akan diambil saat ekspor akhir.";
+  $("vmeta").textContent = "Memuat preview video bawah dari tautan…";
+  var ok = await waitForRemoteVideo(lower, url, isCurrent, 18000);
+  if (!isCurrent()) return false;
+  if (ok) {
+    $("vmeta").textContent = "Preview video siap · sumber tautan diputar bertahap; video penuh baru diambil saat ekspor akhir.";
+    return true;
+  }
+  /* Keep the upper preview intact and make the lower player's failure explicit;
+     extraction is independent and must not fetch the full video as a workaround. */
+  $("vmeta").textContent = "Preview bawah tidak dapat memuat stream sumber di browser ini. Preview atas tetap tersedia; video penuh baru diambil saat ekspor akhir.";
+  return false;
 }
 $("petikPreviewVideo").addEventListener("loadedmetadata", syncRemotePreviewToLower);
 $("petikPreviewVideo").addEventListener("canplay", syncRemotePreviewToLower);
@@ -2075,6 +2094,9 @@ async function extractPetikAudio() {
     $("petikStatus").textContent = "Audio diterima (" + mb(extracted.bytes) + "). Memasukkannya ke Vocal Remover…";
     var ok = await importSourceFile(extracted.file, "Tautan · " + linkInspection.route.platform, { keepVideo: true });
     if (!ok) throw new Error("Audio dari tautan diterima, tetapi browser gagal membaca format audionya.");
+    /* Importing audio must not clear the remote video preview; rebind it after the
+       Vocal Remover source is ready in case the lower player was still loading. */
+    syncRemotePreviewToLower();
     $("petikStatus").textContent = "Audio berhasil diekstrak. Proses vokal seperti biasa; video sumber baru diambil saat ekspor akhir.";
   } catch (e) {
     if (linkController && linkController.signal.aborted) $("petikStatus").textContent = "Ekstraksi audio dibatalkan.";
@@ -2589,6 +2611,7 @@ function releaseVideoPreviewCompat() {
 function clearVideo() {
   videoPreviewToken++;
   videoLoadToken++;
+  remoteLowerPreviewToken++;
   var v = $("vview"), a = $("vviewAudio");
   unbindPreviewAudio(v);
   stopSyncAudio(a);

@@ -1,10 +1,11 @@
-# VideoPlayer v10.5.0 — Vocal Remover + Direct Video Link
+# VideoPlayer v10.5.1 — Vocal Remover + Direct Video Link
 
 VideoPlayer is a static browser application for separating vocals and replacing a video's audio with the processed vocal track. This release adds direct-link audio extraction, deferred linked-video retrieval, local-video audio extraction, video quality selection, and named audio output while preserving the v10.4 preview and VP9 compatibility work.
 
-## v10.5.0 changes
+## v10.5.1 changes
 
 - **Direct link → audio-only first:** after link inspection, the explicit `Ekstrak Audio` action requests Petik `/api/download` with `mode: "audio"` and downloads only the returned audio file. If Petik audio-only extraction fails, the app tries the two configured Cobalt services. It does not call Petik's full-video download endpoint.
+- **Lower preview fix (10.5.1):** the lower video player now independently opens the same progressive preview URL using CORS then non-CORS playback retries. It confirms decoded video readiness before displaying a “ready” status, guards stale link loads, and rebinds after audio extraction.
 - **Preview is progressive/native:** the upper link preview uses the Petik preview URL, direct CDN URL, then Cobalt candidates using the browser's native media streaming path. Preview code no longer fetches the entire remote preview into a Blob. Browser buffering and HTTP Range behavior still depend on the source server.
 - **Full remote video is deferred:** the full video is fetched through Petik only when `Simpan Vokal ke Video` is pressed. The selected quality is sent to Petik `/api/download` at that point.
 - **Local video workflow:** choosing a video from File Manager loads its local preview but does not extract audio automatically. Press `Ekstrak Audio dari Video Lokal`; the audio track is read from the same local file. Export uses that original local File object and does not download the source again.
@@ -59,7 +60,7 @@ The local source is never re-downloaded. The new output is a separate file; the 
 - The VP9 remux module remains a preview compatibility helper. It copies supported VP9 packets into a temporary WebM preview; it does not convert VP9 to H.264. The final video export keeps the original video packets.
 - On local sources, the audio demuxer supports AAC/MP3 in supported MP4/MOV layouts. Other short media may use browser audio decoding within the app's device memory limits. Some video/audio formats will be rejected clearly.
 - The source ZIP supplied for this task contains the VideoPlayer client only, not the deployed Petik backend source. No Render service code, environment variables, API deployment, or GitHub repository was changed.
-- Automated tests passed in this environment. Live Petik/Render/Cobalt extraction, the actual Instagram Reel, physical iPhone Safari and Android Chrome playback, and real ONNX model inference were not performed here. See `KNOWN-ISSUES-v10.5.0.md` and `IPHONE-MANUAL-QA.md`.
+- Automated tests passed in this environment. Live Petik/Render/Cobalt extraction, the actual Instagram Reel, physical iPhone Safari and Android Chrome playback, and real ONNX model inference were not performed here. See `KNOWN-ISSUES-v10.5.1.md` and `IPHONE-MANUAL-QA.md`.
 
 ## Preserved functionality
 
@@ -82,7 +83,7 @@ Mock responses are not live-service tests. Automated media-container checks are 
 
 ## GitHub Pages deployment
 
-1. Extract `VideoPlayer-v10.5.0-Final.zip`.
+1. Extract `VideoPlayer-v10.5.1-Final.zip`.
 2. Open the single `videoplayer/` folder in the archive.
 3. Upload the contents of that folder to the root of the GitHub Pages repository (the folder itself should not become a nested `videoplayer/videoplayer/` directory).
 4. Keep all scripts in the same relative directory as `index.html`.
