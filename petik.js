@@ -1,4 +1,4 @@
-/* Petik bridge for VideoPlayer v10.2.0.
+/* Petik bridge for VideoPlayer v10.3.0.
  * Public-media import only. No account cookies, credentials or private-link bypass.
  */
 (function (root) {
@@ -11,6 +11,12 @@
     ],
     youtube: ["https://petik-universal-api-i3u5.onrender.com"]
   };
+  // Cobalt hanya digunakan untuk mengambil URL preview alternatif. Unduhan
+  // file penuh tetap wajib melalui API Petik sesuai role/platform.
+  var COBALT_PREVIEW_APIS = [
+    "https://rue-cobalt.xenon.zone",
+    "https://cobaltapi.cjs.nz"
+  ];
 
   var HOSTS = {
     youtube: ["youtube.com", "youtu.be", "youtube-nocookie.com"],
@@ -264,12 +270,98 @@
 
   function clearHealthCache() { healthCache = Object.create(null); }
 
+  function safePreviewMediaUrl(value, base) {
+    if (typeof value !== "string" || !value || value.length > 8192) return "";
+    try {
+      var parsed = new URL(value, base);
+      var host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+      if (parsed.protocol !== "https:" || !host || parsed.username || parsed.password) return "";
+      if (host === "localhost" || /\.(local|localhost|internal|test)$/.test(host)) return "";
+      if (/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(host) || host === "::1") return "";
+      return parsed.href;
+    } catch (e) { return ""; }
+  }
+
+  function cobaltServiceName(platform) {
+    var map = { twitter: "twitter", apple: "applemusic" };
+    return map[platform] || platform;
+  }
+
+  async function cobaltPreview(raw, platform, serverIndex, options) {
+    options = options || {};
+    var route = normaliseUrl(raw);
+    if (route.platform === "spotify" || route.platform === "apple" || route.platform === "soundcloud") {
+      throw new Error("Tautan audio/katalog bukan sumber preview video.");
+    }
+    var index = Number(serverIndex);
+    if (!Number.isInteger(index) || index < 0 || index >= COBALT_PREVIEW_APIS.length) {
+      throw new Error("Server Cobalt preview tidak valid.");
+    }
+    var base = COBALT_PREVIEW_APIS[index];
+    var parentSignal = options.signal || null;
+    var timeout = timeoutController(parentSignal, 65000);
+    try {
+      var rootResponse = await fetch(base + "/", {
+        method: "GET", mode: "cors", credentials: "omit", cache: "no-store",
+        headers: { "Accept": "application/json" }, signal: timeout.signal
+      });
+      if (!rootResponse.ok) throw new Error("Cobalt " + (index + 1) + " tidak merespons pemeriksaan layanan (HTTP " + rootResponse.status + ").");
+      var rootData;
+      try { rootData = await rootResponse.json(); }
+      catch (e) { throw new Error("Respons identitas Cobalt " + (index + 1) + " bukan JSON."); }
+      var services = rootData && rootData.cobalt && rootData.cobalt.services;
+      if (Array.isArray(services) && !services.some(function (service) {
+        return String(service).toLowerCase() === cobaltServiceName(route.platform);
+      })) throw new Error("Cobalt " + (index + 1) + " tidak mencantumkan dukungan " + route.platform + ".");
+      if (!rootData || (!rootData.cobalt && !Array.isArray(services))) {
+        throw new Error("Endpoint tersebut bukan layanan Cobalt yang dikenali.");
+      }
+
+      var response = await fetch(base + "/", {
+        method: "POST", mode: "cors", credentials: "omit", cache: "no-store",
+        headers: { "Accept": "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: route.url,
+          videoQuality: "720",
+          downloadMode: "auto",
+          filenameStyle: "pretty",
+          alwaysProxy: false
+        }),
+        signal: timeout.signal
+      });
+      var payload;
+      try { payload = await response.json(); }
+      catch (e) { throw new Error("Respons preview Cobalt " + (index + 1) + " bukan JSON (HTTP " + response.status + ")."); }
+      if (!response.ok) {
+        var message = payload && payload.error && (payload.error.context && payload.error.context.message || payload.error.message || payload.error);
+        throw new Error(String(message || ("Cobalt " + (index + 1) + " gagal (HTTP " + response.status + ").")).slice(0, 220));
+      }
+      var picker = Array.isArray(payload.picker) ? payload.picker : [];
+      if (["tunnel", "redirect", "picker"].indexOf(payload.status) < 0) {
+        throw new Error("Status hasil Cobalt bukan preview video yang dapat diputar (" + String(payload.status || "kosong") + ").");
+      }
+      var videoItem = picker.find(function (item) { return /video/i.test(String(item && item.type || "")) && item.url; });
+      var direct = ["tunnel", "redirect"].indexOf(payload.status) >= 0 && payload.url ? payload.url : "";
+      var rawPreview = videoItem && videoItem.url || direct;
+      var previewUrl = safePreviewMediaUrl(rawPreview, base);
+      if (!previewUrl) throw new Error("Cobalt " + (index + 1) + " tidak mengembalikan URL preview video HTTPS yang valid.");
+      return { url: previewUrl, base: base, serverIndex: index, status: payload.status || "unknown" };
+    } catch (error) {
+      if (parentSignal && parentSignal.aborted) throw error;
+      if (timeout.signal.aborted && parentSignal && parentSignal.aborted) throw error;
+      throw new Error("Cobalt " + (index + 1) + ": " + String(error && error.message || error).slice(0, 220));
+    } finally { timeout.done(); }
+  }
+
   var api = {
     normaliseUrl: normaliseUrl,
     inspect: inspect,
     downloadVideo: downloadVideo,
+    cobaltPreview: cobaltPreview,
+    safePreviewMediaUrl: safePreviewMediaUrl,
     clearHealthCache: clearHealthCache,
-    endpoints: API
+    endpoints: API,
+    cobaltPreviewEndpoints: COBALT_PREVIEW_APIS.slice()
   };
   root.PetikBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
