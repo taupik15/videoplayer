@@ -5,7 +5,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-assert(html.includes('<title>VideoPlayer v10.9.0 — Vocal Remover &amp; Petik</title>') || html.includes('<title>VideoPlayer v10.9.0 — Vocal Remover & Petik</title>'), 'release title missing');
+assert(html.includes('<title>VideoPlayer v10.9.1 — Vocal Remover &amp; Petik</title>') || html.includes('<title>VideoPlayer v10.9.1 — Vocal Remover & Petik</title>'), 'release title missing');
 assert(html.includes('id="viewSwitcher"') && html.includes('role="tablist"'), 'accessible top navigation missing');
 assert(html.includes('id="tabVocal"') && html.includes('id="tabPetik"'), 'both menu tabs must exist');
 assert(html.includes('id="vocalView"') && html.includes('id="petikView"'), 'each menu must have a distinct view');
@@ -21,5 +21,7 @@ assert(html.includes('history.pushState({ videoPlayerMenu: menu }') && html.incl
 assert(html.includes('document.getElementById("petikReload").addEventListener("click"'), 'iframe reload action missing');
 assert(html.includes('id="petikCard"') && html.includes('id="petikUrl"') && html.includes('id="petikImport"'), 'existing Vocal Remover link-import feature must remain present');
 assert(html.includes('role="tabpanel"') && html.includes('aria-live="polite"'), 'screen-reader view/status semantics missing');
-assert(html.includes('coi-serviceworker.js?v=109'), 'COI bootstrap cache version was not bumped');
+assert(html.includes('coi-serviceworker.js?v=110'), 'COI bootstrap cache version was not bumped');
+assert(/\[hidden\]\s*\{\s*display\s*:\s*none\s*!important\s*;?\s*\}/.test(html), 'hidden attribute must override .app-view display:grid so only the selected menu is visible');
+assert(html.includes('loading="eager"'), 'iframe should load eagerly after its src is assigned on menu open');
 console.log('Petik iframe QA: separate navigation/views, deferred same-origin iframe load, clipboard permissions, reload and new-tab fallback, accessible navigation, hash history, original link-import workflow retained — passed');
