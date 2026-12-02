@@ -72,6 +72,57 @@ async function main() {
     assert(progress.includes("download"));
     const received = new Uint8Array(await imported.file.arrayBuffer());
     assert.deepEqual(Array.from(received), Array.from(videoBytes));
+
+    /* OPFS sink test: streamed video bytes must be written incrementally and removable. */
+    const savedNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    const opfsWrites = [];
+    const opfsFiles = new Map();
+    const opfsDir = {
+      async getFileHandle(name) {
+        const state = { chunks: [], closed: false };
+        opfsFiles.set(name, state);
+        return {
+          async createWritable() {
+            return {
+              async write(chunk) { state.chunks.push(new Uint8Array(chunk)); opfsWrites.push(chunk.byteLength); },
+              async close() { state.closed = true; },
+              async abort() { opfsFiles.delete(name); }
+            };
+          },
+          async getFile() {
+            const blob = new Blob(state.chunks, { type: "video/mp4" });
+            if (typeof File === "function") return new File([blob], name, { type: "video/mp4" });
+            Object.defineProperty(blob, "name", { value: name });
+            return blob;
+          }
+        };
+      },
+      async removeEntry(name) { opfsFiles.delete(name); }
+    };
+    let reportedFreeBytes = 1024 * 1024;
+    const fakeNavigator = { userAgent: "iPhone", storage: { async estimate() { return { quota: reportedFreeBytes, usage: 0 }; }, async getDirectory() {
+      return { async getDirectoryHandle(name) { assert.equal(name, "videoplayer-tmp"); return opfsDir; } };
+    } } };
+    Object.defineProperty(globalThis, "navigator", { configurable: true, enumerable: true, value: fakeNavigator });
+    try {
+      const opfsProgress = [];
+      const opfsImported = await PetikBridge.downloadVideo(inspected, { useTemporaryStorage: true, onProgress: p => opfsProgress.push(p.stage) });
+      assert.equal(opfsImported.storage, "opfs");
+      assert(opfsImported.tempStorage && opfsImported.tempStorage.name);
+      assert(opfsWrites.length > 0, "OPFS writable stream should receive video chunks");
+      assert.equal(opfsFiles.get(opfsImported.tempStorage.name).closed, true);
+      assert.deepEqual(Array.from(new Uint8Array(await opfsImported.file.arrayBuffer())), Array.from(videoBytes));
+      assert(opfsProgress.includes("storage"), "OPFS transfer should report storage progress");
+      assert.equal(await PetikBridge.removeTemporaryFile(opfsImported.tempStorage), true);
+      assert.equal(opfsFiles.has(opfsImported.tempStorage.name), false, "temporary OPFS file should be removable");
+      reportedFreeBytes = 1;
+      await assert.rejects(() => PetikBridge.downloadVideo(inspected, { useTemporaryStorage: true }), /Ruang penyimpanan sementara browser tidak cukup/);
+      assert.equal(opfsFiles.size, 0, "insufficient-quota temporary file must be removed after failure");
+    } finally {
+      if (savedNavigatorDescriptor) Object.defineProperty(globalThis, "navigator", savedNavigatorDescriptor);
+      else delete globalThis.navigator;
+    }
+
     await PetikBridge.downloadVideo(inspected, { quality: "720" });
     assert.equal(downloadedPayload.quality, "720", "selected source quality must reach Petik /api/download");
     const petikAudioProgress = [];
@@ -190,7 +241,7 @@ async function main() {
     global.fetch = originalFetch;
     /* Audio catalogue platforms never enter video import. */
     await assert.rejects(() => PetikBridge.inspect("https://open.spotify.com/track/abc"), /bukan sumber video/);
-    console.log("Petik bridge QA: URL allowlist, YouTube/social role routing, role mismatch fail-closed, inspect, single-video guard, carousel rejection, same-origin temporary-token validation, streamed Blob/File creation, original-quality download request, Petik mode=audio download, Petik audio-first and Cobalt audio-only fallback, size-limited streamed media fetch, and HTTPS-only URL validation passed");
+    console.log("Petik bridge QA: URL allowlist, YouTube/social role routing, role mismatch fail-closed, inspect, single-video guard, carousel rejection, same-origin temporary-token validation, streamed Blob/File creation, OPFS streamed sink, quota check and cleanup, original-quality download request, Petik mode=audio download, Petik audio-first and Cobalt audio-only fallback, size-limited streamed media fetch, and HTTPS-only URL validation passed");
   } finally {
     global.fetch = nativeFetch;
   }
