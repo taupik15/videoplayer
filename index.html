@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light">
-<title>VideoPlayer v10.4.0 — Vocal Remover</title>
+<title>VideoPlayer v10.5.0 — Vocal Remover</title>
 <script>
 /* Isolasi COOP/COEP hanya di halaman paling atas. Iframe pratinjau tidak didaftarkan. */
 (function () {
@@ -186,7 +186,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <body>
 <main>
 <header class="hero">
-<p class="hero-kicker">Studio audio · v10.4.0</p>
+<p class="hero-kicker">Studio audio · v10.5.0</p>
 <h1>Vocal Remover</h1>
 <p class="sub">Pisahkan vokal dari audio atau video, dengarkan hasilnya, lalu ekspor sesuai kebutuhan.</p>
 </header>
@@ -200,8 +200,8 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <p id="info" class="sub" style="margin-top:8px">Belum ada berkas. Audio dari MP4/MOV dibaca langsung; format lain mengikuti batas ukuran dan durasi perangkat.</p>
 </div>
 <section class="card" id="petikCard" aria-labelledby="petikHeading">
-<h2 id="petikHeading">Impor video dari link</h2>
-<p class="sub">Tempel tautan video publik. VideoPlayer memeriksa sumber melalui Petik, lalu mengambil file video penuh sebelum diproses. Konten privat atau yang memerlukan login tidak dapat diimpor.</p>
+<h2 id="petikHeading">Video dari link</h2>
+<p class="sub">Tempel tautan video publik untuk menampilkan preview dan mengekstrak audio saja. Video penuh baru diambil saat ekspor akhir. Konten privat atau yang memerlukan login tidak dapat diproses.</p>
 <label for="petikUrl" style="margin-top:10px">Link video</label>
 <input id="petikUrl" class="petik-url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://…">
 <div class="petik-actions" style="margin-top:9px">
@@ -220,7 +220,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <video id="petikPreviewVideo" class="video-preview" controls playsinline preload="metadata" referrerpolicy="no-referrer" hidden></video>
 <audio id="petikPreviewAudio" preload="auto" hidden></audio>
 <p id="petikPreviewNote" class="sub"></p>
-<button id="petikImport" type="button" disabled>Unduh video penuh &amp; impor</button>
+<button id="petikImport" type="button" disabled>Ekstrak Audio</button>
 </div>
 </section>
 <details class="card disclosure-card" id="batchCard">
@@ -328,6 +328,8 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <label>Fade out (detik)<input id="xfadeOut" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
 </div>
 </details>
+<label style="margin-top:10px">Nama file audio hasil
+<input id="xname" type="text" placeholder="nama-video-vokal" autocomplete="off"></label>
 <p id="xinfo" class="sub" style="margin-top:8px"></p>
 <div class="row" style="margin-top:10px">
 <button id="xpreview" type="button" class="ghost" disabled>Preview setelan · 30 detik</button>
@@ -340,6 +342,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <h2 id="videoHeading">Video</h2>
 <p id="vinfo" class="sub">Video sumber akan tampil di sini.</p>
 <video id="vview" class="video-preview" controls playsinline preload="metadata"></video>
+<button id="localExtract" type="button" class="ghost" hidden>Ekstrak Audio dari Video Lokal</button>
 <audio id="vviewAudio" preload="auto" hidden></audio>
 <p id="vmeta" class="video-meta"></p>
 <label id="vcmpw" style="margin-top:10px" hidden>Pratinjau video
@@ -379,6 +382,12 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 </div>
 <p class="sub" style="margin-top:6px">Nilai positif membuat audio lebih lambat; nilai negatif membuat audio lebih cepat. Trek video asli disalin tanpa encode ulang. Untuk VP9, ekspor memakai kontainer MP4 dan kompatibilitas pemutaran bergantung pada browser/perangkat.</p>
 </details>
+<label style="margin-top:12px">Kualitas video sumber
+<select id="vquality">
+<option value="local">Asli (file perangkat)</option>
+</select>
+</label>
+<p class="sub">Untuk tautan, pilihan ini menjadi batas kualitas saat video sumber diambil pada ekspor akhir. Untuk File Manager, video asli digunakan tanpa unduh ulang atau encode ulang.</p>
 <div class="row" style="margin-top:12px">
 <button id="vgo" type="button" disabled>Simpan Vokal ke Video</button>
 <button id="vstop" type="button" class="ghost" disabled>Berhenti</button>
@@ -392,15 +401,15 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <div id="historyList" class="sub disclosure-content">Belum ada riwayat.</div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.4.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.5.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </main>
 <script src="exporter.js?v=102"></script>
 <script src="mp4mux.js?v=103"></script>
 <script src="zip.js?v=102"></script>
-<script src="vp9webm.js?v=105"></script>
-<script src="petik.js?v=105"></script>
+<script src="vp9webm.js?v=106"></script>
+<script src="petik.js?v=106"></script>
 <script>
 (function () {
 "use strict";
@@ -524,6 +533,7 @@ var source = null, pieces = [], busy = false, stopFlag = false, audioUrl = "";
 var batchQueue = [], batchBusy = false, batchStop = false, batchPaused = false, batchPauseResolver = null;
 var modelUsed = "", modelFetchController = null, fallbackDbPromise = null;
 var linkBusy = false, linkCancellable = false, linkController = null, linkInspection = null, linkPreviewUrl = "";
+var remoteVideo = null, localVideoPendingExtract = null;
 var linkPreviewController = null, linkPreviewTimer = 0, linkPreviewToken = 0, linkCobaltIndex = 0, linkPreviewObjectUrl = "";
 var linkPreviewCompatUrl = "", linkPreviewAudioUrl = "";
 var compatPreviewFile = null, compatPreviewDuration = 0, previewGen = 0;
@@ -1313,7 +1323,7 @@ async function playRec(rec) {
   } catch (e) { setErr(e); }
 }
 async function downloadRec(rec, prefix) {
-  try { downloadBlob(await blobOf(rec), (prefix || "vokal") + "-" + modelUsed + "-bagian-" + pad2(rec.n) + ".wav"); }
+  try { downloadBlob(await blobOf(rec), audioBaseName() + "-bagian-" + pad2(rec.n) + ".wav"); }
   catch (e) { setErr(e); }
 }
 
@@ -1487,28 +1497,37 @@ $("batchStart").onclick = async function () {
   }
 };
 
-async function importSourceFile(f, sourceLabel) {
+async function importSourceFile(f, sourceLabel, options) {
+  options = options || {};
   if (!f || busy) return false;
-  if (!sourceLabel || sourceLabel.indexOf("Petik") !== 0) { compatPreviewFile = null; compatPreviewDuration = 0; }
+  if (!options.keepVideo) {
+    compatPreviewFile = null; compatPreviewDuration = 0;
+    linkInspection = null;
+    clearPetikPreview();
+    $("petikError").textContent = "";
+    $("petikStatus").textContent = "Sumber lokal dipilih. Periksa tautan lagi bila ingin kembali memakai video dari link.";
+    updatePetikUi();
+  }
   setErr(null); setWarn(""); setBar(null);
   lastProcessingSummary = null;
   $("processTime").textContent = "Menunggu pemrosesan berkas baru.";
   setBusy(true);
   setStatus("Membersihkan hasil berkas sebelumnya…");
   source = null; modelUsed = "";
-  clearVideo();
+  if (!options.keepVideo) clearVideo();
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = ""; }
   $("player").pause(); $("player").removeAttribute("src"); $("player").load();
 
   try { await clearStore(); } catch (clearError) {}
   setStatus("Membaca struktur berkas…");
   try {
-    await loadVideo(f);
+    if (!options.keepVideo && isVideoFile(f)) await loadVideo(f);
     source = await openFile(f);
     var last = source.samples - (source.pieces - 1) * PIECE;
     $("info").textContent = (sourceLabel ? "Sumber: " + sourceLabel + ". " : "") + source.note + " Pecahan terakhir " + clock(last / SR) + "."
       + (source.resampled ? " Audio diubah ke 44.100 Hz." : "");
-    setStatus("Berkas siap. Siapkan model, lalu proses semua.");
+    if (audioNameAuto && $("xname")) { $("xname").value = sourceDefaultName(remoteVideo ? remoteVideo.title : f.name); }
+    setStatus("Audio siap. Siapkan model, lalu proses semua.");
     setBusy(false);
     return true;
   } catch (e) {
@@ -1521,11 +1540,55 @@ async function importSourceFile(f, sourceLabel) {
   }
 }
 
+function sourceDefaultName(value) {
+  var name = String(value || "video").split(/[\/]/).pop().replace(/\.[^.]+$/, "");
+  name = name.replace(/[\/:*?"<>|\r\n]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 90);
+  return (name || "video") + "-vokal";
+}
+
+async function prepareLocalVideo(f) {
+  if (!f || busy || linkBusy) return;
+  linkInspection = null;
+  clearPetikPreview();
+  $("petikError").textContent = "";
+  $("petikStatus").textContent = "Sumber File Manager dipilih. Periksa tautan lagi bila ingin memakai video dari link.";
+  updatePetikUi();
+  setErr(null); setWarn(""); setBar(null);
+  source = null; modelUsed = ""; localVideoPendingExtract = null;
+  try { await clearStore(); } catch (e) {}
+  clearVideo();
+  setBusy(true);
+  try {
+    await loadVideo(f);
+    localVideoPendingExtract = f;
+    $("localExtract").hidden = false;
+    $("localExtract").disabled = false;
+    $("info").textContent = "Video lokal sudah dipilih. Tekan Ekstrak Audio untuk memasukkan audionya ke Vocal Remover. File video tetap tersimpan di perangkat dan tidak akan diunduh ulang.";
+    if (audioNameAuto) $("xname").value = sourceDefaultName(f.name);
+    setStatus("Video lokal siap. Ekstrak audio untuk mulai memproses vokal.");
+  } catch (e) { setErr(e); setStatus("Gagal membuka video lokal."); }
+  finally { setBusy(false); updateVideoUi(); }
+}
+
 $("file").onchange = async function (ev) {
   var f = ev.target.files && ev.target.files[0];
   ev.target.value = "";
   if (!f || busy || linkBusy) return;
-  await importSourceFile(f, "perangkat");
+  if (isVideoFile(f)) await prepareLocalVideo(f);
+  else await importSourceFile(f, "perangkat");
+};
+
+$("localExtract").onclick = async function () {
+  if (!localVideoPendingExtract || busy || linkBusy) return;
+  var file = localVideoPendingExtract;
+  $("localExtract").disabled = true;
+  var ok = await importSourceFile(file, "perangkat · video lokal", { keepVideo: true });
+  if (ok) {
+    localVideoPendingExtract = null;
+    $("localExtract").hidden = true;
+    $("info").textContent += " Video lokal asli tetap digunakan untuk ekspor; tidak ada unduhan ulang.";
+  } else $("localExtract").disabled = false;
+  updateVideoUi();
 };
 
 function updatePetikUi() {
@@ -1540,7 +1603,7 @@ function updatePetikUi() {
   if ($("batchStart")) $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length || !source;
   if ($("batchFiles")) $("batchFiles").disabled = batchBusy || busy || linkBusy || exportBusy;
   if (linkBusy) {
-    ["model", "threads", "pcsel", "pccustom", "prep", "go", "drop", "merge", "xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut", "xpreview", "xgo", "vkbps", "vbrand", "vname", "vorigGain", "vofs", "vgo", "vdl", "batchClear"].forEach(function (id) {
+    ["model", "threads", "pcsel", "pccustom", "prep", "go", "drop", "merge", "xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut", "xpreview", "xgo", "xname", "vkbps", "vbrand", "vname", "vquality", "vorigGain", "vofs", "vgo", "vdl", "localExtract", "batchClear"].forEach(function (id) {
       if ($(id)) $(id).disabled = true;
     });
   }
@@ -1727,7 +1790,7 @@ async function playFetchedPreview(video, audio, blob, label, isCurrent) {
   if (!isCurrent()) return false;
   if (ok) {
     rememberCompatPreview(file, video.duration);
-    $("petikPreviewNote").textContent = "Preview siap · " + label + ". Unduhan penuh tetap menggunakan API Petik.";
+    $("petikPreviewNote").textContent = "Preview siap · " + label + ". Video penuh baru diambil melalui API Petik saat ekspor akhir.";
     return true;
   }
   $("petikPreviewNote").textContent = label + " tidak dapat diputar langsung. Memeriksa kompatibilitas VP9…";
@@ -1743,7 +1806,7 @@ async function playFetchedPreview(video, audio, blob, label, isCurrent) {
       linkPreviewAudioUrl = refs.audio || "";
       rememberCompatPreview(null, 0);
       var audioNote = refs.audioError ? " Audio pendamping tidak dapat dipisahkan: " + refs.audioError : "";
-      $("petikPreviewNote").textContent = "Preview siap · VP9 WebM sementara (tanpa encode ulang)." + audioNote + " Unduhan penuh tetap menggunakan API Petik.";
+      $("petikPreviewNote").textContent = "Preview siap · VP9 WebM sementara (tanpa encode ulang)." + audioNote + " Video penuh baru diambil melalui API Petik saat ekspor akhir.";
       return true;
     }
   } catch (e) {}
@@ -1756,17 +1819,11 @@ async function proxyPreviewCandidate(url, label, isCurrent, apiBase) {
   try {
     var proxy = new URL("/api/preview", apiBase);
     proxy.searchParams.set("url", url);
-    var blob = await PetikBridge.fetchPreviewMedia(proxy.href, {
-      signal: linkPreviewController ? linkPreviewController.signal : undefined,
-      maxBytes: 96 * 1024 * 1024,
-      onProgress: function (p) {
-        if (!isCurrent()) return;
-        var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
-        $("petikPreviewNote").textContent = "Mengambil " + label + " melalui proxy Petik…" + pct;
-      }
-    });
-    if (!isCurrent()) return false;
-    return await playFetchedPreview($("petikPreviewVideo"), $("petikPreviewAudio"), blob, label + " via proxy Petik", isCurrent);
+    var ok = await waitForRemoteVideo($("petikPreviewVideo"), proxy.href, isCurrent, 18000);
+    if (!isCurrent() || !ok) return false;
+    linkPreviewUrl = proxy.href;
+    $("petikPreviewNote").textContent = "Preview siap · " + label + " melalui stream proxy. Video penuh tidak disimpan sebagai file; pengambilan penuh dilakukan saat ekspor akhir.";
+    return true;
   } catch (e) { return false; }
 }
 
@@ -1802,112 +1859,128 @@ async function tryPetikCobaltPreview(isCurrent) {
 
 async function playRemoteCandidate(video, audio, candidate, label, isCurrent, proxyBase) {
   if (!candidate || !candidate.url) return false;
-  var fetchError = null, blobFetched = false;
-  try {
-    var blob = await PetikBridge.fetchPreviewMedia(candidate.url, {
-      signal: linkPreviewController ? linkPreviewController.signal : undefined,
-      maxBytes: 96 * 1024 * 1024,
-      onProgress: function (p) {
-        if (!isCurrent()) return;
-        var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
-        $("petikPreviewNote").textContent = "Mengunduh " + label + " untuk preview…" + pct;
-      }
-    });
-    if (!isCurrent()) return false;
-    blobFetched = true;
-    if (await playFetchedPreview(video, audio, blob, label, isCurrent)) return true;
-    fetchError = new Error("Blob berhasil diambil tetapi tidak dapat didekode oleh pemutar.");
-  } catch (e) {
-    fetchError = e;
-    if (!isCurrent() || (e && e.name === "AbortError")) return false;
-  }
-  if (fetchError && fetchError.tooLarge) {
-    $("petikPreviewNote").textContent = label + " terlalu besar untuk Blob preview. Mencoba pemutaran stream…";
-  } else if (blobFetched) {
-    $("petikPreviewNote").textContent = label + " berhasil diambil, tetapi formatnya tidak dapat didekode sebagai Blob. Mencoba stream native…";
-  } else {
-    $("petikPreviewNote").textContent = label + " tidak dapat diambil sebagai Blob. Mencoba pemutaran native…";
-  }
-  if (await waitForRemoteVideo(video, candidate.url, isCurrent, fetchError && fetchError.tooLarge ? 16000 : 9000)) {
+  if (await waitForRemoteVideo(video, candidate.url, isCurrent, 16000)) {
     if (isCurrent()) {
       revokePreviewUrl(linkPreviewObjectUrl); linkPreviewObjectUrl = "";
-      $("petikPreviewNote").textContent = "Preview siap · " + label + ". Unduhan penuh tetap menggunakan API Petik.";
+      $("petikPreviewNote").textContent = "Preview siap · " + label + " (stream bertahap). Video penuh tidak diunduh sebagai file; pengambilan penuh hanya saat ekspor akhir.";
     }
     return true;
   }
   if (!isCurrent()) return false;
-  // The Petik API preview endpoint is a same-provider fallback for Cobalt/CDN
-  // URLs that cannot be fetched directly because their hosts do not expose CORS.
-  if (proxyBase) {
-    if (await proxyPreviewCandidate(candidate.url, label, isCurrent, proxyBase)) return true;
-  }
+  /* Proxy juga diputar secara native/bertahap; jangan mengubah preview link menjadi unduhan Blob penuh. */
+  if (proxyBase && await proxyPreviewCandidate(candidate.url, label, isCurrent, proxyBase)) return true;
   return false;
 }
 
 async function runPetikPreviewChain(result, isCurrent) {
-  var video = $("petikPreviewVideo"), audio = $("petikPreviewAudio");
+  var video = $("petikPreviewVideo");
   var data = result.data || {};
   linkPreviewController = new AbortController();
   try {
     var previewEndpoint = new URL("/api/preview", result.api.base);
     previewEndpoint.searchParams.set("url", result.route.url);
     linkPreviewUrl = previewEndpoint.href;
-    $("petikPreviewNote").textContent = "Mengunduh proxy preview Petik (satu permintaan, bukan Range paralel)…";
-    try {
-      var blob = await PetikBridge.fetchPreviewMedia(linkPreviewUrl, {
-        signal: linkPreviewController.signal,
-        maxBytes: 96 * 1024 * 1024,
-        onProgress: function (p) {
-          if (!isCurrent()) return;
-          var pct = p.total > 0 ? Math.round(p.loaded / p.total * 100) + "%" : mb(p.loaded);
-          $("petikPreviewNote").textContent = "Proxy preview Petik " + pct + "…";
-        }
-      });
-      if (!isCurrent()) return;
-      if (await playFetchedPreview(video, audio, blob, "Proxy preview Petik", isCurrent)) return;
-    } catch (e) {
-      if (!isCurrent() || (linkPreviewController && linkPreviewController.signal.aborted)) return;
-      $("petikPreviewNote").textContent = e && e.tooLarge ? "Proxy preview Petik besar. Mencoba stream native…" : "Blob proxy Petik gagal. Mencoba stream native…";
-      if (await waitForRemoteVideo(video, linkPreviewUrl, isCurrent, 20000)) {
-        $("petikPreviewNote").textContent = "Preview siap · Proxy preview Petik. Unduhan penuh tetap menggunakan API Petik.";
-        return;
-      }
+    $("petikPreviewNote").textContent = "Membuka preview melalui stream bertahap; tidak membuat unduhan video penuh…";
+    if (await waitForRemoteVideo(video, linkPreviewUrl, isCurrent, 20000)) {
+      $("petikPreviewNote").textContent = "Preview siap · stream Petik. Video penuh hanya diambil saat ekspor akhir.";
+      return;
     }
     if (!isCurrent()) return;
     var direct = previewCandidateUrl(data.previewDirectUrl || data.previewUrl || "");
     if (direct) {
-      $("petikPreviewNote").textContent = "Mencoba CDN langsung sebagai Blob atau stream native…";
-      if (await playRemoteCandidate(video, audio, { url: direct, base: result.api.base, status: "direct" }, "CDN langsung", isCurrent, result.api.base)) return;
+      $("petikPreviewNote").textContent = "Stream preview Petik gagal. Mencoba URL CDN secara langsung…";
+      if (await waitForRemoteVideo(video, direct, isCurrent, 16000)) {
+        $("petikPreviewNote").textContent = "Preview siap · CDN langsung (stream bertahap). Video penuh hanya diambil saat ekspor akhir.";
+        return;
+      }
     }
     if (!isCurrent()) return;
     if (await tryPetikCobaltPreview(isCurrent)) return;
     if (!isCurrent()) return;
     unbindPreviewAudio(video);
-    stopSyncAudio(audio);
+    stopSyncAudio($("petikPreviewAudio"));
     try { video.pause(); } catch (e) {}
     video.removeAttribute("src");
     try { video.load(); } catch (e) {}
     video.hidden = true;
-    revokePreviewUrl(linkPreviewObjectUrl); linkPreviewObjectUrl = "";
-    revokePreviewUrl(linkPreviewCompatUrl); linkPreviewCompatUrl = "";
-    revokePreviewUrl(linkPreviewAudioUrl); linkPreviewAudioUrl = "";
-    $("petikPreviewNote").textContent = "Preview tidak tersedia dari Petik, CDN, maupun kedua server Cobalt. File penuh masih dapat dicoba melalui tombol impor.";
+    linkPreviewUrl = "";
+    $("petikPreviewNote").textContent = "Preview stream tidak tersedia dari Petik, CDN, maupun kedua server Cobalt. Tidak ada video penuh yang diunduh. Ekstraksi audio masih dapat dicoba jika Cobalt mendukung platform ini.";
   } catch (e) {
     if (!isCurrent()) return;
     unbindPreviewAudio(video);
-    stopSyncAudio(audio);
-    revokePreviewUrl(linkPreviewObjectUrl); linkPreviewObjectUrl = "";
-    revokePreviewUrl(linkPreviewCompatUrl); linkPreviewCompatUrl = "";
-    revokePreviewUrl(linkPreviewAudioUrl); linkPreviewAudioUrl = "";
-    $("petikPreviewNote").textContent = "Preview gagal dimuat. File penuh masih dapat dicoba melalui tombol impor.";
+    stopSyncAudio($("petikPreviewAudio"));
+    try { video.pause(); } catch (e2) {}
+    video.removeAttribute("src");
+    try { video.load(); } catch (e3) {}
+    video.hidden = true;
+    linkPreviewUrl = "";
+    $("petikPreviewNote").textContent = "Preview stream gagal dimuat. Tidak ada video penuh yang diunduh; ekstraksi audio masih dapat dicoba.";
   }
 }
 
+function syncRemotePreviewToLower() {
+  if (!remoteVideo || videoFile) return;
+  var top = $("petikPreviewVideo"), lower = $("vview");
+  if (!top || !lower) return;
+  var url = top.currentSrc || top.src;
+  if (!url || top.hidden) return;
+  $("vcard").hidden = false;
+  if (lower.src !== url) {
+    try { lower.pause(); } catch (e) {}
+    lower.src = url;
+    try { lower.load(); } catch (e) {}
+  }
+  $("vmeta").textContent = "Preview dari tautan · video penuh belum diunduh; sumber akan diambil saat ekspor akhir.";
+}
+$("petikPreviewVideo").addEventListener("loadedmetadata", syncRemotePreviewToLower);
+$("petikPreviewVideo").addEventListener("canplay", syncRemotePreviewToLower);
+
+function populateVideoQualityOptions(result) {
+  var select = $("vquality");
+  if (!select) return;
+  select.replaceChildren();
+  var available = Array.isArray(result && result.data && result.data.videoOptions) ? result.data.videoOptions : [];
+  var accepted = [];
+  available.forEach(function (item) {
+    if (!item) return;
+    var candidates = [item.quality, item.height, item.resolution, item.id, item.value, item.label];
+    var normalized = "";
+    candidates.some(function (raw) {
+      if (raw == null) return false;
+      var text = String(raw).trim().toLowerCase();
+      if (text === "original" || text === "best" || text === "max") { normalized = "max"; return true; }
+      var match = text.match(/(4320|2160|1440|1080|720|480|360|240|144)\s*p?/i);
+      if (match) { normalized = match[1]; return true; }
+      return false;
+    });
+    if (!normalized || accepted.some(function (option) { return option.value === normalized; })) return;
+    var label = String(item.label || item.name || item.resolution || (normalized === "max" ? "Terbaik tersedia" : normalized + "p"));
+    accepted.push({ value: normalized, label: label });
+  });
+  if (!accepted.length) accepted = [
+    { value: "max", label: "Tertinggi yang tersedia" },
+    { value: "1080", label: "Maksimal 1080p" },
+    { value: "720", label: "Maksimal 720p" },
+    { value: "480", label: "Maksimal 480p" },
+    { value: "360", label: "Maksimal 360p" }
+  ];
+  accepted.forEach(function (item) {
+    var option = document.createElement("option");
+    option.value = item.value;
+    option.textContent = item.label;
+    select.appendChild(option);
+  });
+  select.value = accepted.some(function (item) { return item.value === "max"; }) ? "max" : accepted[0].value;
+}
 function paintPetikInspection(result) {
   clearPetikPreview();
   var token = linkPreviewToken;
   function isCurrent() { return token === linkPreviewToken; }
   var data = result.data || {}, health = result.api.health || {};
+  remoteVideo = { inspection: result, title: data.title || "video", platform: result.route.platform, url: result.route.url };
+  populateVideoQualityOptions(result);
+  localVideoPendingExtract = null;
+  $("localExtract").hidden = true;
   $("petikPreview").hidden = false;
   $("petikTitle").textContent = data.title || "Video publik";
   var meta = [result.route.platform.toUpperCase()];
@@ -1916,7 +1989,12 @@ function paintPetikInspection(result) {
   if (health.version) meta.push("API " + health.version);
   $("petikMeta").textContent = meta.join(" · ");
   $("petikImport").disabled = false;
-  runPetikPreviewChain(result, isCurrent);
+  $("vcard").hidden = false;
+  $("vinfo").textContent = "Video berasal dari tautan. Preview tidak mengunduh file penuh; video sumber baru diambil saat ekspor akhir.";
+  if (audioNameAuto) $("xname").value = sourceDefaultName(data.title || "video");
+  if (!$("vname").value.trim()) $("vname").value = sourceDefaultName(data.title || "video");
+  updateVideoUi();
+  runPetikPreviewChain(result, isCurrent).then(syncRemotePreviewToLower);
 }
 
 async function inspectPetikLink() {
@@ -1924,14 +2002,20 @@ async function inspectPetikLink() {
   var value = $("petikUrl").value.trim();
   if (!value) { $("petikError").textContent = "Masukkan tautan video terlebih dahulu."; return; }
   linkBusy = true; linkCancellable = true; linkInspection = null; linkController = new AbortController();
+  source = null; modelUsed = "";
+  try { await clearStore(); } catch (clearError) {}
+  clearVideo();
   clearPetikPreview();
   $("petikError").textContent = "";
   $("petikStatus").textContent = "Memeriksa server Petik dan metadata video…";
   updatePetikUi();
   try {
     linkInspection = await PetikBridge.inspect(value, { signal: linkController.signal });
+    source = null; modelUsed = "";
+    try { await clearStore(); } catch (clearError) {}
+    clearVideo();
     paintPetikInspection(linkInspection);
-    $("petikStatus").textContent = "Tautan siap. Periksa preview, lalu impor file video penuh ke Vocal Remover.";
+    $("petikStatus").textContent = "Preview siap. Tekan Ekstrak Audio untuk mengambil trek audio saja; video penuh baru diambil saat ekspor akhir.";
   } catch (e) {
     if (linkController && linkController.signal.aborted) $("petikStatus").textContent = "Pemeriksaan tautan dibatalkan.";
     else { $("petikStatus").textContent = "Tautan belum dapat diimpor."; $("petikError").textContent = e.message || String(e); }
@@ -1940,39 +2024,68 @@ async function inspectPetikLink() {
   }
 }
 
-async function importPetikVideo() {
+async function extractPetikAudio() {
   if (linkBusy || busy || exportBusy || batchBusy || !linkInspection) return;
-  if (linkPreviewController) { try { linkPreviewController.abort(); } catch (e) {} linkPreviewController = null; }
-  if (linkPreviewTimer) { clearTimeout(linkPreviewTimer); linkPreviewTimer = 0; }
   linkBusy = true; linkCancellable = true; linkController = new AbortController();
   $("petikError").textContent = "";
-  $("petikStatus").textContent = "Meminta file video penuh dari Petik…";
+  $("petikImport").disabled = true;
+  $("petikStatus").textContent = "Meminta audio-only dari Petik; Cobalt menjadi fallback. Video penuh tidak diunduh.";
   updatePetikUi();
   try {
-    var result = await PetikBridge.downloadVideo(linkInspection, {
-      signal: linkController.signal,
-      onProgress: function (p) {
-        if (p.stage === "request") $("petikStatus").textContent = "Petik sedang menyiapkan unduhan video asli…";
-        else if (p.total > 0) $("petikStatus").textContent = "Mengunduh video penuh dari Petik… " + Math.round(p.percent * 100) + "% · " + mb(p.loaded) + " / " + mb(p.total);
-        else $("petikStatus").textContent = "Mengunduh video penuh dari Petik… " + mb(p.loaded);
+    var extracted = null;
+    var failures = [];
+    try {
+      $("petikStatus").textContent = "Meminta audio saja melalui API Petik… video penuh tidak diunduh.";
+      extracted = await PetikBridge.downloadAudio(linkInspection, {
+        format: "original", audioQuality: "best", maxBytes: 96 * 1024 * 1024, signal: linkController.signal,
+        onProgress: function (p) {
+          var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
+          $("petikStatus").textContent = p.stage === "request" ? "Petik sedang menyiapkan audio saja…" : "Mengambil audio saja dari Petik… " + mb(p.loaded) + pct;
+        }
+      });
+    } catch (petikAudioError) {
+      if (linkController.signal.aborted) throw petikAudioError;
+      failures.push("Petik: " + (petikAudioError.message || petikAudioError));
+    }
+    if (!extracted) {
+      for (var i = 0; i < PetikBridge.cobaltPreviewEndpoints.length; i++) {
+        if (linkController.signal.aborted) throw new Error("Ekstraksi dibatalkan.");
+        try {
+          $("petikStatus").textContent = "Petik audio-only gagal. Mencoba Cobalt " + (i + 1) + "…";
+          var task = await PetikBridge.cobaltDownload(linkInspection.route.url, i, {
+            mode: "audio", audioFormat: "best", audioBitrate: "128", signal: linkController.signal
+          });
+          extracted = await PetikBridge.fetchCobaltMedia(task, {
+            mode: "audio", maxBytes: 96 * 1024 * 1024, signal: linkController.signal,
+            onProgress: function (p) {
+              var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
+              $("petikStatus").textContent = "Mengambil audio saja dari Cobalt… " + mb(p.loaded) + pct;
+            }
+          });
+          break;
+        } catch (cobaltError) {
+          failures.push("Cobalt " + (i + 1) + ": " + (cobaltError.message || cobaltError));
+          if (linkController.signal.aborted) throw cobaltError;
+        }
       }
-    });
-    if (linkController.signal.aborted) throw new Error("Unduhan dibatalkan.");
+    }
+    if (!extracted) throw new Error("Ekstraksi audio-only gagal melalui Petik dan kedua server Cobalt. " + failures.join(" | ").slice(0, 480));
+    if (linkController.signal.aborted) throw new Error("Ekstraksi dibatalkan.");
     linkCancellable = false; linkController = null; updatePetikUi();
-    $("petikStatus").textContent = "Video diterima (" + mb(result.bytes) + "). Menyiapkan sumber Vocal Remover…";
-    var ok = await importSourceFile(result.file, "Petik · " + result.platform);
-    if (ok) $("petikStatus").textContent = "Video berhasil diimpor dari Petik. Siapkan model lalu proses vokal seperti biasa.";
-    else throw new Error("Video terunduh, tetapi browser gagal membaca trek audionya. Periksa format/kodek video.");
+    $("petikStatus").textContent = "Audio diterima (" + mb(extracted.bytes) + "). Memasukkannya ke Vocal Remover…";
+    var ok = await importSourceFile(extracted.file, "Tautan · " + linkInspection.route.platform, { keepVideo: true });
+    if (!ok) throw new Error("Audio dari tautan diterima, tetapi browser gagal membaca format audionya.");
+    $("petikStatus").textContent = "Audio berhasil diekstrak. Proses vokal seperti biasa; video sumber baru diambil saat ekspor akhir.";
   } catch (e) {
-    if (linkController && linkController.signal.aborted) $("petikStatus").textContent = "Impor video dibatalkan.";
-    else { $("petikStatus").textContent = "Impor video gagal."; $("petikError").textContent = e.message || String(e); }
+    if (linkController && linkController.signal.aborted) $("petikStatus").textContent = "Ekstraksi audio dibatalkan.";
+    else { $("petikStatus").textContent = "Ekstraksi audio gagal."; $("petikError").textContent = e.message || String(e); }
   } finally {
-    linkBusy = false; linkCancellable = false; linkController = null; setBusy(busy); updateBatchUi(); updatePetikUi();
+    linkBusy = false; linkCancellable = false; linkController = null; $("petikImport").disabled = !linkInspection;
+    setBusy(busy); updateBatchUi(); updatePetikUi(); updateVideoUi();
   }
 }
-
 $("petikInspect").onclick = inspectPetikLink;
-$("petikImport").onclick = importPetikVideo;
+$("petikImport").onclick = extractPetikAudio;
 $("petikCancel").onclick = function () { if (linkController) linkController.abort(); };
 $("petikPaste").onclick = async function () {
   if (linkBusy || busy || exportBusy || batchBusy) return;
@@ -1989,13 +2102,20 @@ $("petikPaste").onclick = async function () {
     $("petikError").textContent = "Tidak dapat membaca clipboard otomatis. Tempel tautan secara manual ke kolom.";
   }
 };
-$("petikClear").onclick = function () {
+$("petikClear").onclick = async function () {
   if (linkBusy || busy || exportBusy || batchBusy) return;
-  $("petikUrl").value = ""; linkInspection = null; clearPetikPreview();
+  $("petikUrl").value = ""; linkInspection = null; source = null; modelUsed = "";
+  try { await clearStore(); } catch (e) {}
+  clearPetikPreview(); clearVideo();
   $("petikError").textContent = ""; $("petikStatus").textContent = "Kolom tautan dibersihkan.";
-  updatePetikUi();
+  updatePetikUi(); updateExportUi();
 };
 $("petikUrl").addEventListener("input", function () {
+  if (linkInspection || remoteVideo) {
+    linkInspection = null; source = null; modelUsed = "";
+    clearPetikPreview(); clearVideo();
+    clearStore().catch(function () {});
+  }
   linkInspection = null; clearPetikPreview();
   $("petikError").textContent = "";
   $("petikStatus").textContent = $("petikUrl").value.trim() ? "Tautan berubah. Periksa lagi sebelum mengimpor." : "Mendukung tautan video publik dari platform yang tersedia di Petik.";
@@ -2305,7 +2425,7 @@ $("merge").onclick = async function () {
       pcmBytes += dataLen;
       setBar((k + 1) / pieces.length);
     }
-    downloadBlob(new Blob([wavHeader(pcmBytes / 4, SR)].concat(slices), { type: "audio/wav" }), "vokal-" + (modelUsed || "gabungan") + ".wav");
+    downloadBlob(new Blob([wavHeader(pcmBytes / 4, SR)].concat(slices), { type: "audio/wav" }), audioBaseName() + ".wav");
     setStatus("Gabungan diunduh. Kalau browser menahan unduhan, tekan Gabung lagi.");
   } catch (e) {
     setErr(e);
@@ -2318,6 +2438,7 @@ $("merge").onclick = async function () {
 /* ---------- Ekspor ---------- */
 var exportBusy = false, exportStop = false, mp3W = null, aacOk = false;
 var videoInfo = null, videoInfoPromise = null, videoFile = null, videoResult = null, videoEncoded = null, videoExporting = false;
+var audioNameAuto = true, videoDownloadController = null;
 var videoUrls = { orig: "", res: "" };
 var XKEY = "pemutar-v3-vocal-ekspor";
 var KBPS = { mp3: [96, 128, 160, 192, 256, 320], aac: [96, 128, 160, 192, 256] };
@@ -2374,6 +2495,13 @@ function xSettings() {
 function updateGainLabels() {
   $("xvgainLabel").textContent = $("xvgain").value + "%";
 }
+function audioBaseName() {
+  var value = $("xname") && $("xname").value ? $("xname").value : "";
+  if (!value.trim()) value = sourceDefaultName(remoteVideo ? remoteVideo.title : (source && source.name));
+  value = value.replace(/\.[^.\/\\]*$/, "").replace(/[\\/:*?"<>|\r\n]+/g, "_").trim().slice(0, 110);
+  return value || "vokal";
+}
+
 function updateExportUi() {
   if (!$("xfmt") || !$("xfmt").options.length) return;
   var f = $("xfmt").value;
@@ -2401,7 +2529,7 @@ function updateExportUi() {
   $("xgo").disabled = busy || exportBusy || !pieces.length || seg < 0 || xs.outputSamples <= 0;
   $("xpreview").disabled = busy || exportBusy || !pieces.length || xs.outputSamples <= 0;
   $("xstop").disabled = !exportBusy;
-  ["xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut"].forEach(function (id) { $(id).disabled = exportBusy || busy; });
+  ["xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut", "xname"].forEach(function (id) { $(id).disabled = exportBusy || busy; });
   updateVideoUi();
   updatePetikUi();
 }
@@ -2443,6 +2571,7 @@ function initExport() {
   $(id).onchange = $(id).oninput = function () { saveX(); updateGainLabels(); updateExportUi(); };
 });
 $("xfmt").onchange = function () { fillKbps(); saveX(); updateExportUi(); };
+$("xname").oninput = function () { audioNameAuto = false; };
 
 /* ---------- Video: replace source audio with the processed vocal track ---------- */
 function isVideoFile(f) {
@@ -2467,6 +2596,9 @@ function clearVideo() {
   releaseVideoPreviewCompat();
   revokeVideoUrl("orig"); revokeVideoUrl("res");
   videoInfo = null; videoInfoPromise = null; videoFile = null; videoResult = null; videoEncoded = null;
+  remoteVideo = null; localVideoPendingExtract = null;
+  if ($("localExtract")) { $("localExtract").hidden = true; $("localExtract").disabled = false; }
+  if ($("vquality")) $("vquality").value = "local";
   if ($("vcard")) { $("vcard").hidden = true; $("vinfo").textContent = ""; $("vmeta").textContent = ""; $("vst").textContent = ""; $("vdiag").textContent = ""; $("vcmpw").hidden = true; }
   updateVideoUi();
 }
@@ -2531,8 +2663,15 @@ async function showVideoPreview(kind, keep) {
   $("vmeta").textContent = "Browser ini tidak dapat memutar preview " + codec + ". File asli tetap tersedia untuk pemrosesan audio; preview tidak dikonversi dengan menurunkan kualitas.";
   return false;
 }
-async function loadVideo(f) {
+async function loadVideo(f, options) {
+  options = options || {};
+  var keepRemote = options.keepRemote ? remoteVideo : null;
+  var keepQuality = options.keepRemote && $("vquality") ? $("vquality").value : null;
   clearVideo();
+  if (keepRemote) {
+    remoteVideo = keepRemote;
+    if (keepQuality && Array.prototype.some.call($("vquality").options, function (option) { return option.value === keepQuality; })) $("vquality").value = keepQuality;
+  }
   if (!isVideoFile(f)) return;
   videoFile = f;
   var loadToken = ++videoLoadToken;
@@ -2562,8 +2701,13 @@ function videoEstimate() {
   try { return Mp4Mux.estimate(videoInfo, +$("vkbps").value, SR); } catch (e) { return null; }
 }
 function paintVideo() {
-  if (!videoFile) { $("vcard").hidden = true; updateVideoUi(); return; }
+  if (!videoFile && !remoteVideo) { $("vcard").hidden = true; updateVideoUi(); return; }
   $("vcard").hidden = false;
+  if (!videoFile && remoteVideo) {
+    $("vinfo").textContent = "Video dari tautan: " + (remoteVideo.title || "video") + ". Preview sudah tersedia; file penuh baru diambil pada tahap ekspor akhir.";
+    updateVideoUi();
+    return;
+  }
   if (videoInfo && videoInfo.ok) {
     var codec = /^(hvc1|hev1|dvh1|dvhe)$/.test(videoInfo.videoCodec) ? "HEVC" : (videoInfo.videoCodec === "vp09" ? "VP9" : "H.264");
     $("vinfo").textContent = "Video " + codec + ". Trek video asli dipertahankan tanpa encode ulang; hanya audio yang diganti dengan hasil vokal." + (codec === "VP9" ? " VP9 dipertahankan untuk ekspor MP4; preview memakai WebM sementara bila browser mendukungnya. MOV dinonaktifkan." : "");
@@ -2574,6 +2718,7 @@ function paintVideo() {
 }
 function updateVideoUi() {
   if (!$("vcard") || $("vcard").hidden) return;
+  var remotePending = !!(remoteVideo && !videoFile);
   var ok = !!(videoInfo && videoInfo.ok);
   var est = videoEstimate();
   var tooBig = !!(est && est.tooBig);
@@ -2584,14 +2729,26 @@ function updateVideoUi() {
     movOption.disabled = vp9;
     if (vp9 && $("vbrand").value === "mov") $("vbrand").value = "mp4";
   }
-  $("vgo").disabled = busy || exportBusy || !ok || !est || tooBig || !done || !aacOk;
+  if (remotePending && $("vquality").value === "local") $("vquality").value = $("vquality").options.length ? $("vquality").options[0].value : "max";
+  if (videoFile && !remoteVideo && $("vquality").value !== "local") $("vquality").value = "local";
+  $("vgo").disabled = busy || exportBusy || (!ok && !remotePending) || (!!est && tooBig) || !done || !aacOk;
   $("vdl").disabled = !videoResult || exportBusy;
   $("vstop").disabled = !videoExporting;
   ["vkbps", "vbrand", "vname", "vorigGain", "vofs"].forEach(function (id) { $(id).disabled = busy || exportBusy; });
+  $("vquality").disabled = busy || exportBusy || !remotePending;
+  if ($("localExtract")) $("localExtract").disabled = busy || linkBusy || !localVideoPendingExtract;
   $("vorigGainLabel").textContent = $("vorigGain").value + "%";
   $("vcmp").disabled = exportBusy;
   if (exportBusy) return;
   if (videoResult) return;
+  if (remotePending) {
+    if (!source) $("vst").textContent = "Tempel tautan dan tekan Ekstrak Audio terlebih dahulu. Video penuh belum diunduh.";
+    else if (!pieces.length) $("vst").textContent = "Audio siap. Proses vokal terlebih dahulu; video penuh tetap belum diunduh.";
+    else if (!done) $("vst").textContent = "Menunggu seluruh bagian vokal selesai diproses.";
+    else if (!aacOk) $("vst").textContent = "Browser ini tidak menyediakan encoder AAC untuk ekspor video.";
+    else $("vst").textContent = "Siap ekspor. Video sumber akan diambil sekarang sesuai pilihan kualitas, lalu digabung dengan audio vokal.";
+    return;
+  }
   if (!ok) return;
   if (!est) $("vst").textContent = "Ukuran hasil video tidak dapat diperkirakan. Ekspor video dinonaktifkan demi keamanan berkas.";
   else if (tooBig) $("vst").textContent = "Perkiraan hasil melewati batas offset 4 GB yang didukung. Gunakan video yang lebih kecil atau ekspor audionya saja.";
@@ -2604,7 +2761,7 @@ function updateVideoUi() {
 function videoBaseName() {
   var n = ($("vname").value || "").replace(/\.[^.\\/]*$/, "").replace(/[\\/:*?"<>|]/g, "").trim();
   if (n) return n;
-  return (videoFile && videoFile.name ? videoFile.name : "video").replace(/\.[^.]+$/, "") + "-vokal";
+  return (videoFile && videoFile.name ? videoFile.name : (remoteVideo && remoteVideo.title ? remoteVideo.title : "video")).replace(/\.[^.]+$/, "") + "-vokal";
 }
 function buildVideoResult() {
   var shift = Math.max(-500, Math.min(500, +$("vofs").value || 0));
@@ -2654,13 +2811,37 @@ $("vorigGain").onchange = function () {
   updateVideoUi();
 };
 $("vgo").onclick = async function () {
-  if (exportBusy || busy || !videoInfo || !videoInfo.ok || !videoComplete() || !aacOk) return;
+  if (exportBusy || busy || !videoComplete() || !aacOk || (!videoInfo && !remoteVideo)) return;
   videoExporting = true; exportBusy = true; exportStop = false; videoResult = null; videoEncoded = null;
   revokeVideoUrl("res"); $("vcmpw").hidden = true; $("vdiag").textContent = "";
   if (videoUrls.orig) showVideoPreview("orig", true);
   setErr(null); updateExportUi(); setBar(0);
-  $("vst").textContent = "Mengencode hasil vokal ke AAC…";
   try {
+    if (remoteVideo && !videoFile) {
+      var inspection = remoteVideo.inspection;
+      videoDownloadController = new AbortController();
+      $("vst").textContent = "Mengambil video sumber pada tahap ekspor akhir sesuai kualitas yang dipilih…";
+      var linkedVideo = await PetikBridge.downloadVideo(inspection, {
+        quality: $("vquality").value || "max",
+        signal: videoDownloadController.signal,
+        onProgress: function (p) {
+          if (p.stage === "request") $("vst").textContent = "Petik sedang menyiapkan video untuk ekspor akhir…";
+          else if (p.total > 0) $("vst").textContent = "Mengunduh video sumber untuk ekspor akhir… " + Math.round((p.percent || 0) * 100) + "% · " + mb(p.loaded) + " / " + mb(p.total);
+          else $("vst").textContent = "Mengunduh video sumber untuk ekspor akhir… " + mb(p.loaded);
+        }
+      });
+      videoDownloadController = null;
+      if (exportStop) throw new Error("Ekspor dihentikan sebelum video sumber selesai diambil.");
+      $("vst").textContent = "Video sumber diterima (" + mb(linkedVideo.bytes) + "). Menganalisis trek video…";
+      await loadVideo(linkedVideo.file, { keepRemote: true });
+      if (!videoInfo || !videoInfo.ok) throw new Error((videoInfo && videoInfo.reason) || "Video dari tautan tidak kompatibel dengan muxer ekspor.");
+      var linkedEstimate = videoEstimate();
+      if (!linkedEstimate || linkedEstimate.tooBig) throw new Error("Perkiraan hasil melebihi batas ekspor video yang didukung. Gunakan kualitas sumber lebih rendah atau ekspor audio saja.");
+      updateVideoUi();
+    }
+    if (!videoInfo || !videoInfo.ok) throw new Error((videoInfo && videoInfo.reason) || "Video sumber belum siap untuk ekspor.");
+    if (exportStop) throw new Error("Ekspor dihentikan.");
+    $("vst").textContent = "Mengencode hasil vokal ke AAC…";
     var enc = await Exporter.encodeAac({
       pieces: pieces.map(function (rec) { return { samples: rec.samples, getBlob: function () { return blobOf(rec); } }; }),
       vocalGain: 1, trimStartSamples: 0, trimEndSamples: 0, fadeInSamples: 0, fadeOutSamples: 0,
@@ -2670,13 +2851,14 @@ $("vgo").onclick = async function () {
       shouldStop: function () { return exportStop; },
       onProgress: function (fr) { setBar(fr); $("vst").textContent = "Mengencode hasil vokal ke AAC… " + Math.round(fr * 100) + "%"; }
     });
-    if (enc.stopped) $("vst").textContent = "Ekspor video dihentikan. Video asli tetap tersedia.";
+    if (enc.stopped) $("vst").textContent = "Ekspor video dihentikan. Video sumber tetap tersedia.";
     else {
       $("vst").textContent = "Menyusun ulang trek video…";
       videoEncoded = { frames: enc.frames, asc: enc.asc, sr: enc.sr, priming: enc.priming, diag: enc.diag };
       buildVideoResult();
     }
   } catch (e) {
+    if (videoDownloadController) { try { videoDownloadController.abort(); } catch (abortError) {} videoDownloadController = null; }
     setErr(e);
     $("vst").textContent = "Ekspor video gagal: " + (e.message || e);
   }
@@ -2685,7 +2867,8 @@ $("vgo").onclick = async function () {
 $("vstop").onclick = function () {
   if (!videoExporting) return;
   exportStop = true;
-  $("vst").textContent = "Permintaan berhenti dikirim; ekspor akan dihentikan pada batas potongan AAC berikutnya…";
+  if (videoDownloadController) { try { videoDownloadController.abort(); } catch (e) {} }
+  $("vst").textContent = "Permintaan berhenti dikirim; pengambilan video atau ekspor akan dihentikan secepatnya…";
 };
 $("vdl").onclick = function () {
   if (!videoResult) return;
@@ -2733,7 +2916,7 @@ $("xgo").onclick = async function () {
   if (n > 1 && !confirm("Akan mengunduh " + n + " file berurutan. Browser mungkin meminta izin unduhan berganda. Lanjut?")) return;
   exportBusy = true; exportStop = false;
   setErr(null); updateExportUi();
-  var base = "vokal-" + (modelUsed || "hasil");
+  var base = audioBaseName();
   var made = 0;
   try {
     var res = await Exporter.run({

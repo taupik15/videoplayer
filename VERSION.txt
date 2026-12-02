@@ -1,1 +1,1 @@
-VideoPlayer 10.4.0
+VideoPlayer 10.5.0

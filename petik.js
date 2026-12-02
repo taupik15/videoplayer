@@ -1,4 +1,4 @@
-/* Petik bridge for VideoPlayer v10.4.0.
+/* Petik bridge for VideoPlayer v10.5.0.
  * Public-media import only. No account cookies, credentials or private-link bypass.
  */
 (function (root) {
@@ -11,8 +11,8 @@
     ],
     youtube: ["https://petik-universal-api-i3u5.onrender.com"]
   };
-  // Cobalt hanya digunakan untuk mengambil URL preview alternatif. Unduhan
-  // file penuh tetap wajib melalui API Petik sesuai role/platform.
+  // Cobalt digunakan untuk preview dan ekstraksi audio-only. Video penuh
+  // tetap diambil dari API Petik hanya saat ekspor akhir.
   var COBALT_PREVIEW_APIS = [
     "https://rue-cobalt.xenon.zone",
     "https://cobaltapi.cjs.nz"
@@ -195,23 +195,33 @@
     return plain ? (plain[1] || plain[2]).trim() : fallback;
   }
 
-  async function downloadVideo(inspection, options) {
+  async function downloadPetikMedia(inspection, options, mode) {
     options = options || {};
-    if (!inspection || !inspection.api || !inspection.route || !inspection.data) throw new Error("Periksa tautan video terlebih dahulu.");
+    mode = mode === "audio" ? "audio" : "video";
+    if (!inspection || !inspection.api || !inspection.route || !inspection.data) throw new Error("Periksa tautan media terlebih dahulu.");
     var signal = options.signal;
     var maxMB = Number(inspection.api.health.maxFileMB || (inspection.api.health.downloadLimits && inspection.api.health.downloadLimits.maxFileMB) || 0);
-    var maxBytes = maxMB > 0 ? maxMB * 1024 * 1024 : 0;
-    var timeout = timeoutController(signal, 20 * 60 * 1000);
+    var apiMaxBytes = maxMB > 0 ? maxMB * 1024 * 1024 : 0;
+    var requestedMax = options.maxBytes > 0 ? options.maxBytes : (mode === "audio" ? 96 : 0) * 1024 * 1024;
+    var maxBytes = requestedMax && apiMaxBytes ? Math.min(requestedMax, apiMaxBytes) : (requestedMax || apiMaxBytes);
+    var timeout = timeoutController(signal, options.timeoutMs || (inspection.route.platform === "youtube" ? 5 : 3) * 60 * 1000);
     try {
-      if (typeof options.onProgress === "function") options.onProgress({ stage: "request", loaded: 0, total: 0, percent: null });
+      if (typeof options.onProgress === "function") options.onProgress({ stage: "request", mode: mode, loaded: 0, total: 0, percent: null });
+      var payload = {
+        url: inspection.route.url,
+        mode: mode,
+        quality: mode === "audio" ? "best" : (options.quality || "max"),
+        format: mode === "audio" ? (options.format || "original") : "original",
+        audioQuality: mode === "audio" ? (options.audioQuality || "best") : "best"
+      };
       var response = await fetch(inspection.api.base + "/api/download", {
         method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
         headers: { "Accept": "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ url: inspection.route.url, mode: "video", quality: "max", format: "original" })
+        body: JSON.stringify(payload)
       });
       var task = await readJsonResponse(response);
       if (task.status !== "tunnel" || typeof task.url !== "string") {
-        throw new Error("API Petik tidak mengembalikan tautan file video penuh yang valid.");
+        throw new Error("API Petik tidak mengembalikan tautan file " + (mode === "audio" ? "audio" : "video") + " yang valid.");
       }
       var fileUrl;
       try { fileUrl = new URL(task.url); } catch (e) { throw new Error("Tautan sementara dari Petik tidak valid."); }
@@ -219,14 +229,15 @@
       if (fileUrl.protocol !== "https:" || fileUrl.origin !== baseOrigin || !/^\/api\/file\/[A-Za-z0-9_-]+$/.test(fileUrl.pathname)) {
         throw new Error("Alamat file sementara Petik tidak cocok dengan server yang dipakai. Impor dihentikan demi keamanan.");
       }
-      if (typeof options.onProgress === "function") options.onProgress({ stage: "download", loaded: 0, total: 0, percent: null });
+      if (typeof options.onProgress === "function") options.onProgress({ stage: "download", mode: mode, loaded: 0, total: 0, percent: null });
+      var accept = mode === "audio" ? "audio/*,application/octet-stream" : "video/mp4,video/quicktime,video/*,application/octet-stream";
       var fileResponse = await fetch(fileUrl.href, {
         method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error", signal: timeout.signal,
-        headers: { "Accept": "video/mp4,video/quicktime,video/*,application/octet-stream" }
+        headers: { "Accept": accept }
       });
       if (!fileResponse.ok) throw await responseError(fileResponse);
       var total = Number(fileResponse.headers.get("Content-Length") || 0);
-      if (maxBytes && total > maxBytes) throw new Error("Ukuran video melampaui batas API Petik (maksimal " + maxMB + " MB).");
+      if (maxBytes && total > maxBytes) throw new Error("Ukuran " + (mode === "audio" ? "audio" : "video") + " melampaui batas aman " + Math.round(maxBytes / 1048576) + " MB.");
       var loaded = 0, chunks = [];
       if (fileResponse.body && typeof fileResponse.body.getReader === "function") {
         var reader = fileResponse.body.getReader();
@@ -238,34 +249,47 @@
             loaded += part.value.byteLength;
             if (maxBytes && loaded > maxBytes) {
               try { await reader.cancel(); } catch (e) {}
-              throw new Error("Ukuran video melampaui batas API Petik (maksimal " + maxMB + " MB).");
+              throw new Error("Ukuran " + (mode === "audio" ? "audio" : "video") + " melampaui batas aman " + Math.round(maxBytes / 1048576) + " MB.");
             }
             chunks.push(part.value);
-            if (typeof options.onProgress === "function") options.onProgress({ stage: "download", loaded: loaded, total: total, percent: total > 0 ? Math.min(1, loaded / total) : null });
+            if (typeof options.onProgress === "function") options.onProgress({ stage: "download", mode: mode, loaded: loaded, total: total, percent: total > 0 ? Math.min(1, loaded / total) : null });
           }
         } finally { try { reader.releaseLock(); } catch (e) {} }
       } else {
         var blobFallback = await fileResponse.blob();
         loaded = blobFallback.size;
-        if (maxBytes && loaded > maxBytes) throw new Error("Ukuran video melampaui batas API Petik (maksimal " + maxMB + " MB).");
+        if (maxBytes && loaded > maxBytes) throw new Error("Ukuran " + (mode === "audio" ? "audio" : "video") + " melampaui batas aman " + Math.round(maxBytes / 1048576) + " MB.");
         chunks = [blobFallback];
       }
-      if (!loaded || !chunks.length) throw new Error("File video dari Petik kosong.");
-      var type = fileResponse.headers.get("Content-Type") || "video/mp4";
-      if (/application\/json|text\/html|^audio\//i.test(type)) throw new Error("Petik tidak mengirim file video yang valid (server mengembalikan " + type + "). Coba periksa tautan lagi.");
-      var fallbackName = task.filename || ((inspection.data.title || "video").replace(/[\\/:*?"<>|]+/g, "_") + ".mp4");
+      if (!loaded || !chunks.length) throw new Error("File " + (mode === "audio" ? "audio" : "video") + " dari Petik kosong.");
+      var headerType = String(fileResponse.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+      var fallbackName = task.filename || ((inspection.data.title || (mode === "audio" ? "audio" : "video")).replace(/[\\/:*?"<>|]+/g, "_") + (mode === "audio" ? ".m4a" : ".mp4"));
       var filename = filenameFromDisposition(fileResponse.headers.get("Content-Disposition"), fallbackName);
       filename = String(filename || fallbackName).replace(/[\\/\r\n]+/g, "_").trim() || fallbackName;
-      var blob = new Blob(chunks, { type: type.split(";")[0].trim() || "video/mp4" });
+      var ext = ((filename.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || "").toLowerCase();
+      var inferredAudioType = ({ mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", webm: "audio/webm" })[ext] || "audio/mpeg";
+      var type = headerType && headerType !== "application/octet-stream" ? headerType : (mode === "audio" ? inferredAudioType : "video/mp4");
+      if (/application\/json|text\/html|^text\//i.test(type)) throw new Error("Petik mengirim jenis file yang tidak valid (server mengembalikan " + type + ").");
+      if (mode === "audio" && type.indexOf("audio/") !== 0 && type !== "application/octet-stream") throw new Error("Petik tidak mengirim audio yang valid (server mengembalikan " + type + ").");
+      if (mode === "video" && type.indexOf("video/") !== 0 && type !== "application/octet-stream") throw new Error("Petik tidak mengirim video yang valid (server mengembalikan " + type + ").");
+      var blob = new Blob(chunks, { type: type });
       chunks.length = 0;
       var file;
-      if (typeof File === "function") file = new File([blob], filename, { type: blob.type || "video/mp4", lastModified: Date.now() });
+      if (typeof File === "function") file = new File([blob], filename, { type: blob.type, lastModified: Date.now() });
       else {
         file = blob;
         try { Object.defineProperty(file, "name", { value: filename }); } catch (e) {}
       }
-      return { file: file, filename: filename, bytes: loaded, title: task.title || inspection.data.title || filename, platform: inspection.route.platform, apiBase: inspection.api.base };
+      return { file: file, filename: filename, bytes: loaded, type: blob.type, title: task.title || inspection.data.title || filename, platform: inspection.route.platform, apiBase: inspection.api.base, mode: mode };
     } finally { timeout.done(); }
+  }
+
+  async function downloadVideo(inspection, options) {
+    return await downloadPetikMedia(inspection, options, "video");
+  }
+
+  async function downloadAudio(inspection, options) {
+    return await downloadPetikMedia(inspection, options, "audio");
   }
 
   function clearHealthCache() { healthCache = Object.create(null); }
@@ -353,6 +377,133 @@
     } finally { timeout.done(); }
   }
 
+  async function cobaltDownload(raw, serverIndex, options) {
+    options = options || {};
+    var route = normaliseUrl(raw);
+    if (MUSIC_ONLY[route.platform]) throw new Error("Tautan musik bukan video yang dapat diekstrak di sini.");
+    var index = Number(serverIndex);
+    if (!Number.isInteger(index) || index < 0 || index >= COBALT_PREVIEW_APIS.length) throw new Error("Server Cobalt tidak valid.");
+    var base = COBALT_PREVIEW_APIS[index];
+    var mode = options.mode === "video" ? "auto" : "audio";
+    var quality = String(options.quality || "max");
+    if (["max", "4320", "2160", "1440", "1080", "720", "480", "360", "240", "144"].indexOf(quality) < 0) quality = "max";
+    var format = options.audioFormat || "best";
+    if (["best", "mp3", "ogg", "wav", "opus"].indexOf(format) < 0) format = "best";
+    var timeout = timeoutController(options.signal || null, options.timeoutMs || 180000);
+    try {
+      var rootResponse = await fetch(base + "/", {
+        method: "GET", mode: "cors", credentials: "omit", cache: "no-store",
+        headers: { "Accept": "application/json" }, signal: timeout.signal
+      });
+      if (!rootResponse.ok) throw new Error("Pemeriksaan Cobalt gagal (HTTP " + rootResponse.status + ").");
+      var rootData;
+      try { rootData = await rootResponse.json(); } catch (e) { throw new Error("Identitas server Cobalt bukan JSON."); }
+      var services = rootData && rootData.cobalt && rootData.cobalt.services;
+      if (Array.isArray(services) && !services.some(function (service) { return String(service).toLowerCase() === cobaltServiceName(route.platform); })) {
+        throw new Error("Server Cobalt tidak mencantumkan dukungan " + route.platform + ".");
+      }
+      if (!rootData || (!rootData.cobalt && !Array.isArray(services))) throw new Error("Endpoint bukan layanan Cobalt yang dikenali.");
+      var body = {
+        url: route.url,
+        downloadMode: mode,
+        filenameStyle: "pretty",
+        alwaysProxy: true,
+        disableMetadata: false
+      };
+      if (mode === "audio") {
+        body.audioFormat = format;
+        body.audioBitrate = String(options.audioBitrate || "128");
+      } else {
+        body.videoQuality = quality;
+        if (route.platform === "youtube") {
+          body.youtubeVideoCodec = "h264";
+          body.youtubeVideoContainer = "mp4";
+        }
+      }
+      var response = await fetch(base + "/", {
+        method: "POST", mode: "cors", credentials: "omit", cache: "no-store",
+        headers: { "Accept": "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: timeout.signal
+      });
+      var payload;
+      try { payload = await response.json(); } catch (e) { throw new Error("Respons unduhan Cobalt bukan JSON (HTTP " + response.status + ")."); }
+      if (!response.ok || payload.status === "error") {
+        var errorText = payload && payload.error && (payload.error.context && payload.error.context.message || payload.error.message || payload.error.code || payload.error);
+        throw new Error(String(errorText || ("Cobalt gagal (HTTP " + response.status + ").")).slice(0, 240));
+      }
+      var mediaUrl = "", filename = String(payload.filename || "");
+      if ((payload.status === "tunnel" || payload.status === "redirect") && payload.url) mediaUrl = payload.url;
+      if (!mediaUrl && payload.status === "picker" && Array.isArray(payload.picker)) {
+        var chosen = payload.picker.find(function (item) { return item && item.url && (mode !== "audio" || /audio/i.test(String(item.type || ""))); });
+        if (chosen) { mediaUrl = chosen.url; filename = chosen.filename || filename; }
+      }
+      mediaUrl = safePreviewMediaUrl(mediaUrl, base);
+      if (!mediaUrl) throw new Error("Cobalt tidak mengembalikan URL media " + (mode === "audio" ? "audio" : "video") + " yang valid.");
+      return { url: mediaUrl, base: base, serverIndex: index, mode: mode, filename: filename, platform: route.platform, quality: quality, payload: payload };
+    } catch (error) {
+      if (options.signal && options.signal.aborted) throw error;
+      throw new Error("Cobalt " + (index + 1) + ": " + String(error && error.message || error).slice(0, 240));
+    } finally { timeout.done(); }
+  }
+
+  async function fetchCobaltMedia(task, options) {
+    options = options || {};
+    if (!task || !task.url || !task.mode) throw new Error("Tugas media Cobalt tidak lengkap.");
+    var safe = safePreviewMediaUrl(task.url, task.base || "https://cobalt.invalid");
+    if (!safe) throw new Error("URL media Cobalt tidak aman.");
+    var mode = task.mode === "video" ? "video" : "audio";
+    var maxBytes = options.maxBytes > 0 ? options.maxBytes : (mode === "video" ? 180 : 96) * 1024 * 1024;
+    var timeout = timeoutController(options.signal || null, options.timeoutMs || 20 * 60 * 1000);
+    try {
+      var response = await fetch(safe, {
+        method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "follow",
+        headers: { "Accept": mode === "video" ? "video/mp4,video/*,application/octet-stream" : "audio/*,application/octet-stream" },
+        signal: timeout.signal
+      });
+      if (!response.ok) throw new Error("Pengambilan media Cobalt gagal (HTTP " + response.status + ").");
+      var type = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      if (/json|html|xml|^text\//i.test(type)) throw new Error("Server mengembalikan " + type + ", bukan media.");
+      var total = Number(response.headers.get("content-length") || 0);
+      if (total > maxBytes) throw new Error("Ukuran media melebihi batas aman " + Math.round(maxBytes / 1048576) + " MB.");
+      var loaded = 0, chunks = [];
+      if (response.body && typeof response.body.getReader === "function") {
+        var reader = response.body.getReader();
+        try {
+          while (true) {
+            var part = await reader.read();
+            if (part.done) break;
+            if (!part.value || !part.value.byteLength) continue;
+            loaded += part.value.byteLength;
+            if (loaded > maxBytes) { try { await reader.cancel(); } catch (e) {} throw new Error("Ukuran media melebihi batas aman " + Math.round(maxBytes / 1048576) + " MB."); }
+            chunks.push(part.value);
+            if (typeof options.onProgress === "function") options.onProgress({ loaded: loaded, total: total });
+          }
+        } finally { try { reader.releaseLock(); } catch (e) {} }
+      } else {
+        var fallback = await response.blob();
+        loaded = fallback.size;
+        if (loaded > maxBytes) throw new Error("Ukuran media melebihi batas aman " + Math.round(maxBytes / 1048576) + " MB.");
+        chunks = [fallback];
+      }
+      if (!loaded || !chunks.length) throw new Error("File media Cobalt kosong.");
+      var blob = new Blob(chunks, { type: type || (mode === "video" ? "video/mp4" : "audio/mpeg") });
+      chunks.length = 0;
+      if (mode === "audio" && blob.type.indexOf("audio/") !== 0 && blob.type !== "application/octet-stream") throw new Error("Cobalt tidak mengembalikan audio yang dapat dibaca (" + blob.type + ").");
+      if (mode === "video" && blob.type.indexOf("video/") !== 0 && blob.type !== "application/octet-stream") throw new Error("Cobalt tidak mengembalikan video yang valid (" + blob.type + ").");
+      var advertisedName = String(task.filename || "");
+      var advertisedExt = (advertisedName.match(/\.([a-z0-9]{2,5})$/i) || [])[1];
+      var validAudioExt = ["mp3", "m4a", "aac", "wav", "ogg", "opus", "webm", "flac"];
+      var extension = mode === "video" ? (blob.type.indexOf("webm") >= 0 || /\.webm$/i.test(advertisedName) ? "webm" : "mp4") :
+        (blob.type.indexOf("wav") >= 0 ? "wav" : blob.type.indexOf("ogg") >= 0 ? "ogg" : blob.type.indexOf("opus") >= 0 ? "opus" : blob.type.indexOf("aac") >= 0 ? "aac" : blob.type.indexOf("mp4") >= 0 ? "m4a" : blob.type.indexOf("mpeg") >= 0 ? "mp3" : (validAudioExt.indexOf(String(advertisedExt || "").toLowerCase()) >= 0 ? String(advertisedExt).toLowerCase() : "mp3"));
+      var filename = advertisedName || (mode === "video" ? "video" : "audio");
+      filename = filename.replace(/[\\/:*?"<>|\r\n]+/g, "_").replace(/\.[^.]+$/, "").trim() || (mode === "video" ? "video" : "audio");
+      filename += "." + extension;
+      var file = typeof File === "function" ? new File([blob], filename, { type: blob.type, lastModified: Date.now() }) : blob;
+      if (typeof File !== "function") { try { Object.defineProperty(file, "name", { value: filename }); } catch (e) {} }
+      return { file: file, blob: blob, filename: filename, bytes: loaded, type: blob.type, mode: mode };
+    } finally { timeout.done(); }
+  }
+
   async function fetchPreviewMedia(url, options) {
     options = options || {};
     var safe = safePreviewMediaUrl(url, "https://petik.local");
@@ -427,7 +578,10 @@
     normaliseUrl: normaliseUrl,
     inspect: inspect,
     downloadVideo: downloadVideo,
+    downloadAudio: downloadAudio,
     cobaltPreview: cobaltPreview,
+    cobaltDownload: cobaltDownload,
+    fetchCobaltMedia: fetchCobaltMedia,
     fetchPreviewMedia: fetchPreviewMedia,
     safePreviewMediaUrl: safePreviewMediaUrl,
     clearHealthCache: clearHealthCache,
