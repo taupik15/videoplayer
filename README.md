@@ -1,8 +1,13 @@
-# VideoPlayer v10.9.0 — Vocal Remover + Petik Downloader
+# VideoPlayer v10.9.1 — Vocal Remover + Petik Downloader
 
 Static browser application designed for GitHub Pages. VideoPlayer now offers two separate views in one website: the existing local Vocal Remover and the original Petik Downloader website embedded in an iframe. No export companion server, Render service, Cloudflare R2 bucket, or separate integration backend is required.
 
-## v10.9.0 changes
+## v10.9.1 changes
+
+- Fixed the menu visibility bug: `.app-view { display:grid }` had overridden the browser default for the `hidden` attribute, leaving both views in the document flow. Added an explicit `[hidden] { display:none!important }` rule so the inactive view is actually hidden.
+- Changed the iframe to eager loading after its URL is assigned on menu open, avoiding an additional lazy-load threshold on mobile browsers.
+- Bumped the COI bootstrap cache query to `v=110`.
+
 
 - Added a two-tab navigation: **Vocal Remover** and **Petik Downloader**.
 - Petik is loaded on demand from `https://taupik15.github.io/petik/` inside a same-origin iframe. The original Petik repository, UI, JavaScript, settings, API routing, and feature set remain separate and are not copied into VideoPlayer.
