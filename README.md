@@ -1,28 +1,40 @@
-# VideoPlayer v10.8.0 — Vocal Remover + Full-Client Video Export
+# VideoPlayer v10.9.0 — Vocal Remover + Petik Downloader
 
-Static browser application designed for GitHub Pages. No export companion server, Render service, Cloudflare R2 bucket, or `apiBase` is required.
+Static browser application designed for GitHub Pages. VideoPlayer now offers two separate views in one website: the existing local Vocal Remover and the original Petik Downloader website embedded in an iframe. No export companion server, Render service, Cloudflare R2 bucket, or separate integration backend is required.
 
-## v10.8.0 changes
+## v10.9.0 changes
 
-- Linked video export no longer depends on `video-export-server`, `VideoExportClient`, `apiBase`, or R2.
-- The social route is pinned to the current Petik social API; YouTube uses the separate YouTube-only Petik API.
-- `Siapkan Unduhan` prepares the AAC vocal track locally and does not request the full source video.
-- The final `Unduh Video` action requests the selected source quality from Petik and streams the video into the browser's Origin Private File System (OPFS), when supported.
-- The OPFS-backed File is analyzed and passed through the same local MP4/MOV remuxer used for File Manager exports. The source video stream is copied without re-encoding; the vocal AAC track is written as a new audio track.
-- Browsers without OPFS can use a bounded memory fallback for smaller files only. Large link downloads are stopped with an explicit message rather than intentionally accumulating unbounded chunks in RAM.
-- Temporary OPFS source files are removed when the user clears/replaces the video in VideoPlayer.
+- Added a two-tab navigation: **Vocal Remover** and **Petik Downloader**.
+- Petik is loaded on demand from `https://taupik15.github.io/petik/` inside a same-origin iframe. The original Petik repository, UI, JavaScript, settings, API routing, and feature set remain separate and are not copied into VideoPlayer.
+- Added an iframe reload control and an **Buka di tab baru** fallback link for browser/hosting frame restrictions.
+- Added keyboard-accessible tab navigation, URL hash navigation (`#vocal` / `#petik`), and a compact cream/beige mobile layout.
+- Clarified the Vocal Remover link-import card as an audio-import path, distinct from the full Petik Downloader menu.
+- Updated the COI service-worker URL version to make the changed bootstrap easier to refresh.
+- Retained the full-client local export architecture and all existing processing features from v10.8.0.
 
 ## Deploy
 
 1. Extract this ZIP.
 2. Open the `videoplayer/` folder.
-3. Upload the contents of that folder to the root of the existing GitHub Pages repository (do not create a nested `videoplayer/videoplayer/` folder).
-4. Ensure `index.html`, `worker.js`, `petik.js`, `exporter.js`, `mp4mux.js`, and their supporting assets are all at the repository root.
-5. No backend deployment or API configuration is required. Petik's existing public APIs remain external dependencies for link inspection, audio-only extraction, and the final source retrieval.
+3. Upload the contents of that folder to the root of the existing VideoPlayer GitHub Pages repository (do not create a nested `videoplayer/videoplayer/` folder).
+4. Keep the Petik GitHub Pages site available at `https://taupik15.github.io/petik/`. The iframe points to that exact URL.
+5. No backend deployment or API configuration is required. Petik's existing public APIs remain external dependencies for Petik's own downloader and the Vocal Remover link-import/export workflow.
 
-## Workflow A — public link
+## Navigation behavior
 
-1. Paste a supported public video link and inspect it.
+- The default view is Vocal Remover.
+- Tap **Petik Downloader** to load the original Petik site inside VideoPlayer. The iframe is not fetched until the menu is opened for the first time.
+- Tap **Vocal Remover** to return to the existing processing interface. The iframe is kept mounted after first load so moving between menus does not intentionally reset Petik's current page state.
+- `#petik` opens the Petik view directly; `#vocal` opens Vocal Remover. Browser back/forward follows view changes.
+- The **Buka di tab baru** link remains available as a fallback. GitHub Pages does not expose user-controlled HTTP response-header configuration, so the live `X-Frame-Options` / CSP framing behavior and the actual iPhone Safari download flow still require device testing.
+
+## Workflow A — Petik Downloader menu
+
+The embedded area is the existing Petik website, not a reimplementation. Its supported platforms, quality choices, audio/video/photo options, gallery, multi-selection, ZIP download, settings, history, and current API routes remain owned by Petik. If the iframe appears blank or is blocked, use **Buka di tab baru**; do not install a proxy or alter the API routing as a workaround without a separate review.
+
+## Workflow B — Vocal Remover public link
+
+1. Paste a supported public video link in **Impor audio dari tautan** and inspect it.
 2. Preview uses native progressive playback; it does not download the full source file.
 3. Press **Ekstrak Audio**. Petik audio-only is attempted first; Cobalt audio-only remains the fallback.
 4. Process the audio with Vocal Remover as usual.
@@ -30,9 +42,9 @@ Static browser application designed for GitHub Pages. No export companion server
 6. Press **Unduh Video**. Only now is the selected video source requested from Petik. The source is streamed to OPFS where available, inspected locally, and remuxed with the prepared vocal AAC.
 7. When local export is complete, press **Unduh Hasil**. This second tap directly starts the browser download in a fresh user gesture, which is more reliable after a long transfer/processing operation.
 
-The API routing remains: YouTube-only links use `https://petik-universal-api-i3u5.onrender.com`; other supported social links use `https://petik-universal-api-masx.onrender.com`. The UI does not use a separate export backend. Petik's own availability, file-size, and duration limits still apply.
+The API routing remains: YouTube-only links use `https://petik-universal-api-i3u5.onrender.com`; other supported social links use `https://petik-universal-api-masx.onrender.com`. No separate video-export backend is used. Petik's own availability, file-size, and duration limits still apply.
 
-## Workflow B — File Manager
+## Workflow C — File Manager
 
 1. Select a local video file.
 2. `Siapkan Model` becomes available; the video audio is extracted internally.
@@ -45,7 +57,7 @@ The File Manager export path is intentionally retained. It uses the existing MP4
 ## Export limits and browser storage
 
 - OPFS is origin-private temporary browser storage, not a permanent user-visible folder or cloud storage. Available quota depends on the browser/device and can be insufficient for a large source. The app checks the browser-reported estimate when available, but the estimate is not a reservation and the write can still fail later.
-- If OPFS is unsupported, the app permits only a bounded in-memory fallback (96 MB on mobile-like user agents; 256 MB otherwise). Larger sources are stopped with an explicit message.
+- If OPFS is unsupported, the app permits only a bounded in-memory fallback of 48 MB on mobile-like user agents and 128 MB otherwise. Larger sources are stopped with an explicit message.
 - Safari iPhone does not support `showSaveFilePicker`; the final output uses the existing anchor/object-URL browser download flow.
 - The current MP4/MOV remuxer supports non-fragmented files with supported video codecs (`avc1`, `avc3`, `hvc1`, `hev1`, `dvh1`, `dvhe`, `vp09`) and maintains a 32-bit MP4 size/offset ceiling near 4 GB. Unsupported or fragmented input is rejected clearly.
 - The new AAC track is added without video re-encoding. The original audio media bytes remain in the MP4 media data block even though their track is removed from the new movie metadata; therefore output size is larger than the source by approximately the new AAC track size.
@@ -64,6 +76,7 @@ node tests/self-test.js
 node tests/petik-bridge-test.js
 node tests/preview-integration-test.js
 node tests/vp9webm-test.js
+node tests/petik-iframe-test.js
 ```
 
-Automated tests use mocks and static checks. They do not substitute for live Petik link downloads, real ONNX inference, actual Safari iPhone/Android testing, OPFS quota testing, or multi-hundred-megabyte transfer testing.
+Automated tests use mocks and static checks. They do not substitute for live Petik iframe framing/header verification, clipboard and download behavior, real ONNX inference, actual Safari iPhone/Android testing, OPFS quota testing, or multi-hundred-megabyte transfer testing.
