@@ -1,4 +1,4 @@
-/* Petik bridge for VideoPlayer v10.3.0.
+/* Petik bridge for VideoPlayer v10.4.0.
  * Public-media import only. No account cookies, credentials or private-link bypass.
  */
 (function (root) {
@@ -325,7 +325,7 @@
           videoQuality: "720",
           downloadMode: "auto",
           filenameStyle: "pretty",
-          alwaysProxy: false
+          alwaysProxy: options.alwaysProxy === true
         }),
         signal: timeout.signal
       });
@@ -353,11 +353,82 @@
     } finally { timeout.done(); }
   }
 
+  async function fetchPreviewMedia(url, options) {
+    options = options || {};
+    var safe = safePreviewMediaUrl(url, "https://petik.local");
+    if (!safe) throw new Error("URL preview tidak aman.");
+    var maxBytes = options.maxBytes > 0 ? options.maxBytes : 96 * 1024 * 1024;
+    var parent = options.signal || null;
+    var timeout = timeoutController(parent, options.timeoutMs || 120000);
+    try {
+      var response = await fetch(safe, {
+        method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "follow",
+        signal: timeout.signal,
+        headers: { "Accept": "video/mp4,video/webm,video/*,application/octet-stream" }
+      });
+      if (parent && parent.aborted) throw new DOMException("Preview dibatalkan.", "AbortError");
+      if (!response.ok) {
+        var failed = new Error("Preview HTTP " + response.status);
+        failed.status = response.status;
+        throw failed;
+      }
+      var type = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      var total = Number(response.headers.get("content-length") || 0);
+      if (total > maxBytes) {
+        var oversized = new Error("Preview lebih besar dari batas pemutaran di browser.");
+        oversized.tooLarge = true;
+        oversized.total = total;
+        throw oversized;
+      }
+      var loaded = 0, chunks = [];
+      if (response.body && typeof response.body.getReader === "function") {
+        var reader = response.body.getReader();
+        try {
+          while (true) {
+            var part = await reader.read();
+            if (part.done) break;
+            if (!part.value || !part.value.byteLength) continue;
+            loaded += part.value.byteLength;
+            if (loaded > maxBytes) {
+              try { await reader.cancel(); } catch (e) {}
+              var over = new Error("Preview lebih besar dari batas pemutaran di browser.");
+              over.tooLarge = true;
+              throw over;
+            }
+            chunks.push(part.value);
+            if (typeof options.onProgress === "function") options.onProgress({ loaded: loaded, total: total });
+          }
+        } finally { try { reader.releaseLock(); } catch (e) {} }
+      } else {
+        var fallback = await response.blob();
+        loaded = fallback.size;
+        if (loaded > maxBytes) {
+          var overBlob = new Error("Preview lebih besar dari batas pemutaran di browser.");
+          overBlob.tooLarge = true;
+          throw overBlob;
+        }
+        chunks = [new Uint8Array(await fallback.arrayBuffer())];
+      }
+      if (!loaded) throw new Error("Preview kosong.");
+      var untyped = new Blob(chunks);
+      chunks = [];
+      var head = new Uint8Array(await untyped.slice(0, 12).arrayBuffer());
+      var brand = head.length >= 8 ? String.fromCharCode(head[4], head[5], head[6], head[7]) : "";
+      var webm = head.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+      if (brand !== "ftyp" && !webm) {
+        throw new Error(/json|html|xml|^text\//.test(type) ? "Server mengembalikan " + (type || "bukan video") + ", bukan berkas video." : "Isi preview bukan MP4 atau WebM.");
+      }
+      var mime = webm ? "video/webm" : (type.indexOf("video/") === 0 ? type : "video/mp4");
+      return new Blob([untyped], { type: mime });
+    } finally { timeout.done(); }
+  }
+
   var api = {
     normaliseUrl: normaliseUrl,
     inspect: inspect,
     downloadVideo: downloadVideo,
     cobaltPreview: cobaltPreview,
+    fetchPreviewMedia: fetchPreviewMedia,
     safePreviewMediaUrl: safePreviewMediaUrl,
     clearHealthCache: clearHealthCache,
     endpoints: API,
