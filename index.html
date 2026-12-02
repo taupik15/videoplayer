@@ -5,40 +5,67 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light">
-<title>VideoPlayer v10.9.1 — Vocal Remover & Petik</title>
+<title>VideoPlayer v10.10.0 — Vocal Remover &amp; Petik Downloader</title>
 <script>
-/* Isolasi COOP/COEP hanya di halaman paling atas. Iframe pratinjau tidak didaftarkan. */
+/* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
-  if (/[?&]nocoi/.test(location.search)) {
-    navigator.serviceWorker.getRegistrations().then(function (rs) {
-      return Promise.all(rs.map(function (r) { return r.unregister(); }));
+
+  if (/[?&]nocoi(?:=1)?(?:&|$)/.test(location.search)) {
+    navigator.serviceWorker.getRegistrations().then(function (registrations) {
+      return Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
     }).then(function () {
       try {
         if (self.crossOriginIsolated && !sessionStorage.getItem("nocoi-reloaded")) {
           sessionStorage.setItem("nocoi-reloaded", "1");
           location.reload();
         }
-      } catch (e) {}
+      } catch (error) {}
     });
     return;
   }
-  try { sessionStorage.removeItem("nocoi-reloaded"); } catch (e) {}
-  if (self.crossOriginIsolated) return;
-  var k = "coi-reloaded";
-  function go() {
-    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { return; }
+
+  var workerUrl = "coi-serviceworker.js?v=111";
+  var reloadKey = "coi-reloaded-v111";
+
+  function reloadOnce() {
+    try {
+      if (sessionStorage.getItem(reloadKey)) return;
+      sessionStorage.setItem(reloadKey, "1");
+    } catch (error) {
+      return;
+    }
     location.reload();
   }
-  navigator.serviceWorker.register("coi-serviceworker.js?v=110").then(function (r) {
-    if (r.active && !navigator.serviceWorker.controller) go();
-    else if (!r.active) r.addEventListener("updatefound", function () {
-      r.installing.addEventListener("statechange", function (e) {
-        if (e.target.state === "activated") go();
-      });
+
+  function watchActivation(worker) {
+    if (!worker) return;
+    if (worker.state === "activated") {
+      reloadOnce();
+      return;
+    }
+    worker.addEventListener("statechange", function () {
+      if (worker.state === "activated") reloadOnce();
     });
-  }).catch(function (e) { console.warn("coi", e); });
+  }
+
+  /* Always register/check the worker, even when this document is already
+     cross-origin isolated. Otherwise an old worker would never receive the
+     /petik/ exclusion after a deployment. */
+  navigator.serviceWorker.register(workerUrl).then(function (registration) {
+    if (registration.installing) watchActivation(registration.installing);
+    if (registration.waiting) watchActivation(registration.waiting);
+    registration.addEventListener("updatefound", function () {
+      watchActivation(registration.installing);
+    });
+
+    if (registration.active && !registration.installing && !navigator.serviceWorker.controller) {
+      reloadOnce();
+    }
+  }).catch(function (error) {
+    console.warn("coi", error);
+  });
 })();
 </script>
 <style>
@@ -181,30 +208,17 @@ button.nav-tab{
 }
 button.nav-tab:hover:not(:disabled){background:var(--surface-soft);color:var(--ink)}
 button.nav-tab.is-active{background:var(--accent-soft);border-color:#e2d7c6;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(128,107,77,.04)}
+.app-nav a.nav-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:46px;padding:9px 10px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font-size:.88rem;font-weight:700;text-align:center;text-decoration:none;line-height:1.2}
+.app-nav a.nav-tab:hover{background:var(--surface-soft);color:var(--ink)}
+.app-nav a.nav-tab.is-active{background:var(--accent-soft);border-color:#e2d7c6;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(128,107,77,.04)}
+.app-nav a.nav-tab:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+
 .nav-tab svg{width:19px;height:19px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.petik-view-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:5px 2px 3px}
-.petik-view-hero>div{display:grid;gap:5px;min-width:0}
-.petik-view-hero h1{font-size:clamp(1.45rem,5vw,1.8rem)}
-.petik-reload{min-height:42px;white-space:nowrap;padding:9px 12px;flex:0 0 auto}
-.petik-embed-card{overflow:hidden;padding:0;border:1px solid var(--line);border-radius:17px;background:var(--surface);box-shadow:0 2px 10px rgba(62,51,35,.035)}
-.petik-embed-bar{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 13px;border-bottom:1px solid var(--line);background:var(--surface-soft);font-size:.82rem}
-.petik-embed-label{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--ink)}
-.petik-live-dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(73,107,78,.12)}
-.petik-embed-bar a{color:var(--accent);font-weight:700;text-decoration:none;white-space:nowrap}
-.petik-embed-bar a:hover{text-decoration:underline}
-#petikFrame{display:block;width:100%;height:calc(100vh - 230px);height:calc(100dvh - 230px);min-height:620px;border:0;background:var(--page)}
-#petikFrameStatus{padding:0 3px}
 @media(max-width:520px){
   body{padding-left:12px;padding-right:12px}
   .app-nav{top:4px;border-radius:13px}
   button.nav-tab{min-height:45px;padding:8px 5px;font-size:.82rem;gap:6px}
   .nav-tab svg{width:17px;height:17px}
-  .petik-view-hero{align-items:flex-start}
-  .petik-view-hero .sub{max-width:34rem}
-  .petik-reload{min-height:40px;padding:8px 10px;font-size:.82rem}
-  .petik-embed-card{border-radius:14px}
-  .petik-embed-bar{padding:8px 10px}
-  #petikFrame{height:calc(100vh - 205px);height:calc(100dvh - 205px);min-height:590px}
   main{gap:11px}
   .card{padding:14px;border-radius:15px}
   .disclosure-card{padding:0 14px}
@@ -220,8 +234,6 @@ button.nav-tab.is-active{background:var(--accent-soft);border-color:#e2d7c6;colo
 @media(max-width:360px){
   .row>button{flex-basis:100%}
   button.nav-tab{font-size:.76rem}
-  .petik-view-hero{display:grid}
-  .petik-reload{width:100%}
   .batch-item{align-items:flex-start;flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){
@@ -231,15 +243,15 @@ button.nav-tab.is-active{background:var(--accent-soft);border-color:#e2d7c6;colo
 </head>
 <body>
 <main>
-<nav class="app-nav" id="viewSwitcher" role="tablist" aria-label="Menu utama VideoPlayer">
-  <button id="tabVocal" class="nav-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="vocalView" tabindex="0">
+<nav class="app-nav" aria-label="Menu utama VideoPlayer">
+  <a class="nav-tab is-active" href="./" aria-current="page">
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
     <span>Vocal Remover</span>
-  </button>
-  <button id="tabPetik" class="nav-tab" type="button" role="tab" aria-selected="false" aria-controls="petikView" tabindex="-1">
+  </a>
+  <a class="nav-tab" href="./petik/" target="_blank" rel="noopener">
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>
     <span>Petik Downloader</span>
-  </button>
+  </a>
 </nav>
 <section id="vocalView" class="app-view" role="tabpanel" aria-labelledby="tabVocal">
 <header class="hero">
@@ -472,102 +484,18 @@ button.nav-tab.is-active{background:var(--accent-soft);border-color:#e2d7c6;colo
 <div id="historyList" class="sub disclosure-content">Belum ada riwayat.</div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.9.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.10.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </section>
-<section id="petikView" class="app-view petik-view" role="tabpanel" aria-labelledby="tabPetik" hidden>
-  <header class="petik-view-hero">
-    <div>
-      <p class="hero-kicker">Downloader media</p>
-      <h1>Petik Downloader</h1>
-      <p class="sub">Unduh video, audio, dan media dari platform yang didukung Petik. Fitur downloader dimuat dari website Petik asli.</p>
-    </div>
-    <button id="petikReload" type="button" class="ghost petik-reload">Muat ulang</button>
-  </header>
-  <section class="petik-embed-card" aria-label="Website Petik Downloader">
-    <div class="petik-embed-bar">
-      <span class="petik-embed-label"><span class="petik-live-dot" aria-hidden="true"></span> Petik Downloader</span>
-      <a href="https://taupik15.github.io/petik/" target="_blank" rel="noopener noreferrer">Buka di tab baru</a>
-    </div>
-    <iframe id="petikFrame" title="Petik Downloader" data-src="https://taupik15.github.io/petik/" loading="eager" allow="clipboard-read; clipboard-write; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-  </section>
-  <p id="petikFrameStatus" class="sub" role="status" aria-live="polite">Petik akan dimuat saat menu ini dibuka.</p>
-</section>
+
 </main>
 <script src="exporter.js?v=102"></script>
 <script src="mp4mux.js?v=103"></script>
 <script src="zip.js?v=102"></script>
 <script src="vp9webm.js?v=106"></script>
 <script src="petik.js?v=108"></script>
-<script>
-(function () {
-  "use strict";
-  var tabVocal = document.getElementById("tabVocal");
-  var tabPetik = document.getElementById("tabPetik");
-  var vocalView = document.getElementById("vocalView");
-  var petikView = document.getElementById("petikView");
-  var petikFrame = document.getElementById("petikFrame");
-  var frameStatus = document.getElementById("petikFrameStatus");
-  var tabs = [tabVocal, tabPetik];
-  var petikLoaded = false;
 
-  function setMenu(menu, updateAddress) {
-    var isPetik = menu === "petik";
-    vocalView.hidden = isPetik;
-    petikView.hidden = !isPetik;
-    tabVocal.classList.toggle("is-active", !isPetik);
-    tabPetik.classList.toggle("is-active", isPetik);
-    tabVocal.setAttribute("aria-selected", String(!isPetik));
-    tabPetik.setAttribute("aria-selected", String(isPetik));
-    tabVocal.tabIndex = isPetik ? -1 : 0;
-    tabPetik.tabIndex = isPetik ? 0 : -1;
-
-    if (isPetik && !petikLoaded) {
-      petikLoaded = true;
-      frameStatus.textContent = "Membuka website Petik…";
-      petikFrame.src = petikFrame.getAttribute("data-src");
-    }
-    if (updateAddress && location.hash !== (isPetik ? "#petik" : "#vocal")) {
-      history.pushState({ videoPlayerMenu: menu }, "", isPetik ? "#petik" : "#vocal");
-    }
-  }
-
-  tabs.forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      setMenu(tab === tabPetik ? "petik" : "vocal", true);
-    });
-  });
-  document.getElementById("viewSwitcher").addEventListener("keydown", function (event) {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
-    event.preventDefault();
-    var index = tabs.indexOf(document.activeElement);
-    if (event.key === "Home") index = 0;
-    else if (event.key === "End") index = 1;
-    else index = (Math.max(0, index) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    var next = tabs[index];
-    next.focus();
-    setMenu(next === tabPetik ? "petik" : "vocal", true);
-  });
-  window.addEventListener("popstate", function () {
-    setMenu(location.hash === "#petik" ? "petik" : "vocal", false);
-  });
-  petikFrame.addEventListener("load", function () {
-    if (petikLoaded && petikFrame.getAttribute("src")) {
-      frameStatus.textContent = "Permintaan halaman Petik selesai. Jika konten belum terlihat, muat ulang atau gunakan Buka di tab baru.";
-    }
-  });
-  document.getElementById("petikReload").addEventListener("click", function () {
-    if (!petikLoaded) {
-      setMenu("petik", false);
-      return;
-    }
-    frameStatus.textContent = "Memuat ulang Petik…";
-    petikFrame.src = petikFrame.getAttribute("data-src");
-  });
-  setMenu(location.hash === "#petik" ? "petik" : "vocal", false);
-})();
-</script>
 <script>
 (function () {
 "use strict";
@@ -740,8 +668,8 @@ function paintIso() {
   var t = iso
     ? "Halaman terisolasi. Multi-thread boleh dipakai."
     : (top
-      ? "Belum terisolasi, thread kemungkinan 1. Muat ulang sekali lewat https. ?nocoi=1 mematikan isolasi."
-      : "Di dalam iframe, multi-thread dimatikan. Untuk proses panjang, buka halaman ini di tab paling atas.");
+      ? "Belum terisolasi, thread kemungkinan 1. Muat ulang lewat https. ?nocoi=1 mematikan isolasi."
+      : "Halaman berada di dalam frame; multi-thread mungkin tidak tersedia.");
   if (!self.isSecureContext) t = "Bukan https. Unggah ke GitHub Pages, jangan dibuka sebagai berkas lokal.";
   $("iso").textContent = t;
 }
