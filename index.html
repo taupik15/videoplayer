@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light">
-<title>VideoPlayer v10.10.1 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.11.0 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 (function () {
@@ -481,10 +481,10 @@ button.nav-tab.is-active{background:var(--accent-soft);border-color:#e2d7c6;colo
 </section>
 <details class="card disclosure-card" id="historyCard">
 <summary>Riwayat aktivitas <span class="sub">Disimpan di perangkat ini</span></summary>
-<div id="historyList" class="sub disclosure-content">Belum ada riwayat.</div>
+<div id="historyList" class="sub disclosure-content">Belum ada riwayat. Durasi pemrosesan tercatat setelah Vocal Remover selesai.</div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.10.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.11.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </section>
@@ -843,6 +843,23 @@ async function clearStore() {
   } catch (e) {}
   try { await fallbackDbRequest("readwrite", "clear"); } catch (e) {}
   renderList();
+}
+/* Release the previous source/result workspace without touching activity history or
+   the loaded ONNX model cache. Keep this shared by file replacement and link changes. */
+async function clearAudioWorkspace() {
+  source = null;
+  modelUsed = "";
+  lastProcessingSummary = null;
+  clearRemoteVocalPreview();
+  if (audioUrl) { try { URL.revokeObjectURL(audioUrl); } catch (e) {} audioUrl = ""; }
+  var player = $("player");
+  if (player) {
+    try { player.pause(); } catch (e) {}
+    player.removeAttribute("src");
+    try { player.load(); } catch (e) {}
+  }
+  $("processTime").textContent = "Sumber sebelumnya dibersihkan.";
+  await clearStore();
 }
 
 /* ----- MP4 / AAC, dipotong per rentang, tidak dimuat utuh ----- */
@@ -1341,7 +1358,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("Aplikasi 10.0 · ONNX Runtime Web 1.22.0 (WASM)");
+  L.push("VideoPlayer 10.11.0 · ONNX Runtime Web 1.22.0 (WASM)");
   L.push("Model dipilih: " + currentModel().label);
   L.push("Thread diminta: " + threadEl.value + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
   L.push("crossOriginIsolated: " + !!self.crossOriginIsolated + " · SharedArrayBuffer: " + (typeof SharedArrayBuffer === "function") + " · logical processor: " + (navigator.hardwareConcurrency || "tidak dilaporkan"));
@@ -1423,10 +1440,12 @@ async function waitIfBatchPaused() {
   }
 }
 var HISTORY_KEY = "videoplayer-v7-history";
-function addHistory(kind, name, bytes) {
+function addHistory(kind, name, bytes, elapsedMs) {
   var rows = [];
   try { rows = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (e) {}
-  rows.unshift({ kind: kind, name: name, bytes: bytes || 0, when: new Date().toISOString() });
+  var entry = { kind: kind, name: name, bytes: bytes || 0, when: new Date().toISOString() };
+  if (isFinite(elapsedMs) && elapsedMs >= 0) entry.elapsedMs = Math.round(elapsedMs);
+  rows.unshift(entry);
   rows = rows.slice(0, 12);
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(rows)); } catch (e) {}
   paintHistory();
@@ -1441,7 +1460,8 @@ function paintHistory() {
   rows.forEach(function (r) {
     var p = document.createElement("p"); p.className = "history-item";
     var d = new Date(r.when);
-    p.textContent = r.kind + " · " + r.name + " · " + mb(r.bytes) + " · " + d.toLocaleString();
+    var duration = isFinite(r.elapsedMs) && r.elapsedMs >= 0 ? " · proses " + elapsedLabel(r.elapsedMs) : "";
+    p.textContent = r.kind + " · " + r.name + " · " + mb(r.bytes) + duration + " · " + d.toLocaleString();
     el.appendChild(p);
   });
 }
@@ -1603,12 +1623,8 @@ async function importSourceFile(f, sourceLabel, options) {
   $("processTime").textContent = "Menunggu pemrosesan berkas baru.";
   setBusy(true);
   setStatus("Membersihkan hasil berkas sebelumnya…");
-  source = null; modelUsed = "";
   if (!options.keepVideo) clearVideo();
-  if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = ""; }
-  $("player").pause(); $("player").removeAttribute("src"); $("player").load();
-
-  try { await clearStore(); } catch (clearError) {}
+  try { await clearAudioWorkspace(); } catch (clearError) {}
   setStatus("Membaca struktur berkas…");
   try {
     if (!options.keepVideo && isVideoFile(f)) await loadVideo(f);
@@ -1644,8 +1660,7 @@ async function prepareLocalVideo(f) {
   $("petikStatus").textContent = "Sumber File Manager dipilih. Periksa tautan lagi bila ingin memakai video dari link.";
   updatePetikUi();
   setErr(null); setWarn(""); setBar(null);
-  source = null; modelUsed = "";
-  try { await clearStore(); } catch (e) {}
+  try { await clearAudioWorkspace(); } catch (e) {}
   clearVideo();
   setBusy(true);
   try {
@@ -2359,8 +2374,7 @@ async function inspectPetikLink() {
   var value = $("petikUrl").value.trim();
   if (!value) { $("petikError").textContent = "Masukkan tautan video terlebih dahulu."; return; }
   linkBusy = true; linkCancellable = true; linkInspection = null; linkController = new AbortController();
-  source = null; modelUsed = "";
-  try { await clearStore(); } catch (clearError) {}
+  try { await clearAudioWorkspace(); } catch (clearError) {}
   clearVideo();
   clearPetikPreview();
   $("petikError").textContent = "";
@@ -2464,17 +2478,17 @@ $("petikPaste").onclick = async function () {
 };
 $("petikClear").onclick = async function () {
   if (linkBusy || busy || exportBusy || batchBusy) return;
-  $("petikUrl").value = ""; linkInspection = null; source = null; modelUsed = "";
-  try { await clearStore(); } catch (e) {}
+  $("petikUrl").value = ""; linkInspection = null;
+  try { await clearAudioWorkspace(); } catch (e) {}
   clearPetikPreview(); clearVideo();
   $("petikError").textContent = ""; $("petikStatus").textContent = "Kolom tautan dibersihkan.";
   updatePetikUi(); updateExportUi();
 };
 $("petikUrl").addEventListener("input", function () {
-  if (linkInspection || remoteVideo) {
-    linkInspection = null; source = null; modelUsed = "";
+  if (linkInspection || remoteVideo || source || pieces.length || audioUrl || videoFile || videoResult) {
+    linkInspection = null;
     clearPetikPreview(); clearVideo();
-    clearStore().catch(function () {});
+    clearAudioWorkspace().catch(function () {});
   }
   linkInspection = null; clearPetikPreview();
   $("petikError").textContent = "";
@@ -2723,9 +2737,6 @@ async function runGo(resume) {
     if (stopFlag || batchStop) setStatus("Dihentikan. " + pieces.length + " bagian vokal yang sudah selesai tetap tersedia.");
     else if (pieces.length) {
       setStatus("Selesai. " + pieces.length + " bagian vokal, durasi " + clock(source.samples / SR) + ".");
-      if (pieces.reduce(function (sum, x) { return sum + x.samples; }, 0) >= source.samples - SR / 2) {
-        addHistory("Vocal Remover", source.name || "audio", pieces.reduce(function (sum, x) { return sum + x.bytes; }, 0));
-      }
     }
     var finalWarnings = [storageNote, $("warn").textContent, source.resampled ? "Audio diubah ke 44.100 Hz sebelum diproses." : ""];
     setWarn(finalWarnings.filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" "));
@@ -2742,6 +2753,9 @@ async function runGo(resume) {
   var completedSamples = pieces.reduce(function (sum, rec) { return sum + rec.samples; }, 0);
   var completed = !stopFlag && !batchStop && completedSamples >= source.samples - SR / 2;
   lastProcessingSummary = { name: source.name || "audio", elapsedMs: elapsedMs, completed: completed };
+  if (completed) {
+    addHistory("Vocal Remover", source.name || "audio", pieces.reduce(function (sum, rec) { return sum + (rec.bytes || 0); }, 0), elapsedMs);
+  }
   runLog.push({ model: model.id, req: threadEl.value, act: prepInfo ? prepInfo.envThreads : "?", audioSec: runAudio, wallMs: runMs, ok: completed ? "ok" : (errored ? "gagal" : "stop") });
   if (runLog.length > 60) runLog.shift();
   $("peakNote").textContent = peakSummary();
