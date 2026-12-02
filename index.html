@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light">
-<title>VideoPlayer v10.1 — Vocal Remover</title>
+<title>VideoPlayer v10.2.0 — Vocal Remover</title>
 <script>
 /* Isolasi COOP/COEP hanya di halaman paling atas. Iframe pratinjau tidak didaftarkan. */
 (function () {
@@ -31,7 +31,7 @@
     try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { return; }
     location.reload();
   }
-  navigator.serviceWorker.register("coi-serviceworker.js?v=100").then(function (r) {
+  navigator.serviceWorker.register("coi-serviceworker.js?v=102").then(function (r) {
     if (r.active && !navigator.serviceWorker.controller) go();
     else if (!r.active) r.addEventListener("updatefound", function () {
       r.installing.addEventListener("statechange", function (e) {
@@ -88,13 +88,13 @@ p{margin:0}
 [hidden]{display:none!important}
 label{display:grid;gap:6px;font-size:.875rem;line-height:1.35;font-weight:650;color:var(--ink)}
 select,button,input{font:inherit}
-select,input[type=number],input[type=text]{
+select,input[type=number],input[type=text],input[type=url]{
   width:100%;min-width:0;min-height:46px;padding:10px 12px;
   border-radius:11px;border:1px solid var(--line);
   background:var(--surface);color:var(--ink);font-size:1rem;
 }
 select{padding-right:34px}
-input[type=number],input[type=text]{background:var(--surface-soft)}
+input[type=number],input[type=text],input[type=url]{background:var(--surface-soft)}
 input[type=range]{width:100%;accent-color:var(--accent);margin:5px 0}
 input[type=file]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -137,6 +137,13 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 li{border-top:1px solid var(--line);padding-top:10px}
 audio{display:block;width:100%;margin-top:8px;border-radius:12px}
 .video-preview{display:block;width:100%;max-height:420px;margin-top:10px;border-radius:12px;background:#171512;object-fit:contain}
+.petik-url{width:100%;min-height:48px}
+.petik-preview{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.petik-actions{display:flex;flex-wrap:wrap;gap:8px}
+.petik-actions button{flex:1 1 calc(50% - 8px);min-width:0}
+#petikStatus,#petikError{overflow-wrap:anywhere}
+#petikError:not(:empty){margin-top:6px;color:var(--danger)}
+#petikPreviewVideo{max-height:340px}
 .video-meta{margin-top:6px;font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
 details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;color:var(--ink);font-size:.9rem;font-weight:700}
@@ -164,6 +171,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
   .row>button{flex:1 1 calc(50% - 7px);min-width:0}
   .row>.filebtn{flex:0 1 auto}
   .filebtn{width:100%}
+  .petik-actions button{flex:1 1 calc(50% - 8px)}
   .track-actions button{flex:0 1 auto}
 }
 @media(max-width:360px){
@@ -178,7 +186,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <body>
 <main>
 <header class="hero">
-<p class="hero-kicker">Studio audio · v10.1</p>
+<p class="hero-kicker">Studio audio · v10.2.0</p>
 <h1>Vocal Remover</h1>
 <p class="sub">Pisahkan vokal dari audio atau video, dengarkan hasilnya, lalu ekspor sesuai kebutuhan.</p>
 </header>
@@ -191,6 +199,29 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 </div>
 <p id="info" class="sub" style="margin-top:8px">Belum ada berkas. Audio dari MP4/MOV dibaca langsung; format lain mengikuti batas ukuran dan durasi perangkat.</p>
 </div>
+<section class="card" id="petikCard" aria-labelledby="petikHeading">
+<h2 id="petikHeading">Impor video dari link</h2>
+<p class="sub">Tempel tautan video publik. VideoPlayer memeriksa sumber melalui Petik, lalu mengambil file video penuh sebelum diproses. Konten privat atau yang memerlukan login tidak dapat diimpor.</p>
+<label for="petikUrl" style="margin-top:10px">Link video</label>
+<input id="petikUrl" class="petik-url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://…">
+<div class="petik-actions" style="margin-top:9px">
+<button id="petikPaste" type="button" class="ghost">Tempel link</button>
+<button id="petikClear" type="button" class="ghost" disabled>Hapus</button>
+<button id="petikInspect" type="button">Periksa link</button>
+<button id="petikCancel" type="button" class="ghost" hidden>Batalkan</button>
+</div>
+<p id="petikStatus" class="sub" style="margin-top:9px" role="status" aria-live="polite">Mendukung tautan video publik dari platform yang tersedia di Petik.</p>
+<p id="petikError" role="alert" aria-live="assertive"></p>
+<div id="petikPreview" class="petik-preview" hidden>
+<div>
+<strong id="petikTitle"></strong>
+<p id="petikMeta" class="sub" style="margin-top:3px"></p>
+</div>
+<video id="petikPreviewVideo" class="video-preview" controls playsinline preload="metadata" crossorigin="anonymous" hidden></video>
+<p id="petikPreviewNote" class="sub"></p>
+<button id="petikImport" type="button" disabled>Unduh video penuh &amp; impor</button>
+</div>
+</section>
 <details class="card disclosure-card" id="batchCard">
 <summary>Antrean batch <span class="sub">Proses beberapa file sekaligus</span></summary>
 <div class="disclosure-content">
@@ -359,13 +390,14 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
 <div id="historyList" class="sub disclosure-content">Belum ada riwayat.</div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.2.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </main>
-<script src="exporter.js?v=101"></script>
-<script src="mp4mux.js?v=101"></script>
-<script src="zip.js?v=100"></script>
+<script src="exporter.js?v=102"></script>
+<script src="mp4mux.js?v=102"></script>
+<script src="zip.js?v=102"></script>
+<script src="petik.js?v=102"></script>
 <script>
 (function () {
 "use strict";
@@ -488,6 +520,7 @@ var worker = null, pending = null, loadedKey = "", prepInfo = null;
 var source = null, pieces = [], busy = false, stopFlag = false, audioUrl = "";
 var batchQueue = [], batchBusy = false, batchStop = false, batchPaused = false, batchPauseResolver = null;
 var modelUsed = "", modelFetchController = null, fallbackDbPromise = null;
+var linkBusy = false, linkCancellable = false, linkController = null, linkInspection = null, linkPreviewUrl = "";
 var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], lastPeakEst = 0;
 var HARD_CANCEL_MS = 2500;
 var MEMORY_FALLBACK_LIMIT = (IS_MOBILE ? 48 : 128) * 1024 * 1024;
@@ -579,6 +612,7 @@ function setBusy(on) {
   updateExportUi();
   updateBatchUi();
   updateResumeUi();
+  updatePetikUi();
 }
 
 function renderList() {
@@ -1322,12 +1356,12 @@ function updateBatchUi() {
       row.appendChild(name); row.appendChild(size); row.appendChild(remove); list.appendChild(row);
     });
   }
-  $("batchStart").disabled = batchBusy || busy || !batchQueue.length || !source;
+  $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length || !source;
   $("batchStop").disabled = !batchBusy;
   $("batchPause").disabled = !batchBusy;
   $("batchPause").textContent = batchPaused ? "Lanjut batch" : "Jeda batch";
   $("batchClear").disabled = batchBusy || !batchQueue.length;
-  $("batchFiles").disabled = batchBusy || busy;
+  $("batchFiles").disabled = batchBusy || busy || linkBusy || exportBusy;
 }
 
 async function makeVocalWavBlob() {
@@ -1348,7 +1382,7 @@ function safeFileBase(name) {
 $("batchFiles").onchange = async function (ev) {
   var added = Array.prototype.slice.call(ev.target.files || []);
   ev.target.value = "";
-  if (!added.length || busy || batchBusy) return;
+  if (!added.length || busy || linkBusy || exportBusy || batchBusy) return;
   batchQueue = batchQueue.concat(added);
   updateBatchUi();
   if (!source) {
@@ -1379,7 +1413,7 @@ $("batchStop").onclick = function () {
   updateBatchUi();
 };
 $("batchStart").onclick = async function () {
-  if (batchBusy || busy || !batchQueue.length || !source) return;
+  if (batchBusy || busy || linkBusy || exportBusy || !batchQueue.length || !source) return;
   batchBusy = true; batchStop = false; batchPaused = false; updateBatchUi();
   clearVideo();
   var batchStartedAt = performance.now();
@@ -1446,10 +1480,8 @@ $("batchStart").onclick = async function () {
   }
 };
 
-$("file").onchange = async function (ev) {
-  var f = ev.target.files && ev.target.files[0];
-  ev.target.value = "";
-  if (!f || busy) return;
+async function importSourceFile(f, sourceLabel) {
+  if (!f || busy) return false;
   setErr(null); setWarn(""); setBar(null);
   lastProcessingSummary = null;
   $("processTime").textContent = "Menunggu pemrosesan berkas baru.";
@@ -1459,25 +1491,188 @@ $("file").onchange = async function (ev) {
   clearVideo();
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = ""; }
   $("player").pause(); $("player").removeAttribute("src"); $("player").load();
-  
+
   try { await clearStore(); } catch (clearError) {}
   setStatus("Membaca struktur berkas…");
   try {
     await loadVideo(f);
     source = await openFile(f);
     var last = source.samples - (source.pieces - 1) * PIECE;
-    $("info").textContent = source.note + " Pecahan terakhir " + clock(last / SR) + "."
+    $("info").textContent = (sourceLabel ? "Sumber: " + sourceLabel + ". " : "") + source.note + " Pecahan terakhir " + clock(last / SR) + "."
       + (source.resampled ? " Audio diubah ke 44.100 Hz." : "");
     setStatus("Berkas siap. Siapkan model, lalu proses semua.");
     setBusy(false);
+    return true;
   } catch (e) {
     source = null;
     $("info").textContent = "Berkas tidak dipakai.";
     setErr(e);
     setStatus("Gagal membaca berkas.");
     setBusy(false);
+    return false;
+  }
+}
+
+$("file").onchange = async function (ev) {
+  var f = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!f || busy || linkBusy) return;
+  await importSourceFile(f, "perangkat");
+};
+
+function updatePetikUi() {
+  var locked = !!(busy || linkBusy || exportBusy || batchBusy);
+  if ($("petikUrl")) $("petikUrl").disabled = locked;
+  if ($("petikPaste")) $("petikPaste").disabled = locked;
+  if ($("petikClear")) $("petikClear").disabled = locked || !$("petikUrl").value.trim();
+  if ($("petikInspect")) $("petikInspect").disabled = locked || !$("petikUrl").value.trim();
+  if ($("petikCancel")) $("petikCancel").hidden = !linkCancellable;
+  if ($("petikImport")) $("petikImport").disabled = locked || !linkInspection;
+  if ($("file")) $("file").disabled = busy || linkBusy || batchBusy;
+  if ($("batchStart")) $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length || !source;
+  if ($("batchFiles")) $("batchFiles").disabled = batchBusy || busy || linkBusy || exportBusy;
+  if (linkBusy) {
+    ["model", "threads", "pcsel", "pccustom", "prep", "go", "drop", "merge", "xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut", "xpreview", "xgo", "vkbps", "vbrand", "vname", "vorigGain", "vofs", "vgo", "vdl", "batchClear"].forEach(function (id) {
+      if ($(id)) $(id).disabled = true;
+    });
+  }
+}
+
+function clearPetikPreview() {
+  var v = $("petikPreviewVideo");
+  if (v) {
+    try { v.pause(); } catch (e) {}
+    v.onerror = null;
+    v.removeAttribute("src");
+    try { v.load(); } catch (e) {}
+    v.hidden = true;
+  }
+  linkPreviewUrl = "";
+  $("petikPreview").hidden = true;
+  $("petikTitle").textContent = "";
+  $("petikMeta").textContent = "";
+  $("petikPreviewNote").textContent = "";
+}
+
+function paintPetikInspection(result) {
+  clearPetikPreview();
+  var data = result.data || {}, health = result.api.health || {};
+  $("petikPreview").hidden = false;
+  $("petikTitle").textContent = data.title || "Video publik";
+  var meta = [result.route.platform.toUpperCase()];
+  if (data.author) meta.push(data.author);
+  if (isFinite(+data.duration) && +data.duration > 0) meta.push(clock(+data.duration));
+  if (health.version) meta.push("API " + health.version);
+  $("petikMeta").textContent = meta.join(" · ");
+  /* Use Petik's Range-aware proxy rather than the extractor's raw CDN URL.
+     This is compatible with the page's COEP isolation and lets Safari seek safely. */
+  try {
+    var previewEndpoint = new URL("/api/preview", result.api.base);
+    previewEndpoint.searchParams.set("url", result.route.url);
+    linkPreviewUrl = previewEndpoint.href;
+    var video = $("petikPreviewVideo");
+    video.onerror = function () {
+      video.onerror = null;
+      var direct = data.previewDirectUrl || data.previewUrl || "";
+      if (direct && /^https:\/\//i.test(direct) && direct !== linkPreviewUrl) {
+        video.src = direct;
+        $("petikPreviewNote").textContent = "Proxy preview tidak tersedia; mencoba stream publik langsung.";
+      } else {
+        $("petikPreviewNote").textContent = "Preview gagal dimuat. File penuh masih dapat dicoba melalui tombol impor.";
+      }
+    };
+    video.src = linkPreviewUrl;
+    video.hidden = false;
+    $("petikPreviewNote").textContent = "Preview menggunakan proxy Petik dengan dukungan byte-range. File penuh akan diunduh saat tombol impor ditekan.";
+  } catch (e) {
+    linkPreviewUrl = "";
+    $("petikPreviewNote").textContent = "Preview tidak tersedia. File penuh tetap dapat dicoba melalui tombol impor.";
+  }
+  $("petikImport").disabled = false;
+}
+
+async function inspectPetikLink() {
+  if (linkBusy || busy || exportBusy || batchBusy) return;
+  var value = $("petikUrl").value.trim();
+  if (!value) { $("petikError").textContent = "Masukkan tautan video terlebih dahulu."; return; }
+  linkBusy = true; linkCancellable = true; linkInspection = null; linkController = new AbortController();
+  clearPetikPreview();
+  $("petikError").textContent = "";
+  $("petikStatus").textContent = "Memeriksa server Petik dan metadata video…";
+  updatePetikUi();
+  try {
+    linkInspection = await PetikBridge.inspect(value, { signal: linkController.signal });
+    paintPetikInspection(linkInspection);
+    $("petikStatus").textContent = "Tautan siap. Periksa preview, lalu impor file video penuh ke Vocal Remover.";
+  } catch (e) {
+    if (linkController && linkController.signal.aborted) $("petikStatus").textContent = "Pemeriksaan tautan dibatalkan.";
+    else { $("petikStatus").textContent = "Tautan belum dapat diimpor."; $("petikError").textContent = e.message || String(e); }
+  } finally {
+    linkBusy = false; linkCancellable = false; linkController = null; setBusy(busy); updateBatchUi(); updatePetikUi();
+  }
+}
+
+async function importPetikVideo() {
+  if (linkBusy || busy || exportBusy || batchBusy || !linkInspection) return;
+  linkBusy = true; linkCancellable = true; linkController = new AbortController();
+  $("petikError").textContent = "";
+  $("petikStatus").textContent = "Meminta file video penuh dari Petik…";
+  updatePetikUi();
+  try {
+    var result = await PetikBridge.downloadVideo(linkInspection, {
+      signal: linkController.signal,
+      onProgress: function (p) {
+        if (p.stage === "request") $("petikStatus").textContent = "Petik sedang menyiapkan unduhan video asli…";
+        else if (p.total > 0) $("petikStatus").textContent = "Mengunduh video penuh dari Petik… " + Math.round(p.percent * 100) + "% · " + mb(p.loaded) + " / " + mb(p.total);
+        else $("petikStatus").textContent = "Mengunduh video penuh dari Petik… " + mb(p.loaded);
+      }
+    });
+    if (linkController.signal.aborted) throw new Error("Unduhan dibatalkan.");
+    linkCancellable = false; linkController = null; updatePetikUi();
+    $("petikStatus").textContent = "Video diterima (" + mb(result.bytes) + "). Menyiapkan sumber Vocal Remover…";
+    var ok = await importSourceFile(result.file, "Petik · " + result.platform);
+    if (ok) $("petikStatus").textContent = "Video berhasil diimpor dari Petik. Siapkan model lalu proses vokal seperti biasa.";
+    else throw new Error("Video terunduh, tetapi browser gagal membaca trek audionya. Periksa format/kodek video.");
+  } catch (e) {
+    if (linkController && linkController.signal.aborted) $("petikStatus").textContent = "Impor video dibatalkan.";
+    else { $("petikStatus").textContent = "Impor video gagal."; $("petikError").textContent = e.message || String(e); }
+  } finally {
+    linkBusy = false; linkCancellable = false; linkController = null; setBusy(busy); updateBatchUi(); updatePetikUi();
+  }
+}
+
+$("petikInspect").onclick = inspectPetikLink;
+$("petikImport").onclick = importPetikVideo;
+$("petikCancel").onclick = function () { if (linkController) linkController.abort(); };
+$("petikPaste").onclick = async function () {
+  if (linkBusy || busy || exportBusy || batchBusy) return;
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error("Clipboard tidak tersedia");
+    var value = await navigator.clipboard.readText();
+    if (!value) throw new Error("Clipboard kosong");
+    $("petikUrl").value = value.trim();
+    linkInspection = null; clearPetikPreview(); $("petikError").textContent = "";
+    $("petikStatus").textContent = "Tautan ditempel. Tekan Periksa link.";
+    updatePetikUi();
+  } catch (e) {
+    $("petikError").textContent = "Tidak dapat membaca clipboard otomatis. Tempel tautan secara manual ke kolom.";
   }
 };
+$("petikClear").onclick = function () {
+  if (linkBusy || busy || exportBusy || batchBusy) return;
+  $("petikUrl").value = ""; linkInspection = null; clearPetikPreview();
+  $("petikError").textContent = ""; $("petikStatus").textContent = "Kolom tautan dibersihkan.";
+  updatePetikUi();
+};
+$("petikUrl").addEventListener("input", function () {
+  linkInspection = null; clearPetikPreview();
+  $("petikError").textContent = "";
+  $("petikStatus").textContent = $("petikUrl").value.trim() ? "Tautan berubah. Periksa lagi sebelum mengimpor." : "Mendukung tautan video publik dari platform yang tersedia di Petik.";
+  updatePetikUi();
+});
+$("petikUrl").addEventListener("keydown", function (ev) {
+  if (ev.key === "Enter") { ev.preventDefault(); inspectPetikLink(); }
+});
 
 async function prepareModel() {
   if (!source || busy) return;
@@ -1487,7 +1682,7 @@ async function prepareModel() {
   killWorker();
   modelFetchController = new AbortController();
   try {
-    worker = new Worker("worker.js?v=100");
+    worker = new Worker("worker.js?v=102");
     worker.onmessage = onWorkerMessage;
     worker.onerror = function (e) {
       var err = new Error(e.message || "Worker gagal dimuat");
@@ -1871,6 +2066,7 @@ function updateExportUi() {
   $("xstop").disabled = !exportBusy;
   ["xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut"].forEach(function (id) { $(id).disabled = exportBusy || busy; });
   updateVideoUi();
+  updatePetikUi();
 }
 function initExport() {
   var fx = $("xfmt");
@@ -2148,7 +2344,7 @@ $("xgo").onclick = async function () {
       fadeInSamples: xs.fadeInSamples, fadeOutSamples: xs.fadeOutSamples,
       segSec: seg, fmt: f, kbps: +$("xkbps").value, sr: +$("xsr").value,
       shouldStop: function () { return exportStop; },
-      mp3Worker: function () { if (!mp3W) mp3W = new Worker("encoder.js"); return mp3W; },
+      mp3Worker: function () { if (!mp3W) mp3W = new Worker("encoder.js?v=102"); return mp3W; },
       nameFor: function (k, cnt, ext) { return base + (cnt > 1 ? "-bagian-" + pad2(k + 1) : "") + "." + ext; },
       onProgress: function (k, cnt, fr) {
         $("xst").textContent = "File " + (k + 1) + "/" + cnt + " · " + Math.round(fr * 100) + "%";
@@ -2177,7 +2373,7 @@ $("pcsel").onchange = function () { saveProcessSettings(); applyPiece(); };
 $("pccustom").onchange = function () { saveProcessSettings(); applyPiece(); };
 $("pccustom").oninput = function () { saveProcessSettings(); applyPiece(); };
 document.addEventListener("visibilitychange", function () {
-  if (document.hidden && (busy || exportBusy || batchBusy)) {
+  if (document.hidden && (busy || exportBusy || batchBusy || linkBusy)) {
     appendWarn("Tab masuk background. Safari dapat menangguhkan tab; biarkan halaman tetap terbuka dan jangan kunci layar sampai proses selesai.");
     setStatus("Tab sedang di background. Proses tidak dijamin berjalan jika Safari menangguhkan halaman.");
   } else if (!document.hidden && !(busy || exportBusy || batchBusy)) {
@@ -2185,7 +2381,7 @@ document.addEventListener("visibilitychange", function () {
   }
 });
 window.addEventListener("beforeunload", function (ev) {
-  if (busy || exportBusy || batchBusy) { ev.preventDefault(); ev.returnValue = ""; }
+  if (busy || exportBusy || batchBusy || linkBusy) { ev.preventDefault(); ev.returnValue = ""; }
 });
 applyPiece();
 initExport();
@@ -2193,6 +2389,7 @@ updateGainLabels();
 paintHistory();
 setBusy(false);
 updateBatchUi();
+updatePetikUi();
 })();
 </script>
 </body>

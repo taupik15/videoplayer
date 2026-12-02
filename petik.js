@@ -1,0 +1,276 @@
+/* Petik bridge for VideoPlayer v10.2.0.
+ * Public-media import only. No account cookies, credentials or private-link bypass.
+ */
+(function (root) {
+  "use strict";
+
+  var API = {
+    social: [
+      "https://petik-universal-api-masx.onrender.com",
+      "https://petik-universal-api.onrender.com"
+    ],
+    youtube: ["https://petik-universal-api-i3u5.onrender.com"]
+  };
+
+  var HOSTS = {
+    youtube: ["youtube.com", "youtu.be", "youtube-nocookie.com"],
+    instagram: ["instagram.com"],
+    facebook: ["facebook.com", "fb.watch"],
+    tiktok: ["tiktok.com"],
+    twitter: ["x.com", "twitter.com"],
+    reddit: ["reddit.com", "redd.it"],
+    vimeo: ["vimeo.com"],
+    pinterest: ["pinterest.com", "pin.it"],
+    soundcloud: ["soundcloud.com"],
+    telegram: ["t.me", "telegram.me"],
+    threads: ["threads.net", "threads.com"],
+    snapchat: ["snapchat.com"],
+    dailymotion: ["dailymotion.com", "dai.ly"],
+    linkedin: ["linkedin.com", "lnkd.in"],
+    spotify: ["spotify.com", "spotify.link"],
+    apple: ["music.apple.com", "itunes.apple.com", "apple.co"]
+  };
+  var MUSIC_ONLY = { spotify: true, apple: true, soundcloud: true };
+  var healthCache = Object.create(null);
+  var HEALTH_TTL = 45000;
+  var REQUEST_TIMEOUT = 90000;
+
+  function hostMatches(host, domain) {
+    return host === domain || host.slice(-(domain.length + 1)) === "." + domain;
+  }
+
+  function normaliseUrl(raw) {
+    var value = String(raw || "").trim();
+    if (!value) throw new Error("Masukkan tautan video terlebih dahulu.");
+    if (!/^https?:\/\//i.test(value)) value = "https://" + value;
+    var parsed;
+    try { parsed = new URL(value); } catch (e) { throw new Error("Format tautan tidak valid."); }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Hanya tautan HTTP/HTTPS yang didukung.");
+    if (parsed.username || parsed.password) throw new Error("Tautan yang berisi username/password tidak diterima.");
+    var host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    var platform = null;
+    Object.keys(HOSTS).some(function (name) {
+      if (HOSTS[name].some(function (domain) { return hostMatches(host, domain); })) {
+        platform = name;
+        return true;
+      }
+      return false;
+    });
+    if (!platform) throw new Error("Domain tautan belum termasuk platform yang didukung Petik.");
+    if (platform === "apple") platform = "apple";
+    return { url: parsed.href, host: host, platform: platform, role: platform === "youtube" ? "youtube" : "social" };
+  }
+
+  function timeoutController(parent, ms) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(new Error("Permintaan melewati batas waktu.")); }, ms || REQUEST_TIMEOUT);
+    var onAbort = function () { controller.abort(parent && parent.reason); };
+    if (parent) {
+      if (parent.aborted) onAbort();
+      else parent.addEventListener("abort", onAbort, { once: true });
+    }
+    return {
+      signal: controller.signal,
+      done: function () {
+        clearTimeout(timer);
+        if (parent) parent.removeEventListener("abort", onAbort);
+      }
+    };
+  }
+
+  async function readJsonResponse(response) {
+    var body;
+    try { body = await response.json(); }
+    catch (e) { throw new Error("API Petik mengirim respons yang tidak dapat dibaca (HTTP " + response.status + ")."); }
+    if (!response.ok) {
+      var message = body && body.error && body.error.context && body.error.context.message;
+      if (!message && body && body.error && typeof body.error === "string") message = body.error;
+      throw new Error(message || "Petik gagal memproses tautan (HTTP " + response.status + ").");
+    }
+    return body;
+  }
+
+  async function getHealth(base, role, signal) {
+    var cached = healthCache[base];
+    if (cached && Date.now() - cached.at < HEALTH_TTL && cached.data && cached.data.role === role) return cached.data;
+    var timeout = timeoutController(signal, 90000);
+    try {
+      var response = await fetch(base + "/health", {
+        method: "GET", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
+        headers: { "Accept": "application/json" }
+      });
+      var data = await readJsonResponse(response);
+      if (data.role !== role) throw new Error("API Petik yang terhubung memiliki role '" + (data.role || "tidak diketahui") + "', seharusnya '" + role + "'.");
+      if (!Array.isArray(data.services)) throw new Error("Respons health Petik tidak berisi daftar layanan.");
+      healthCache[base] = { at: Date.now(), data: data };
+      return data;
+    } finally { timeout.done(); }
+  }
+
+  async function resolveApi(route, signal) {
+    var bases = route.role === "youtube" ? API.youtube : API.social;
+    var failures = [];
+    for (var i = 0; i < bases.length; i++) {
+      try {
+        var health = await getHealth(bases[i], route.role, signal);
+        if (health.services.indexOf(route.platform) < 0) {
+          throw new Error("API Petik aktif belum mencantumkan layanan " + route.platform + ".");
+        }
+        return { base: bases[i], role: route.role, health: health };
+      } catch (e) {
+        if (signal && signal.aborted) throw e;
+        failures.push(e.message || String(e));
+        /* Only continue to a second known social endpoint after a failed health check. */
+      }
+    }
+    throw new Error("API Petik " + route.role + " belum dapat dipastikan aktif. " + failures.join(" | "));
+  }
+
+  function validateVideoInspection(data) {
+    if (!data || data.success !== true || data.status !== "ready") {
+      var msg = data && data.error && data.error.context && data.error.context.message;
+      throw new Error(msg || "Petik tidak menemukan video publik yang siap diimpor.");
+    }
+    var items = Array.isArray(data.mediaItems) ? data.mediaItems : [];
+    if (items.length > 1) throw new Error("Tautan ini berisi beberapa media dalam satu carousel/postingan. Impor carousel belum diaktifkan pada tahap ini; pilih tautan yang berisi satu video.");
+    if (items.length === 1 && String(items[0].type || "").toLowerCase() !== "video") {
+      throw new Error("Media pada tautan ini bukan video tunggal. VideoPlayer membutuhkan satu video sebagai sumber.");
+    }
+    if (MUSIC_ONLY[data.service]) throw new Error("Tautan katalog musik hanya menyediakan metadata atau preview resmi, bukan file video penuh.");
+    var counts = data.mediaCounts || {};
+    if (!items.length && (+counts.photos || 0) > 0 && !(+counts.videos)) {
+      throw new Error("Tautan ini hanya berisi foto, bukan video.");
+    }
+    var videos = Array.isArray(data.videoOptions) ? data.videoOptions.length : 0;
+    var hasVideo = (items.length === 1 && String(items[0].type || "").toLowerCase() === "video")
+      || videos > 0 || !!(data.directUrls && data.directUrls.video)
+      || ((+counts.videos || 0) > 0);
+    if (!hasVideo) throw new Error("Petik tidak menemukan satu video yang dapat diunduh dari tautan ini.");
+    return data;
+  }
+
+  async function inspect(raw, options) {
+    options = options || {};
+    var route = normaliseUrl(raw);
+    if (MUSIC_ONLY[route.platform]) throw new Error("Spotify dan Apple Music bukan sumber video yang dapat diimpor.");
+    var api = await resolveApi(route, options.signal);
+    var timeout = timeoutController(options.signal, REQUEST_TIMEOUT);
+    try {
+      var response = await fetch(api.base + "/api/inspect", {
+        method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
+        headers: { "Accept": "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ url: route.url })
+      });
+      var data = await readJsonResponse(response);
+      validateVideoInspection(data);
+      var durationLimit = (api.health.downloadLimits && api.health.downloadLimits.maxDurationSeconds) || api.health.durationLimit;
+      if (durationLimit && Number(data.duration) > durationLimit) {
+        throw new Error("Durasi video melebihi batas API Petik (" + Math.round(durationLimit / 60) + " menit).");
+      }
+      return { route: route, api: api, data: data, inspectedAt: Date.now() };
+    } finally { timeout.done(); }
+  }
+
+  async function responseError(response) {
+    var text = "";
+    try {
+      var body = await response.json();
+      text = body && body.error && body.error.context && body.error.context.message;
+      if (!text && body && body.error) text = typeof body.error === "string" ? body.error : JSON.stringify(body.error);
+    } catch (e) {}
+    return new Error(text || "Petik gagal menyiapkan video penuh (HTTP " + response.status + ").");
+  }
+
+  function filenameFromDisposition(value, fallback) {
+    if (!value) return fallback;
+    var utf = value.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+    if (utf) { try { return decodeURIComponent(utf[1].replace(/^"|"$/g, "")); } catch (e) {} }
+    var plain = value.match(/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i);
+    return plain ? (plain[1] || plain[2]).trim() : fallback;
+  }
+
+  async function downloadVideo(inspection, options) {
+    options = options || {};
+    if (!inspection || !inspection.api || !inspection.route || !inspection.data) throw new Error("Periksa tautan video terlebih dahulu.");
+    var signal = options.signal;
+    var maxMB = Number(inspection.api.health.maxFileMB || (inspection.api.health.downloadLimits && inspection.api.health.downloadLimits.maxFileMB) || 0);
+    var maxBytes = maxMB > 0 ? maxMB * 1024 * 1024 : 0;
+    var timeout = timeoutController(signal, 20 * 60 * 1000);
+    try {
+      if (typeof options.onProgress === "function") options.onProgress({ stage: "request", loaded: 0, total: 0, percent: null });
+      var response = await fetch(inspection.api.base + "/api/download", {
+        method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
+        headers: { "Accept": "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ url: inspection.route.url, mode: "video", quality: "max", format: "original" })
+      });
+      var task = await readJsonResponse(response);
+      if (task.status !== "tunnel" || typeof task.url !== "string") {
+        throw new Error("API Petik tidak mengembalikan tautan file video penuh yang valid.");
+      }
+      var fileUrl;
+      try { fileUrl = new URL(task.url); } catch (e) { throw new Error("Tautan sementara dari Petik tidak valid."); }
+      var baseOrigin = new URL(inspection.api.base).origin;
+      if (fileUrl.protocol !== "https:" || fileUrl.origin !== baseOrigin || !/^\/api\/file\/[A-Za-z0-9_-]+$/.test(fileUrl.pathname)) {
+        throw new Error("Alamat file sementara Petik tidak cocok dengan server yang dipakai. Impor dihentikan demi keamanan.");
+      }
+      if (typeof options.onProgress === "function") options.onProgress({ stage: "download", loaded: 0, total: 0, percent: null });
+      var fileResponse = await fetch(fileUrl.href, {
+        method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error", signal: timeout.signal,
+        headers: { "Accept": "video/mp4,video/quicktime,video/*,application/octet-stream" }
+      });
+      if (!fileResponse.ok) throw await responseError(fileResponse);
+      var total = Number(fileResponse.headers.get("Content-Length") || 0);
+      if (maxBytes && total > maxBytes) throw new Error("Ukuran video melampaui batas API Petik (maksimal " + maxMB + " MB).");
+      var loaded = 0, chunks = [];
+      if (fileResponse.body && typeof fileResponse.body.getReader === "function") {
+        var reader = fileResponse.body.getReader();
+        try {
+          while (true) {
+            var part = await reader.read();
+            if (part.done) break;
+            if (!part.value || !part.value.byteLength) continue;
+            loaded += part.value.byteLength;
+            if (maxBytes && loaded > maxBytes) {
+              try { await reader.cancel(); } catch (e) {}
+              throw new Error("Ukuran video melampaui batas API Petik (maksimal " + maxMB + " MB).");
+            }
+            chunks.push(part.value);
+            if (typeof options.onProgress === "function") options.onProgress({ stage: "download", loaded: loaded, total: total, percent: total > 0 ? Math.min(1, loaded / total) : null });
+          }
+        } finally { try { reader.releaseLock(); } catch (e) {} }
+      } else {
+        var blobFallback = await fileResponse.blob();
+        loaded = blobFallback.size;
+        if (maxBytes && loaded > maxBytes) throw new Error("Ukuran video melampaui batas API Petik (maksimal " + maxMB + " MB).");
+        chunks = [blobFallback];
+      }
+      if (!loaded || !chunks.length) throw new Error("File video dari Petik kosong.");
+      var type = fileResponse.headers.get("Content-Type") || "video/mp4";
+      if (/application\/json|text\/html|^audio\//i.test(type)) throw new Error("Petik tidak mengirim file video yang valid (server mengembalikan " + type + "). Coba periksa tautan lagi.");
+      var fallbackName = task.filename || ((inspection.data.title || "video").replace(/[\\/:*?"<>|]+/g, "_") + ".mp4");
+      var filename = filenameFromDisposition(fileResponse.headers.get("Content-Disposition"), fallbackName);
+      filename = String(filename || fallbackName).replace(/[\\/\r\n]+/g, "_").trim() || fallbackName;
+      var blob = new Blob(chunks, { type: type.split(";")[0].trim() || "video/mp4" });
+      chunks.length = 0;
+      var file;
+      if (typeof File === "function") file = new File([blob], filename, { type: blob.type || "video/mp4", lastModified: Date.now() });
+      else {
+        file = blob;
+        try { Object.defineProperty(file, "name", { value: filename }); } catch (e) {}
+      }
+      return { file: file, filename: filename, bytes: loaded, title: task.title || inspection.data.title || filename, platform: inspection.route.platform, apiBase: inspection.api.base };
+    } finally { timeout.done(); }
+  }
+
+  function clearHealthCache() { healthCache = Object.create(null); }
+
+  var api = {
+    normaliseUrl: normaliseUrl,
+    inspect: inspect,
+    downloadVideo: downloadVideo,
+    clearHealthCache: clearHealthCache,
+    endpoints: API
+  };
+  root.PetikBridge = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
