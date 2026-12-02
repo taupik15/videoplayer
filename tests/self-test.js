@@ -228,7 +228,7 @@ function parseAdts(buffer) {
   for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js', 'petik.js', 'vp9webm.js']) {
     command(process.execPath, ['--check', path.join(__dirname, '..', file)]);
   }
-  assert(html.includes('exporter.js?v=102') && html.includes('mp4mux.js?v=103') && html.includes('versi 10.5.0') && html.includes('zip.js?v=102') && html.includes('worker.js?v=102') && html.includes('coi-serviceworker.js?v=105') && html.includes('petik.js?v=106') && html.includes('vp9webm.js?v=106'), 'cache-busted v10.5 assets/version not found');
+  assert(html.includes('exporter.js?v=102') && html.includes('mp4mux.js?v=103') && html.includes('versi 10.5.1') && html.includes('zip.js?v=102') && html.includes('worker.js?v=102') && html.includes('coi-serviceworker.js?v=105') && html.includes('petik.js?v=106') && html.includes('vp9webm.js?v=106'), 'cache-busted v10.5 assets/version not found');
   assert(html.includes('--page:#f8f5ed') && html.includes('color-scheme:light') && !html.includes('prefers-color-scheme:dark'), 'bright cream theme must remain light even when the device uses dark mode');
   assert(html.includes('id="batchCard"') && html.includes('<details class="card disclosure-card" id="batchCard">') && html.includes('id="historyCard"'), 'secondary batch/history sections should be compact disclosure panels');
   assert(html.includes('@media(max-width:520px)') && html.includes('@media(max-width:360px)') && html.includes('summary:focus-visible'), 'mobile layout or keyboard focus styling missing');

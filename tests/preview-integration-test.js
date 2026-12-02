@@ -9,6 +9,8 @@ const petik = fs.readFileSync(path.join(root, 'petik.js'), 'utf8');
 assert(html.includes('async function waitForRemoteVideo'));
 assert(html.includes('{ crossOrigin: true }') && html.includes('{ crossOrigin: false }'), 'remote media must try CORS and native non-CORS modes');
 assert(!html.includes('crossorigin="anonymous"'), 'upper preview must not force CORS before the fallback logic runs');
+assert(html.includes("async function syncRemotePreviewToLower()") && html.includes("waitForRemoteVideo(lower, url, isCurrent, 18000)"), "lower link preview must verify playback readiness with CORS/non-CORS retry");
+assert(html.includes("remoteLowerPreviewToken") && html.includes("syncRemotePreviewToLower();"), "lower preview must guard stale loads and rebind after audio extraction");
 assert(html.includes('async function proxyPreviewCandidate') && html.includes('new URL("/api/preview", apiBase)') && html.includes('waitForRemoteVideo($("petikPreviewVideo"), proxy.href'), 'Petik proxy must use native progressive streaming');
 assert(html.includes('async function playRemoteCandidate') && html.includes('waitForRemoteVideo(video, candidate.url') && html.includes('proxyPreviewCandidate(candidate.url'), 'remote candidate must use native progressive streaming and proxy fallback without Blob downloading');
 assert(html.includes('async function tryPetikCobaltPreview(isCurrent)') && html.includes('rue-cobalt.xenon.zone') === false, 'Cobalt endpoints should remain owned by PetikBridge rather than hardcoded in page script');
@@ -23,7 +25,7 @@ assert(vp9.includes('VP9 dengan composition-time offset belum didukung') && vp9.
 assert(html.includes('revokePreviewUrl(linkPreviewCompatUrl)') && html.includes('revokePreviewUrl(linkPreviewAudioUrl)'), 'upper preview object URL cleanup missing');
 assert(html.includes('function buildVideoResult()') && html.includes('Mp4Mux.remux(videoInfo, a, selectedBrand)'), 'final export remux path must remain separate from preview remux');
 assert(html.includes('videoInfoPromise = Mp4Mux.analyze(f)'), 'lower preview must wait for source analysis before deciding whether to remux VP9');
-assert(html.includes('VideoPlayer 10.5.0') || html.includes('versi 10.5.0'), 'release version mismatch');
+assert(html.includes('VideoPlayer 10.5.1') || html.includes('versi 10.5.1'), 'release version mismatch');
 assert(html.includes('async function extractPetikAudio') && html.includes('mode: "audio"'), 'link flow must fetch audio-only media');
 assert(html.includes('async function prepareLocalVideo') && html.includes('id="localExtract"'), 'local file flow must expose explicit audio extraction');
 assert(html.includes('quality: $("vquality").value') && html.includes('videoDownloadController'), 'full video must be requested at final export with cancel support');
