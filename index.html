@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.17.0 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.17.1 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
@@ -660,7 +660,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.17.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.17.1</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </section>
@@ -698,7 +698,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.17.0.</p>
+<p id="guideVersion">VideoPlayer versi 10.17.1.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 <h3>Pengaturan</h3>
 <button id="resetSettings" type="button" class="ghost">Reset pengaturan</button>
@@ -1420,11 +1420,37 @@ async function sha256(buf) {
   for (var i = 0; i < u.length; i++) s += u[i].toString(16).padStart(2, "0");
   return s;
 }
+/* v10.17.1: model yang baru diunduh dan lolos validasi SEKARANG disimpan ke Cache Storage.
+   Sebelumnya fetchPart hanya MEMBACA cache dan tidak pernah menulisnya, sehingga setiap
+   "Siapkan model" / "Proses semua" mengunduh ulang model dari Hugging Face. Penulisan dilakukan
+   setelah SHA-256 cocok dan sebelum buffer dikirim ke Worker (satu per satu, ditunggu selesai),
+   dengan Response langsung dari ArrayBuffer tanpa salinan Blob di heap halaman. Bila gagal
+   (kuota/mode privat), proses tetap lanjut dan pengguna diberi tahu. Byte model tidak diubah. */
+var MODEL_CACHE_NAME = "pemutar-fase2-v2";
+async function saveModelToCache(part, buf) {
+  if (!self.caches) return { ok: false, why: "Cache Storage tidak tersedia di browser ini" };
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      try { await navigator.storage.persist(); } catch (persistError) {}
+    }
+    var box = await caches.open(MODEL_CACHE_NAME);
+    await box.put(part.url, new Response(buf, {
+      status: 200,
+      headers: { "Content-Type": "application/octet-stream", "Content-Length": String(buf.byteLength) }
+    }));
+    var stored = await box.match(part.url);
+    if (!stored) throw new Error("entri cache tidak ditemukan setelah ditulis");
+    return { ok: true };
+  } catch (putError) {
+    try { var bad = await caches.open(MODEL_CACHE_NAME); await bad.delete(part.url); } catch (e) {}
+    return { ok: false, why: (putError && putError.message) || String(putError) };
+  }
+}
 async function fetchPart(part, signal) {
   var buf = null, cache = null, cacheHit = false, alreadyVerified = false;
   if (self.caches) {
     try {
-      var names = ["pemutar-fase2-v2", "pemutar-fase1-v1"];
+      var names = [MODEL_CACHE_NAME, "pemutar-fase1-v1"];
       for (var c = 0; c < names.length && !buf; c++) {
         var box = await caches.open(names[c]);
         var hit = await box.match(part.url);
@@ -1488,8 +1514,15 @@ async function fetchPart(part, signal) {
     if (!check.hashOk) issues.push("SHA-256 tidak cocok");
     throw new Error("Model " + part.label + " ditolak: " + issues.join("; ") + ". Model tidak akan dimuat ke Worker atau disimpan ke cache.");
   }
-  /* Existing cache entries are used after validation. A fresh model is not duplicated into
-     Cache Storage during session setup: that 30–75 MB clone can collide with WASM allocation. */
+  /* Model segar yang sudah tervalidasi disimpan ke Cache Storage agar tidak diunduh ulang.
+     Entri cache lama yang sudah divalidasi tidak ditulis ulang. */
+  if (!cacheHit) {
+    setStatus("Menyimpan " + part.label + " ke cache browser…");
+    setBar(null);
+    var saved = await saveModelToCache(part, buf);
+    if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
+    if (!saved.ok) appendWarn("Model " + part.label + " tidak bisa disimpan ke cache browser (" + saved.why + "), jadi akan diunduh lagi lain kali. Model tetap dipakai untuk sesi ini.");
+  }
   return { role: part.role, buf: buf, size: buf.byteLength, sizeOk: true, hashOk: true, label: part.label };
 }
 
@@ -1589,7 +1622,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.17.0 · ONNX Runtime Web 1.22.0 (WASM)");
+  L.push("VideoPlayer 10.17.1 · ONNX Runtime Web 1.22.0 (WASM)");
   L.push("Model dipilih: " + currentModel().label);
   L.push("Thread diminta: " + threadEl.value + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
   L.push("crossOriginIsolated: " + !!self.crossOriginIsolated + " · SharedArrayBuffer: " + (typeof SharedArrayBuffer === "function") + " · logical processor: " + (navigator.hardwareConcurrency || "tidak dilaporkan"));
