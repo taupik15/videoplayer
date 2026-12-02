@@ -228,11 +228,11 @@ function parseAdts(buffer) {
   for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js', 'petik.js']) {
     command(process.execPath, ['--check', path.join(__dirname, '..', file)]);
   }
-  assert(html.includes('exporter.js?v=102') && html.includes('mp4mux.js?v=102') && html.includes('versi 10.2.0') && html.includes('zip.js?v=102') && html.includes('worker.js?v=102') && html.includes('coi-serviceworker.js?v=102') && html.includes('petik.js?v=102'), 'cache-busted v10.2 assets/version not found');
+  assert(html.includes('exporter.js?v=102') && html.includes('mp4mux.js?v=103') && html.includes('versi 10.3.0') && html.includes('zip.js?v=102') && html.includes('worker.js?v=102') && html.includes('coi-serviceworker.js?v=102') && html.includes('petik.js?v=103'), 'cache-busted v10.3 assets/version not found');
   assert(html.includes('--page:#f8f5ed') && html.includes('color-scheme:light') && !html.includes('prefers-color-scheme:dark'), 'bright cream theme must remain light even when the device uses dark mode');
   assert(html.includes('id="batchCard"') && html.includes('<details class="card disclosure-card" id="batchCard">') && html.includes('id="historyCard"'), 'secondary batch/history sections should be compact disclosure panels');
   assert(html.includes('@media(max-width:520px)') && html.includes('@media(max-width:360px)') && html.includes('summary:focus-visible'), 'mobile layout or keyboard focus styling missing');
-  assert(html.includes('mp4mux.js?v=102') && html.includes('id="vcard"') && html.includes('id="vview"') && html.includes('id="vgo"') && html.includes('id="vstop"') && html.includes('id="vdl"'), 'restored video preview/export UI is incomplete');
+  assert(html.includes('mp4mux.js?v=103') && html.includes('id="vcard"') && html.includes('id="vview"') && html.includes('id="vgo"') && html.includes('id="vstop"') && html.includes('id="vdl"'), 'restored video preview/export UI is incomplete');
   assert(html.includes('Simpan Vokal ke Video') && html.includes('Unduh Video') && html.includes('Exporter.encodeAac') && html.includes('id="vorigGain"'), 'vocal-to-video workflow actions or optional zero-default source mix missing');
   assert(!html.includes('id="xtrack"') && !html.includes('trackMode') && !html.includes('accPieces'), 'instrumental/residual UI or state must remain absent');
   assert(html.includes('id="xvgain"') && html.includes('id="xtrimStart"') && html.includes('id="xfadeIn"'), 'vocal output controls missing');
@@ -264,7 +264,9 @@ function parseAdts(buffer) {
   const petikSource = fs.readFileSync(path.join(__dirname, '..', 'petik.js'), 'utf8');
   assert(petikSource.includes('mode: \"video\"') && petikSource.includes('quality: \"max\"') && petikSource.includes('format: \"original\"'), 'Petik video import must request original-quality full video');
   assert(petikSource.includes('petik-universal-api-masx.onrender.com') && petikSource.includes('petik-universal-api-i3u5.onrender.com') && petikSource.includes('data.role !== role'), 'Petik API endpoint routing/role guard missing');
-  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v10.2 assets, Petik link source, full-video import bridge, restored video preview/remux UI, vocal-only export, cream UI, persistent settings, 1/2/3 threads, no-split mode, elapsed timing, storage fallback, batch and source-video demux present`);
+  assert(petikSource.includes('cobaltPreview') && petikSource.includes('rue-cobalt.xenon.zone') && petikSource.includes('cobaltapi.cjs.nz') && petikSource.includes('credentials: "omit"'), 'Cobalt preview-only fallback or credential isolation missing');
+  assert(html.includes('function tryPetikCobaltPreview()') && html.includes('Proxy preview Petik (Range)') && html.includes('Stream CDN langsung'), 'Petik → direct CDN → Cobalt preview chain missing');
+  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v10.3 assets, Petik link source, full-video import bridge, restored video preview/remux UI, vocal-only export, cream UI, persistent settings, 1/2/3 threads, no-split mode, elapsed timing, storage fallback, batch and source-video demux present`);
 
   const workerSource = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
   assert(workerSource.includes('dsp.js?v=100'), 'worker DSP cache marker must be refreshed for v10.0');
@@ -335,7 +337,26 @@ function parseAdts(buffer) {
     assert.equal(movProbe.streams.filter(x => x.codec_type === 'video').length, 1);
     assert.equal(movProbe.streams.filter(x => x.codec_type === 'audio').length, 1);
     command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', movPath, '-f', 'null', '-']);
-    report.push(`Video remux: MP4 and MOV inputs analyzed; H.264 source track copied; one replacement AAC track muxed in MP4 (${result.bytes} bytes) and MOV (${movResult.bytes} bytes); MP4/MOV FFprobe and full FFmpeg decode passed`);
+
+    // VP9 in an MP4 sample table is passed through without re-encoding. Check
+    // packet hashes to prove that the original VP9 video bitstream is unchanged.
+    const vp9SourcePath = path.join(videoTmp, 'source-vp9.mp4');
+    const vp9ResultPath = path.join(videoTmp, 'vocal-vp9.mp4');
+    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=320x240:r=24:d=2', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100:duration=2', '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-b:v', '300k', '-tag:v', 'vp09', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', '-f', 'mp4', vp9SourcePath]);
+    const vp9Blob = new Blob([fs.readFileSync(vp9SourcePath)], { type: 'video/mp4' });
+    const vp9Info = await Mp4Mux.analyze(vp9Blob);
+    assert.equal(vp9Info.videoCodec, 'vp09');
+    assert.equal(vp9Info.ok, true, `VP9 MP4 should be eligible for lossless pass-through: ${vp9Info.reason || ''}`);
+    assert.throws(() => Mp4Mux.remux(vp9Info, { frames: replacement.frames, asc: replacement.asc, sr: 44100, priming, shiftMs: 0 }, 'mov'), /VP9.*MP4/);
+    const vp9Result = Mp4Mux.remux(vp9Info, { frames: replacement.frames, asc: replacement.asc, sr: 44100, priming, shiftMs: 0 }, 'mp4');
+    fs.writeFileSync(vp9ResultPath, Buffer.from(await vp9Result.blob.arrayBuffer()));
+    const vp9Probe = JSON.parse(command('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,codec_tag_string', '-of', 'json', vp9ResultPath]).stdout);
+    assert.equal(vp9Probe.streams.find(x => x.codec_type === 'video').codec_name, 'vp9');
+    assert.equal(vp9Probe.streams.find(x => x.codec_type === 'audio').codec_name, 'aac');
+    const packetHashes = file => JSON.parse(command('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_packets', '-show_data_hash', 'md5', '-show_entries', 'packet=data_hash', '-of', 'json', file]).stdout).packets.map(x => x.data_hash);
+    assert.deepEqual(packetHashes(vp9SourcePath), packetHashes(vp9ResultPath), 'VP9 packet data must remain byte-identical after remux');
+    command('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', vp9ResultPath, '-f', 'null', '-']);
+    report.push(`Video remux: H.264 MP4/MOV remux passed; VP9 MP4 passed as a no-re-encode pass-through, with ${packetHashes(vp9SourcePath).length} video packet hashes byte-identical and FFprobe/full FFmpeg decode successful`);
   } finally {
     fs.rmSync(videoTmp, { recursive: true, force: true });
   }

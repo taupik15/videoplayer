@@ -119,9 +119,39 @@ async function main() {
     await assert.rejects(() => PetikBridge.inspect("https://youtu.be/testvideo"), /role/);
 
     global.fetch = originalFetch;
+
+    /* Cobalt is a preview-only fallback: parse legacy picker responses and
+       reject insecure/private media URLs before assigning them to a video tag. */
+    const cobaltCalls = [];
+    global.fetch = async (url, init = {}) => {
+      const u = new URL(String(url));
+      cobaltCalls.push({ url: u.origin + u.pathname, method: init.method || "GET" });
+      if (u.pathname === "/" && (!init.method || init.method === "GET")) {
+        return new Response(JSON.stringify({ cobalt: { services: ["instagram", "twitter", "youtube"] } }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (u.pathname === "/" && init.method === "POST") {
+        const body = JSON.parse(init.body);
+        assert.equal(body.videoQuality, "720");
+        assert.equal(body.downloadMode, "auto");
+        assert.equal(body.alwaysProxy, false);
+        return new Response(JSON.stringify({
+          status: "picker", picker: [{ type: "video", url: "https://media.cobalt.example/preview.mp4", thumb: "https://media.cobalt.example/thumb.jpg" }]
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      throw new Error("Unexpected Cobalt preview request " + url);
+    };
+    const cobalt = await PetikBridge.cobaltPreview("https://instagram.com/reel/test123/", "instagram", 1);
+    assert.equal(cobalt.serverIndex, 1);
+    assert.equal(cobalt.base, "https://cobaltapi.cjs.nz");
+    assert.equal(cobalt.url, "https://media.cobalt.example/preview.mp4");
+    assert.deepEqual(cobaltCalls.map(x => x.method), ["GET", "POST"]);
+    assert.equal(PetikBridge.safePreviewMediaUrl("http://media.example/video.mp4", "https://cobaltapi.cjs.nz"), "");
+    assert.equal(PetikBridge.safePreviewMediaUrl("https://127.0.0.1/video.mp4", "https://cobaltapi.cjs.nz"), "");
+
+    global.fetch = originalFetch;
     /* Audio catalogue platforms never enter video import. */
     await assert.rejects(() => PetikBridge.inspect("https://open.spotify.com/track/abc"), /bukan sumber video/);
-    console.log("Petik bridge QA: URL allowlist, YouTube/social role routing, role mismatch fail-closed, inspect, single-video guard, carousel rejection, same-origin temporary-token validation, streamed Blob/File creation and original-quality download request passed");
+    console.log("Petik bridge QA: URL allowlist, YouTube/social role routing, role mismatch fail-closed, inspect, single-video guard, carousel rejection, same-origin temporary-token validation, streamed Blob/File creation, original-quality download request, Cobalt fallback request/response parsing and HTTPS-only preview URL validation passed");
   } finally {
     global.fetch = nativeFetch;
   }
