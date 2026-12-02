@@ -1,4 +1,4 @@
-/* Petik bridge for VideoPlayer v10.14.0.
+/* Petik bridge for VideoPlayer v10.17.0.
  * Public-media import only. No account cookies, credentials or private-link bypass.
  */
 (function (root) {

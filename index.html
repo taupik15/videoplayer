@@ -4,12 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
-<meta name="color-scheme" content="light">
-<title>VideoPlayer v10.14.0 — Vocal Remover &amp; Petik Downloader</title>
+<meta name="color-scheme" content="light dark">
+<script src="theme.js?v=1017"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VideoPlayer">
+<title>VideoPlayer v10.17.0 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1014";
+var ASSET_V = "1017";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -77,8 +82,10 @@ var ASSET_V = "1014";
   --surface:#fffdf8;
   --surface-soft:#f3eee4;
   --ink:#302c25;
-  --muted:#797266;
+  --muted:#6f685c;
   --line:#e8e1d5;
+  --line-strong:#d9cdbb;
+  --line-active:var(--line-active);
   --accent:#806b4d;
   --accent-hover:#6e5b40;
   --accent-soft:#eee6d9;
@@ -87,6 +94,65 @@ var ASSET_V = "1014";
   --warning:#88601d;
   --success:#496b4e;
   --ring:rgba(128,107,77,.24);
+  --focus:#6e5b40;
+  --nav-bg:rgba(255,253,248,.94);
+  --bar-bg:rgba(255,253,248,.96);
+  --shadow-1:rgba(62,51,35,.035);
+  --shadow-2:rgba(62,51,35,.07);
+  --shadow-3:rgba(62,51,35,.08);
+}
+/* Tema gelap (Fase F). Dua blok di bawah harus identik (diperiksa tes): satu untuk mode Otomatis, satu untuk pilihan manual. */
+@media(prefers-color-scheme:dark){
+:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --page:#1a1713;
+  --surface:#231f19;
+  --surface-soft:#2c2720;
+  --ink:#ece6da;
+  --muted:#aaa291;
+  --line:#3b352a;
+  --line-strong:#4a4235;
+  --line-active:#54493a;
+  --accent:#c9a877;
+  --accent-hover:#d8bb8c;
+  --accent-soft:#3a3225;
+  --on-accent:#1a1713;
+  --danger:#f0958c;
+  --warning:#e3b563;
+  --success:#98c79e;
+  --ring:rgba(201,168,119,.35);
+  --focus:#e0c08e;
+  --nav-bg:rgba(35,31,25,.94);
+  --bar-bg:rgba(35,31,25,.96);
+  --shadow-1:rgba(0,0,0,.25);
+  --shadow-2:rgba(0,0,0,.35);
+  --shadow-3:rgba(0,0,0,.4);
+}
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#1a1713;
+  --surface:#231f19;
+  --surface-soft:#2c2720;
+  --ink:#ece6da;
+  --muted:#aaa291;
+  --line:#3b352a;
+  --line-strong:#4a4235;
+  --line-active:#54493a;
+  --accent:#c9a877;
+  --accent-hover:#d8bb8c;
+  --accent-soft:#3a3225;
+  --on-accent:#1a1713;
+  --danger:#f0958c;
+  --warning:#e3b563;
+  --success:#98c79e;
+  --ring:rgba(201,168,119,.35);
+  --focus:#e0c08e;
+  --nav-bg:rgba(35,31,25,.94);
+  --bar-bg:rgba(35,31,25,.96);
+  --shadow-1:rgba(0,0,0,.25);
+  --shadow-2:rgba(0,0,0,.35);
+  --shadow-3:rgba(0,0,0,.4);
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -96,7 +162,7 @@ body{
   min-height:100vh;
   background:var(--page);
   color:var(--ink);
-  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   padding:max(18px,env(safe-area-inset-top)) 16px max(30px,env(safe-area-inset-bottom));
   -webkit-text-size-adjust:100%;
 }
@@ -113,7 +179,7 @@ p{margin:0}
   border:1px solid var(--line);
   border-radius:17px;
   padding:17px;
-  box-shadow:0 2px 10px rgba(62,51,35,.035);
+  box-shadow:0 2px 10px var(--shadow-1);
 }
 label{display:grid;gap:6px;font-size:.875rem;line-height:1.35;font-weight:650;color:var(--ink)}
 select,button,input{font:inherit}
@@ -140,16 +206,16 @@ button,.filebtn{
 button:hover:not(:disabled),.filebtn:hover{background:var(--accent-hover)}
 button:active:not(:disabled),.filebtn:active{transform:translateY(1px)}
 button.ghost{background:var(--surface-soft);color:var(--ink);border-color:var(--line)}
-button.ghost:hover:not(:disabled){background:var(--accent-soft);border-color:#d9cdbb}
+button.ghost:hover:not(:disabled){background:var(--accent-soft);border-color:var(--line-strong)}
 button:disabled{opacity:.42;cursor:not-allowed}
 .filebtn{width:max-content;max-width:100%;text-decoration:none}
 button:focus-visible,select:focus-visible,input:focus-visible,.filebtn:focus-visible,summary:focus-visible{
-  outline:3px solid var(--ring);outline-offset:2px;border-color:var(--accent)
+  outline:3px solid var(--focus);outline-offset:2px;border-color:var(--accent)
 }
 .track-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
 .track-actions button{min-height:44px;padding:8px 12px;font-size:.88rem}
 #batchList{display:grid;gap:7px;margin-top:10px}
-.batch-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:.84rem}
+.batch-item{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:.84rem}
 .batch-item span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
 .batch-item span:nth-child(2){color:var(--muted);flex:0 0 auto}
 .batch-item button{min-height:44px;min-width:44px;padding:6px 12px;font-size:.84rem;flex:0 0 auto}
@@ -206,7 +272,7 @@ footer #ver{font-weight:700;color:var(--ink);margin-bottom:4px}
   position:sticky;top:max(6px,env(safe-area-inset-top));z-index:30;
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;
   padding:5px;border:1px solid var(--line);border-radius:15px;
-  background:rgba(255,253,248,.94);box-shadow:0 5px 20px rgba(62,51,35,.07);
+  background:var(--nav-bg);box-shadow:0 5px 20px var(--shadow-2);
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
 }
 button.nav-tab{
@@ -214,11 +280,11 @@ button.nav-tab{
   border-radius:11px;background:transparent;color:var(--muted);font-size:.88rem;font-weight:700
 }
 button.nav-tab:hover:not(:disabled){background:var(--surface-soft);color:var(--ink)}
-button.nav-tab.is-active{background:var(--accent-soft);border-color:#e2d7c6;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(128,107,77,.04)}
+button.nav-tab.is-active{background:var(--accent-soft);border-color:var(--line-active);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(128,107,77,.04)}
 .app-nav a.nav-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:46px;padding:9px 10px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font-size:.88rem;font-weight:700;text-align:center;text-decoration:none;line-height:1.2}
 .app-nav a.nav-tab:hover{background:var(--surface-soft);color:var(--ink)}
-.app-nav a.nav-tab.is-active{background:var(--accent-soft);border-color:#e2d7c6;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(128,107,77,.04)}
-.app-nav a.nav-tab:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.app-nav a.nav-tab.is-active{background:var(--accent-soft);border-color:var(--line-active);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(128,107,77,.04)}
+.app-nav a.nav-tab:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
 .nav-tab svg{width:19px;height:19px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:520px){
@@ -250,9 +316,9 @@ body{padding-bottom:calc(var(--ab-h,0px) + max(30px,env(safe-area-inset-bottom))
 .card,.status-panel{scroll-margin-top:76px}
 .app-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
 .app-nav a.nav-tab,button.nav-tab{line-height:1.15;text-align:center;flex-wrap:wrap}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0}
-.steps li{border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;text-align:center;font-size:.76rem;font-weight:650;color:var(--muted)}
-.steps .step-dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);background:var(--surface);font-size:.8rem;font-weight:750;color:var(--muted)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 6px;margin:0;padding:0}
+.steps li{overflow-wrap:anywhere;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;text-align:center;font-size:.76rem;font-weight:650;color:var(--muted)}
+.steps .step-dot{width:1.75rem;height:1.75rem;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);background:var(--surface);font-size:.8rem;font-weight:750;color:var(--muted)}
 .steps li[data-state="done"]{color:var(--ink)}
 .steps li[data-state="done"] .step-dot{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .steps li[data-state="current"]{color:var(--ink)}
@@ -260,12 +326,12 @@ body{padding-bottom:calc(var(--ab-h,0px) + max(30px,env(safe-area-inset-bottom))
 .status-panel{display:grid;gap:8px}
 .status-panel details{margin-top:2px}
 #statusMain{font-size:.92rem;color:var(--ink)}
-.action-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 12px max(10px,env(safe-area-inset-bottom));background:rgba(255,253,248,.96);border-top:1px solid var(--line);box-shadow:0 -6px 22px rgba(62,51,35,.08);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.action-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 12px max(10px,env(safe-area-inset-bottom));background:var(--bar-bg);border-top:1px solid var(--line);box-shadow:0 -6px 22px var(--shadow-3);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .action-bar-inner{max-width:700px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
 .ab-status{margin-top:6px;font-size:.8rem;line-height:1.3;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 button.ab-main{min-width:132px;min-height:48px}
 button.ab-main[data-mode="batchstop"],button.ab-main[data-mode="stop"],button.ab-main[data-mode="xstop"],button.ab-main[data-mode="vstop"],button.ab-main[data-mode="petikCancel"]{background:var(--surface-soft);color:var(--ink);border-color:var(--line)}
-.action-bar button:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.action-bar button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 body.kbd .action-bar,body.dlg-open .action-bar{display:none}
 dialog.guide{width:min(92vw,560px);max-height:86vh;padding:0;border:1px solid var(--line);border-radius:17px;background:var(--surface);color:var(--ink);box-shadow:0 18px 60px rgba(40,32,20,.3)}
 dialog.guide::backdrop{background:rgba(40,32,20,.45)}
@@ -284,9 +350,24 @@ dialog.guide::backdrop{background:rgba(40,32,20,.45)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+.dropping{outline:2px dashed var(--muted);outline-offset:3px}
+.skip-link{position:absolute;left:12px;top:-80px;z-index:60;padding:10px 14px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-weight:700;text-decoration:none}
+.skip-link:focus{top:max(8px,env(safe-area-inset-top))}
+#vocalView:focus{outline:none}
+a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* Pembesaran teks 200%: token panjang tanpa spasi tidak boleh melebarkan kolom grid. */
+.sub,label{overflow-wrap:anywhere}
+label>*{min-width:0}
+.rate-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.rate-row label{display:flex;gap:8px;align-items:center;min-height:44px}
+.rate-row input[type=checkbox]{width:auto;margin:0}
+.rate-row select{width:auto;min-height:44px}
+.preset-row button[aria-pressed="true"]{font-weight:700;border-width:2px}
+#batchSummary{white-space:pre-line;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#vocalView">Lewati ke konten</a>
 <main>
 <nav class="app-nav" aria-label="Menu utama VideoPlayer">
   <a class="nav-tab is-active" href="./" aria-current="page">
@@ -302,13 +383,13 @@ dialog.guide::backdrop{background:rgba(40,32,20,.45)}
     <span>Panduan</span>
   </button>
 </nav>
-<section id="vocalView" class="app-view" aria-labelledby="vocalHeading">
+<section id="vocalView" class="app-view" aria-labelledby="vocalHeading" tabindex="-1">
 <header class="hero">
 <p class="hero-kicker">Studio audio · VideoPlayer</p>
 <h1 id="vocalHeading">Vocal Remover</h1>
 <p class="sub">Pisahkan vokal dari audio atau video, dengarkan hasilnya, lalu simpan audio atau gantikan suara pada video sumber.</p>
 </header>
-<ol class="steps" id="steps" aria-label="Alur kerja">
+<ol class="steps" id="steps" aria-label="Alur kerja" role="list">
 <li data-step="source" data-state="current" aria-current="step"><span class="step-dot" aria-hidden="true">1</span><span>Sumber</span></li>
 <li data-step="process" data-state="todo"><span class="step-dot" aria-hidden="true">2</span><span>Proses</span></li>
 <li data-step="result" data-state="todo"><span class="step-dot" aria-hidden="true">3</span><span>Hasil</span></li>
@@ -363,10 +444,14 @@ dialog.guide::backdrop{background:rgba(40,32,20,.45)}
 </div>
 <p id="batchStatus" class="sub" style="margin-top:8px"></p>
 <p id="batchTiming" class="sub timing" style="margin-top:6px" aria-live="polite"></p>
+<p id="batchSummary" class="sub" style="margin-top:6px" role="status"></p>
+<div class="row" style="margin-top:6px"><button id="batchRedownload" type="button" class="ghost" disabled>Unduh ulang ZIP terakhir</button></div>
 </div>
 </details>
 <div class="card">
 <h2>Pengaturan proses</h2>
+<div id="presetRow" class="row preset-row" role="group" aria-label="Preset pengaturan"></div>
+<p id="presetNote" class="sub" role="status" aria-live="polite" style="margin-top:6px"></p>
 <label>Model
 <select id="model"></select>
 </label>
@@ -390,6 +475,14 @@ dialog.guide::backdrop{background:rgba(40,32,20,.45)}
 <input id="pccustom" type="number" min="0.5" max="15" step="0.5" value="3" inputmode="decimal">
 </label>
 <p id="pcnote" class="sub" style="margin-top:6px"></p>
+<p id="etaNote" class="sub" role="status" aria-live="polite"></p>
+<details class="adv" id="mobileOpts"><summary>Tampilan, layar, notifikasi, dan penyimpanan</summary>
+<label style="margin-top:8px"><span>Tampilan</span><select id="themePref" aria-describedby="themeNote"><option value="auto">Otomatis (ikuti perangkat)</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label>
+<p id="themeNote" class="sub" role="status" aria-live="polite"></p>
+<label style="display:flex;gap:10px;align-items:center;margin-top:8px;min-height:44px"><input id="notifyDone" type="checkbox" style="width:auto;margin:0"> <span>Beri tahu saat selesai (getar dan bunyi pendek)</span></label>
+<p id="notifyNote" class="sub" role="status">Bawaan mati. Judul tab tetap berubah saat selesai bila tab sedang di background.</p>
+<p id="wakeNote" class="sub" role="status"></p>
+</details>
 <details class="adv"><summary>Detail teknis model</summary><p id="detail" class="sub" style="margin-top:6px"></p></details>
 <div class="row" style="margin-top:10px">
 <button id="prep" type="button" disabled>Siapkan model</button>
@@ -410,11 +503,22 @@ dialog.guide::backdrop{background:rgba(40,32,20,.45)}
 </section>
 <p id="warn" role="status" aria-live="polite"></p>
 <p id="err" role="alert"></p>
+<p id="errHint" class="sub" role="status"></p>
 <section class="card" id="resultCard" hidden aria-labelledby="resultHeading">
 <h2 id="resultHeading">Hasil vokal</h2>
 <p class="sub">Hasil vokal disimpan per bagian untuk membatasi penggunaan memori. Pemrosesan menggunakan jendela pendek agar lebih aman untuk perangkat mobile.</p>
-<ul id="list"></ul>
+<ul id="list" role="list" aria-labelledby="resultHeading"></ul>
 <audio id="player" controls preload="none"></audio>
+<div class="rate-row">
+<label><input id="playNext" type="checkbox"> <span>Putar berurutan</span></label>
+<label><input id="playLoop" type="checkbox"> <span>Ulang bagian</span></label>
+<label><span>Kecepatan</span> <select id="playRate" aria-label="Kecepatan putar"></select></label>
+</div>
+<div class="row" style="margin-top:8px" role="group" aria-label="Bandingkan asli dan vokal">
+<button id="abOrig" type="button" class="ghost" aria-pressed="false" disabled>Dengar asli</button>
+<button id="abVocal" type="button" class="ghost" aria-pressed="false" disabled>Dengar vokal</button>
+</div>
+<p id="abNote" class="sub" role="status" style="margin-top:6px">Perbandingan A/B memindahkan posisi waktu yang sama antara berkas asli dan hasil vokal.</p>
 <div class="row" style="margin-top:10px">
 <button id="merge" type="button" class="ghost" disabled>Gabung WAV</button>
 </div>
@@ -556,7 +660,7 @@ dialog.guide::backdrop{background:rgba(40,32,20,.45)}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.14.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.17.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
 </footer>
 </section>
@@ -568,7 +672,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <div class="bar" id="abProg" aria-hidden="true"><b id="abFill"></b></div>
 <p class="ab-status" id="abStatus" aria-hidden="true">Pilih berkas dulu.</p>
 </div>
-<button id="abMain" class="ab-main" type="button" data-mode="pick">Pilih berkas</button>
+<button id="abMain" class="ab-main" type="button" data-mode="pick" aria-describedby="abStatus">Pilih berkas</button>
 </div>
 </div>
 <dialog id="guideDialog" class="guide" aria-labelledby="guideTitle">
@@ -589,10 +693,12 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <li>Tutup tab lain yang berat sebelum memproses file panjang.</li>
 <li>Bila proses terhenti, gunakan Lanjutkan dari bagian terakhir.</li>
 </ul>
+<h3>Tampilan</h3>
+<p>Pilih Terang, Gelap, atau Otomatis di Pengaturan proses, bagian Tampilan, layar, notifikasi, dan penyimpanan. Halaman Petik Downloader tetap memakai tema terang.</p>
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.14.0.</p>
+<p id="guideVersion">VideoPlayer versi 10.17.0.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 <h3>Pengaturan</h3>
 <button id="resetSettings" type="button" class="ghost">Reset pengaturan</button>
@@ -603,11 +709,13 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <p id="resetMsg" class="sub" role="status"></p>
 </div>
 </dialog>
-<script src="exporter.js?v=1014"></script>
-<script src="mp4mux.js?v=1014"></script>
-<script src="zip.js?v=1014"></script>
-<script src="vp9webm.js?v=1014"></script>
-<script src="petik.js?v=1014"></script>
+<script src="exporter.js?v=1017"></script>
+<script src="mp4mux.js?v=1017"></script>
+<script src="zip.js?v=1017"></script>
+<script src="vp9webm.js?v=1017"></script>
+<script src="petik.js?v=1017"></script>
+<script src="mobile.js?v=1017"></script>
+<script src="convenience.js?v=1017"></script>
 
 <script>
 (function () {
@@ -761,11 +869,19 @@ function setBar(p) {
   $("bar").style.width = (p == null ? "0" : Math.max(0, Math.min(1, p)) * 100) + "%";
   var wrap = $("barWrap");
   if (wrap) {
-    if (p == null) wrap.removeAttribute("aria-valuenow");
-    else wrap.setAttribute("aria-valuenow", String(Math.round(Math.max(0, Math.min(1, p)) * 100)));
+    if (p == null) { wrap.removeAttribute("aria-valuenow"); wrap.removeAttribute("aria-valuetext"); }
+    else {
+      var pct = Math.round(Math.max(0, Math.min(1, p)) * 100);
+      wrap.setAttribute("aria-valuenow", String(pct));
+      wrap.setAttribute("aria-valuetext", pct + " persen");
+    }
   }
 }
-function setErr(e) { $("err").textContent = e ? ("Gagal: " + (e.message || e)) : ""; }
+function setErr(e) {
+  $("err").textContent = e ? ("Gagal: " + (e.message || e)) : "";
+  var hint = $("errHint");
+  if (hint) { var fh = e ? window.VPConvenience.friendlyHint(e.message || e) : null; hint.textContent = fh ? "Saran: " + fh.text : ""; }
+}
 function setWarn(t) { $("warn").textContent = t || ""; }
 function appendWarn(t) {
   if (!t) return;
@@ -850,9 +966,9 @@ function renderList() {
       + " · RTF " + num(rec.rtf, 2) + " · " + mb(rec.bytes)
       + (rec.storage === "OPFS" ? " · OPFS" : (rec.storage === "IndexedDB" ? " · IndexedDB" : " · di memori"));
     var row = document.createElement("div"); row.className = "track-actions";
-    var play = document.createElement("button"); play.type = "button"; play.className = "ghost"; play.textContent = "Putar vokal";
+    var play = document.createElement("button"); play.type = "button"; play.className = "ghost"; play.textContent = "Putar vokal"; play.setAttribute("aria-label", "Putar vokal bagian " + rec.n);
     play.onclick = function () { playRec(rec); };
-    var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Unduh WAV";
+    var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Unduh WAV"; dl.setAttribute("aria-label", "Unduh WAV bagian " + rec.n);
     dl.onclick = function () { downloadRec(rec, "vokal"); };
     row.appendChild(play); row.appendChild(dl); li.appendChild(p); li.appendChild(row); ul.appendChild(li);
   });
@@ -1473,7 +1589,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.14.0 · ONNX Runtime Web 1.22.0 (WASM)");
+  L.push("VideoPlayer 10.17.0 · ONNX Runtime Web 1.22.0 (WASM)");
   L.push("Model dipilih: " + currentModel().label);
   L.push("Thread diminta: " + threadEl.value + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
   L.push("crossOriginIsolated: " + !!self.crossOriginIsolated + " · SharedArrayBuffer: " + (typeof SharedArrayBuffer === "function") + " · logical processor: " + (navigator.hardwareConcurrency || "tidak dilaporkan"));
@@ -1498,11 +1614,9 @@ function paintDiag() {
     L.push("Bandingkan hanya jika berkas, model, panjang segmen, dan kondisi perangkat sama; ulangi minimal 5 kali.");
   }
   el.textContent = L.join("\n");
-  if (navigator.storage && navigator.storage.estimate) {
-    navigator.storage.estimate().then(function (e) {
-      if (e && e.quota && $("diag") === el && el.textContent.indexOf("Penyimpanan:") < 0) el.textContent += "\nPenyimpanan: terpakai " + mb(e.usage || 0) + " dari kuota " + mb(e.quota);
-    }).catch(function () {});
-  }
+  window.VPMobile.storageStatus(navigator, mb).then(function (text) {
+    if (text && $("diag") === el && el.textContent.indexOf("Penyimpanan persisten") < 0) el.textContent += "\n" + text;
+  }).catch(function () {});
 }
 function resumeValid() {
   return !!(resumeInfo && source && !busy && !batchBusy && source.name === resumeInfo.name && source.samples === resumeInfo.samples
@@ -1696,7 +1810,13 @@ function updateBatchUi() {
       var remove = document.createElement("button"); remove.type = "button"; remove.className = "ghost"; remove.textContent = "Hapus"; remove.disabled = batchBusy;
       remove.setAttribute("aria-label", "Hapus " + f.name + " dari antrean");
       remove.onclick = function (index) { return function () { if (batchBusy) return; batchQueue.splice(index, 1); updateBatchUi(); }; }(i);
-      row.appendChild(name); row.appendChild(size); row.appendChild(remove); list.appendChild(row);
+      var up = document.createElement("button"); up.type = "button"; up.className = "ghost"; up.textContent = "↑"; up.disabled = batchBusy || i === 0;
+      up.setAttribute("aria-label", "Naikkan " + f.name);
+      up.onclick = function (index) { return function () { if (batchBusy) return; window.VPConvenience.moveItem(batchQueue, index, index - 1); updateBatchUi(); }; }(i);
+      var down = document.createElement("button"); down.type = "button"; down.className = "ghost"; down.textContent = "↓"; down.disabled = batchBusy || i === batchQueue.length - 1;
+      down.setAttribute("aria-label", "Turunkan " + f.name);
+      down.onclick = function (index) { return function () { if (batchBusy) return; window.VPConvenience.moveItem(batchQueue, index, index + 1); updateBatchUi(); }; }(i);
+      row.appendChild(name); row.appendChild(size); row.appendChild(up); row.appendChild(down); row.appendChild(remove); list.appendChild(row);
     });
   }
   $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length || !source;
@@ -1762,7 +1882,7 @@ $("batchStart").onclick = async function () {
   var batchStartedAt = performance.now();
   var batchFileTimes = [];
   $("batchTiming").textContent = "Waktu batch sedang dihitung…";
-  var entries = [], failed = [];
+  var entries = [], failed = [], batchResults = [];
   setErr(null);
   try {
     for (var i = 0; i < batchQueue.length; i++) {
@@ -1787,10 +1907,12 @@ $("batchStart").onclick = async function () {
           var vocalWav = await makeVocalWavBlob();
           var entryPrefix = String(i + 1).padStart(2, "0") + "-" + safeFileBase(file.name);
           entries.push({ name: entryPrefix + "-vokal.wav", blob: vocalWav });
+          batchResults.push({ name: file.name, idx: i, status: "ok" });
           $("batchStatus").textContent = "Selesai " + file.name + " · hasil vokal disiapkan (" + entries.length + " file sumber).";
-        } else if (!batchStop) failed.push(file.name + ": pemrosesan tidak selesai.");
+        } else if (!batchStop) { failed.push(file.name + ": pemrosesan tidak selesai."); batchResults.push({ name: file.name, idx: i, status: "fail", note: "pemrosesan tidak selesai" }); }
       } catch (fileError) {
         failed.push(file.name + ": " + (fileError.message || fileError));
+        batchResults.push({ name: file.name, idx: i, status: "fail", note: String(fileError.message || fileError).slice(0, 160) });
       }
       if (batchStop) break;
     }
@@ -1815,6 +1937,7 @@ $("batchStart").onclick = async function () {
       batchLines.push((index + 1) + ". " + item.name + " — " + elapsedLabel(item.elapsedMs) + (item.completed ? " (selesai)" : " (tidak selesai)"));
     });
     $("batchTiming").textContent = batchLines.join("\n");
+    $("batchSummary").textContent = window.VPConvenience.summarizeBatch(batchQueue.map(function (q) { return q.name; }), batchResults).text;
     batchBusy = false; batchPaused = false; batchStop = false;
     if (batchPauseResolver) { var resume = batchPauseResolver; batchPauseResolver = null; resume(); }
     setBar(null);
@@ -3844,6 +3967,203 @@ setBusy(false);
 updateBatchUi();
 updatePetikUi();
 initFlowUi();
+/* ===== Fase D: ketahanan mobile (v10.15.0). Hanya membaca flag sibuk yang sudah ada; tidak mengubah jalur proses. ===== */
+var VPM = window.VPMobile;
+var wake = VPM.createWakeLock({ nav: navigator, doc: document });
+var notifier = VPM.createNotifier({
+  doc: document, nav: navigator, storage: (function () { try { return localStorage; } catch (e) { return null; } })(),
+  Notification: window.Notification,
+  beep: function (ok) {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (!notifier.ac) notifier.ac = new AC();
+    var ac = notifier.ac, o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = ok ? 880 : 440; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + 0.18);
+  }
+});
+function anyActive() { return !!(busy || batchBusy || exportBusy || linkBusy); }
+function paintEta() {
+  var el = $("etaNote"); if (!el) return;
+  var est = (source && source.samples) ? VPM.estimateTime(runLog, currentModel().id, threadEl.value, source.samples / SR) : null;
+  el.textContent = est ? VPM.estimateText(est, function (s) { return elapsedLabel(s * 1000); }, mb(source.samples * 4)) : "";
+}
+var phaseDWasActive = false;
+function phaseDTick() {
+  var a = anyActive();
+  wake.sync(a);
+  if (phaseDWasActive && !a) {
+    var ok = !$("err").textContent && !stopFlag && !batchStop && !exportStop;
+    notifier.complete(ok, source && source.name ? source.name + " selesai diproses." : "Proses selesai.");
+  }
+  phaseDWasActive = a;
+  paintEta();
+  var w = $("wakeNote"); if (w) w.textContent = wake.note();
+}
+setInterval(phaseDTick, 1000);
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) { notifier.restoreTitle(); wake.onVisible(anyActive()); }
+});
+(function () {
+  var cb = $("notifyDone"); if (!cb) return;
+  cb.checked = notifier.enabled;
+  cb.onchange = function () {
+    notifier.set(cb.checked).then(function () {
+      var n = window.Notification, extra = n ? (n.permission === "granted" ? " Notifikasi sistem juga aktif." : (n.permission === "denied" ? " Notifikasi sistem ditolak browser; hanya getar, bunyi, dan judul tab." : "")) : " Notifikasi sistem tidak tersedia di browser ini.";
+      $("notifyNote").textContent = cb.checked ? "Aktif: getar dan bunyi pendek saat proses selesai." + extra : "Bawaan mati. Judul tab tetap berubah saat selesai bila tab sedang di background.";
+    });
+  };
+  if (cb.checked) $("notifyNote").textContent = "Aktif: getar dan bunyi pendek saat proses selesai.";
+})();
+VPM.setupMediaSession(navigator, window.MediaMetadata, $("player"), function () {
+  return (source && source.name ? String(source.name).replace(/\.[^.]+$/, "") : "Hasil vokal") + " — vokal";
+});
+phaseDTick();
+
+/* ===== Fase E: kenyamanan fitur (v10.16.0). Hanya lapisan UI/penjadwalan; jalur pemrosesan audio tidak diubah. ===== */
+var VPC = window.VPConvenience;
+function hasFiles(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, "Files") >= 0; }
+function wireDrop(el, handler) {
+  if (!el) return;
+  var depth = 0;
+  el.addEventListener("dragenter", function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth++; el.classList.add("dropping"); });
+  el.addEventListener("dragover", function (e) { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+  el.addEventListener("dragleave", function () { depth = Math.max(0, depth - 1); if (!depth) el.classList.remove("dropping"); });
+  el.addEventListener("drop", function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; el.classList.remove("dropping"); handler(e.dataTransfer.files); });
+}
+function dropNames(list) { return list.map(function (f) { return f.name; }).join(", "); }
+function sourceFilesIn(files) {
+  var c = VPC.classifyFiles(files);
+  if (!c.accepted.length) { if (c.rejected.length) setWarn("Berkas dilewati (bukan audio/video): " + dropNames(c.rejected)); return; }
+  if (busy || linkBusy || batchBusy) { setWarn("Tunggu proses yang sedang berjalan selesai sebelum mengganti sumber."); return; }
+  var f = c.accepted[0];
+  var after = function () {
+    var note = [];
+    if (c.accepted.length > 1) note.push("Hanya berkas pertama dipakai sebagai sumber; gunakan kartu Antrean batch untuk banyak berkas.");
+    if (c.rejected.length) note.push("Dilewati (bukan audio/video): " + dropNames(c.rejected) + ".");
+    if (note.length) appendWarn(note.join(" "));
+  };
+  Promise.resolve(isVideoFile(f) ? prepareLocalVideo(f) : importSourceFile(f, "perangkat")).then(after, after);
+}
+function batchFilesIn(files) {
+  var c = VPC.classifyFiles(files);
+  if (c.rejected.length) $("batchStatus").textContent = "Dilewati (bukan audio/video): " + dropNames(c.rejected);
+  if (c.accepted.length) { var b = $("batchCard"); if (b && b.tagName === "DETAILS") b.open = true; $("batchFiles").onchange({ target: { files: c.accepted, value: "" } }); }
+}
+wireDrop($("file").closest(".card"), sourceFilesIn);
+wireDrop($("batchCard"), batchFilesIn);
+document.addEventListener("dragover", function (e) { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener("drop", function (e) { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener("paste", function (e) {
+  var t = e.target, tag = t && t.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+  var r = VPC.extractPaste(e.clipboardData);
+  if (r.files.length) { e.preventDefault(); sourceFilesIn(r.files); }
+  else if (r.url && $("petikUrl") && !$("petikUrl").disabled) {
+    e.preventDefault();
+    $("petikUrl").value = r.url; $("petikUrl").dispatchEvent(new Event("input", { bubbles: true })); updatePetikUi();
+    setStatus("Tautan ditempel ke kolom link. Tekan Periksa untuk melanjutkan.");
+  }
+});
+
+/* Preset: hanya memilih model, thread, dan segmen yang sudah ada. */
+function modelIndexById(id) { for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) return i; return -1; }
+function paintPreset() {
+  var key = VPC.presetMatch({ model: currentModel().id, threads: threadEl.value, piece: $("pcsel").value });
+  var locked = anyActive();
+  Object.keys(VPC.PRESETS).forEach(function (k) { var b = $("preset-" + k); b.setAttribute("aria-pressed", k === key ? "true" : "false"); b.disabled = locked; });
+  $("presetNote").textContent = VPC.presetText(key, currentModel().label, selectedText($("pcsel")));
+}
+function applyPreset(k) {
+  if (anyActive()) return;
+  var p = VPC.PRESETS[k], mi = modelIndexById(p.model);
+  if (mi < 0) return;
+  modelEl.selectedIndex = mi; modelEl.onchange();
+  threadEl.value = p.threads; threadEl.onchange();
+  $("pcsel").value = p.piece; $("pcsel").onchange();
+  paintPreset();
+}
+Object.keys(VPC.PRESETS).forEach(function (k) {
+  var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.id = "preset-" + k;
+  b.textContent = VPC.PRESETS[k].label; b.setAttribute("aria-pressed", "false"); b.onclick = function () { applyPreset(k); };
+  $("presetRow").appendChild(b);
+});
+[modelEl, threadEl, $("pcsel")].forEach(function (el) { el.addEventListener("change", paintPreset); });
+
+/* Pemutar hasil: putar berurutan, ulang bagian, kecepatan. */
+var player = $("player"), curRecIdx = -1, abMode = "vocal", abOrigUrl = "", abOrigFile = null;
+VPC.RATES.forEach(function (r) { var o = document.createElement("option"); o.value = String(r); o.textContent = String(r).replace(".", ",") + "×"; $("playRate").appendChild(o); });
+$("playRate").value = "1";
+function applyRate() { var r = VPC.cleanRate($("playRate").value); player.defaultPlaybackRate = r; player.playbackRate = r; }
+$("playRate").onchange = applyRate;
+var basePlayRec = playRec;
+playRec = async function (rec) { curRecIdx = pieces.indexOf(rec); abMode = "vocal"; await basePlayRec(rec); applyRate(); paintAb(); };
+player.addEventListener("ended", function () {
+  if (abMode !== "vocal") return;
+  var n = VPC.nextPlayback(pieces.length, curRecIdx, { loop: $("playLoop").checked, autoNext: $("playNext").checked });
+  if (n.action === "replay") { player.currentTime = 0; var rp = player.play(); if (rp && rp.catch) rp.catch(function () {}); }
+  else if (n.action === "play" && pieces[n.index]) playRec(pieces[n.index]);
+});
+
+/* A/B asli vs vokal pada garis waktu berkas yang sama. */
+function abAvailable() { return !!(source && source.file && pieces.length); }
+function ensureOrigUrl() {
+  if (abOrigFile !== source.file) { if (abOrigUrl) URL.revokeObjectURL(abOrigUrl); abOrigFile = source.file; abOrigUrl = URL.createObjectURL(source.file); }
+  return abOrigUrl;
+}
+function currentAbs() { return abMode === "orig" ? player.currentTime : VPC.absoluteTime(pieces[curRecIdx], player.currentTime); }
+function seekWhenReady(t, play) {
+  var go = function () { try { player.currentTime = t; } catch (e) {} applyRate(); if (play) { var pr = player.play(); if (pr && pr.catch) pr.catch(function () {}); } };
+  if (player.readyState >= 1) go(); else player.addEventListener("loadedmetadata", go, { once: true });
+}
+async function abSwitch(to) {
+  if (!abAvailable() || (abMode === to && player.getAttribute("src"))) return;
+  try {
+    var wasPlaying = !player.paused, abs = player.getAttribute("src") ? currentAbs() : 0;
+    if (to === "orig") {
+      abMode = "orig"; player.src = ensureOrigUrl();
+      player.addEventListener("error", function () { setErr(new Error("Browser tidak bisa memutar berkas asli ini langsung. Coba format MP3, M4A, atau WAV.")); }, { once: true });
+      seekWhenReady(abs, wasPlaying);
+    } else {
+      var loc = VPC.locatePiece(pieces, abs), rec = pieces[loc.index];
+      curRecIdx = loc.index; abMode = "vocal";
+      var blob = await blobOf(rec);
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      audioUrl = URL.createObjectURL(blob); player.src = audioUrl;
+      seekWhenReady(loc.offset, wasPlaying);
+    }
+  } catch (e) { setErr(e); }
+  paintAb();
+}
+function paintAb() {
+  if (abOrigFile && abOrigFile !== (source && source.file)) { URL.revokeObjectURL(abOrigUrl); abOrigUrl = ""; abOrigFile = null; if (abMode === "orig") abMode = "vocal"; }
+  var ok = abAvailable();
+  $("abOrig").disabled = !ok; $("abVocal").disabled = !ok;
+  $("abOrig").setAttribute("aria-pressed", String(abMode === "orig")); $("abVocal").setAttribute("aria-pressed", String(abMode === "vocal"));
+}
+$("abOrig").onclick = function () { abSwitch("orig"); };
+$("abVocal").onclick = function () { abSwitch("vocal"); };
+
+/* Antrean batch: unduh ulang ZIP terakhir (hanya selama halaman belum dimuat ulang). */
+var lastBatchZip = null, baseDownloadBlob = downloadBlob;
+downloadBlob = function (blob, name) {
+  if (/^VideoPlayer-Batch-/.test(String(name))) lastBatchZip = { blob: blob, name: name };
+  return baseDownloadBlob(blob, name);
+};
+$("batchRedownload").onclick = function () { if (lastBatchZip && !batchBusy) baseDownloadBlob(lastBatchZip.blob, lastBatchZip.name); };
+$("batchStart").addEventListener("click", function () { lastBatchZip = null; $("batchSummary").textContent = ""; });
+setInterval(function () { $("batchRedownload").disabled = batchBusy || !lastBatchZip; paintPreset(); paintAb(); }, 1000);
+paintPreset(); paintAb();
+
+/* ===== Fase F: tema dan aksesibilitas (v10.17.0). Hanya lapisan tampilan; jalur pemrosesan audio tidak diubah. ===== */
+(function () {
+  var sel = $("themePref"), note = $("themeNote"), T = window.VPTheme;
+  if (!sel || !note || !T) return;
+  function paint(st) { sel.value = st.pref; note.textContent = T.describe(st.pref, st.resolved); }
+  paint(T.state());
+  sel.addEventListener("change", function () { T.set(sel.value); });
+  T.onChange(paint);
+})();
+
 initHistoryUi();
 })();
 </script>
