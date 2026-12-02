@@ -225,14 +225,14 @@ function parseAdts(buffer) {
   const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x => x[1]);
   assert(inlineScripts.length >= 2, 'expected inline bootstrap and app scripts');
   for (const script of inlineScripts) new vm.Script(script);
-  for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js']) {
+  for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js', 'petik.js']) {
     command(process.execPath, ['--check', path.join(__dirname, '..', file)]);
   }
-  assert(html.includes('exporter.js?v=101') && html.includes('mp4mux.js?v=101') && html.includes('versi 10.1') && html.includes('zip.js?v=100') && html.includes('worker.js?v=100') && html.includes('coi-serviceworker.js?v=100'), 'cache-busted v10.1 assets/version not found');
+  assert(html.includes('exporter.js?v=102') && html.includes('mp4mux.js?v=102') && html.includes('versi 10.2.0') && html.includes('zip.js?v=102') && html.includes('worker.js?v=102') && html.includes('coi-serviceworker.js?v=102') && html.includes('petik.js?v=102'), 'cache-busted v10.2 assets/version not found');
   assert(html.includes('--page:#f8f5ed') && html.includes('color-scheme:light') && !html.includes('prefers-color-scheme:dark'), 'bright cream theme must remain light even when the device uses dark mode');
   assert(html.includes('id="batchCard"') && html.includes('<details class="card disclosure-card" id="batchCard">') && html.includes('id="historyCard"'), 'secondary batch/history sections should be compact disclosure panels');
   assert(html.includes('@media(max-width:520px)') && html.includes('@media(max-width:360px)') && html.includes('summary:focus-visible'), 'mobile layout or keyboard focus styling missing');
-  assert(html.includes('mp4mux.js?v=101') && html.includes('id="vcard"') && html.includes('id="vview"') && html.includes('id="vgo"') && html.includes('id="vstop"') && html.includes('id="vdl"'), 'restored video preview/export UI is incomplete');
+  assert(html.includes('mp4mux.js?v=102') && html.includes('id="vcard"') && html.includes('id="vview"') && html.includes('id="vgo"') && html.includes('id="vstop"') && html.includes('id="vdl"'), 'restored video preview/export UI is incomplete');
   assert(html.includes('Simpan Vokal ke Video') && html.includes('Unduh Video') && html.includes('Exporter.encodeAac') && html.includes('id="vorigGain"'), 'vocal-to-video workflow actions or optional zero-default source mix missing');
   assert(!html.includes('id="xtrack"') && !html.includes('trackMode') && !html.includes('accPieces'), 'instrumental/residual UI or state must remain absent');
   assert(html.includes('id="xvgain"') && html.includes('id="xtrimStart"') && html.includes('id="xfadeIn"'), 'vocal output controls missing');
@@ -260,7 +260,11 @@ function parseAdts(buffer) {
   assert(html.includes('fallbackDbRequest("readwrite", "put"') && html.includes('getDirectory()'), 'OPFS/IndexedDB persistence fallback missing');
   assert(html.includes('async function demux(f)') && html.includes('async function readMp4(mp, from, len)'), 'MP4/MOV source-audio demux missing');
   assert(html.includes('accept="video/*,audio/*'), 'audio/video input selector missing');
-  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v10.1 assets, restored video preview/remux UI, vocal-only video export, cream minimalist UI, persistent chunk/thread settings, 1/2/3 thread options, no-split result mode, elapsed timing, storage fallback, batch and source-video audio demux present`);
+  assert(html.includes('id="petikUrl"') && html.includes('id="petikInspect"') && html.includes('id="petikImport"') && html.includes('PetikBridge.inspect') && html.includes('PetikBridge.downloadVideo') && html.includes('/api/preview') && html.includes('crossorigin="anonymous"'), 'Petik link import UI or Range preview flow missing');
+  const petikSource = fs.readFileSync(path.join(__dirname, '..', 'petik.js'), 'utf8');
+  assert(petikSource.includes('mode: \"video\"') && petikSource.includes('quality: \"max\"') && petikSource.includes('format: \"original\"'), 'Petik video import must request original-quality full video');
+  assert(petikSource.includes('petik-universal-api-masx.onrender.com') && petikSource.includes('petik-universal-api-i3u5.onrender.com') && petikSource.includes('data.role !== role'), 'Petik API endpoint routing/role guard missing');
+  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v10.2 assets, Petik link source, full-video import bridge, restored video preview/remux UI, vocal-only export, cream UI, persistent settings, 1/2/3 threads, no-split mode, elapsed timing, storage fallback, batch and source-video demux present`);
 
   const workerSource = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
   assert(workerSource.includes('dsp.js?v=100'), 'worker DSP cache marker must be refreshed for v10.0');
