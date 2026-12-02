@@ -1,0 +1,27 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const petik = fs.readFileSync(path.join(root, 'petik.js'), 'utf8');
+
+assert(html.includes('async function waitForRemoteVideo'));
+assert(html.includes('{ crossOrigin: true }') && html.includes('{ crossOrigin: false }'), 'remote media must try CORS and native non-CORS modes');
+assert(!html.includes('crossorigin="anonymous"'), 'upper preview must not force CORS before the fallback logic runs');
+assert(html.includes('async function proxyPreviewCandidate') && html.includes('new URL("/api/preview", apiBase)'), 'Petik proxy attempt for CDN/Cobalt candidates is missing');
+assert(html.includes('async function playRemoteCandidate') && html.includes('playFetchedPreview(video, audio, blob, label, isCurrent)') && html.includes('waitForRemoteVideo(video, candidate.url'), 'remote candidate must try Blob, native stream, and proxy paths');
+assert(html.includes('async function tryPetikCobaltPreview(isCurrent)') && html.includes('rue-cobalt.xenon.zone') === false, 'Cobalt endpoints should remain owned by PetikBridge rather than hardcoded in page script');
+assert(petik.includes('rue-cobalt.xenon.zone') && petik.includes('cobaltapi.cjs.nz'), 'both Cobalt endpoints must remain configured in PetikBridge');
+assert(html.includes('async function playVp9Compat') && html.includes('Vp9Webm.build(file)'), 'VP9 preview remux function missing');
+assert(html.includes('async function showVideoPreview') && html.includes('videoInfo.videoCodec === "vp09"') && html.includes('videoResult.blob'), 'lower original/result player must use the shared VP9 preview path');
+assert(html.includes('id="vviewAudio"') && html.includes('audioType = mp.mp3 ? "audio/mpeg" : "audio/aac"'), 'companion audio path or correct audio MIME mapping missing');
+assert(html.includes('function releaseVideoPreviewCompat') && html.includes('function unbindPreviewAudio') && html.includes('videoPreviewToken') && html.includes('videoLoadToken'), 'lower preview cleanup and stale-operation protection missing');
+assert(html.includes('audioOffset = Math.max(0, Number(audioOffset) || 0)') && html.includes('audioOffset = Math.max(0, mp.skip / mp.rate)'), 'companion audio edit-list offset synchronization missing');
+const vp9 = fs.readFileSync(path.join(root, 'vp9webm.js'), 'utf8');
+assert(vp9.includes('VP9 dengan composition-time offset belum didukung') && vp9.includes('keys.fill(1)'), 'VP9 sample timing/keyframe validation missing');
+assert(html.includes('revokePreviewUrl(linkPreviewCompatUrl)') && html.includes('revokePreviewUrl(linkPreviewAudioUrl)'), 'upper preview object URL cleanup missing');
+assert(html.includes('function buildVideoResult()') && html.includes('Mp4Mux.remux(videoInfo, a, selectedBrand)'), 'final export remux path must remain separate from preview remux');
+assert(html.includes('videoInfoPromise = Mp4Mux.analyze(f)'), 'lower preview must wait for source analysis before deciding whether to remux VP9');
+assert(html.includes('VideoPlayer 10.4.0') || html.includes('versi 10.4.0'), 'release version mismatch');
+console.log('Preview integration QA: CORS/native retry, Petik proxy fallback, shared upper/lower VP9 remux, companion AAC/MP3 audio, source-generation guard, object URL cleanup, and original final-export path passed');

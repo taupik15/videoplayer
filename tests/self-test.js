@@ -225,10 +225,10 @@ function parseAdts(buffer) {
   const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x => x[1]);
   assert(inlineScripts.length >= 2, 'expected inline bootstrap and app scripts');
   for (const script of inlineScripts) new vm.Script(script);
-  for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js', 'petik.js']) {
+  for (const file of ['dsp.js', 'exporter.js', 'mp4mux.js', 'worker.js', 'encoder.js', 'zip.js', 'coi-serviceworker.js', 'petik.js', 'vp9webm.js']) {
     command(process.execPath, ['--check', path.join(__dirname, '..', file)]);
   }
-  assert(html.includes('exporter.js?v=102') && html.includes('mp4mux.js?v=103') && html.includes('versi 10.3.0') && html.includes('zip.js?v=102') && html.includes('worker.js?v=102') && html.includes('coi-serviceworker.js?v=102') && html.includes('petik.js?v=103'), 'cache-busted v10.3 assets/version not found');
+  assert(html.includes('exporter.js?v=102') && html.includes('mp4mux.js?v=103') && html.includes('versi 10.4.0') && html.includes('zip.js?v=102') && html.includes('worker.js?v=102') && html.includes('coi-serviceworker.js?v=105') && html.includes('petik.js?v=105') && html.includes('vp9webm.js?v=105'), 'cache-busted v10.4 assets/version not found');
   assert(html.includes('--page:#f8f5ed') && html.includes('color-scheme:light') && !html.includes('prefers-color-scheme:dark'), 'bright cream theme must remain light even when the device uses dark mode');
   assert(html.includes('id="batchCard"') && html.includes('<details class="card disclosure-card" id="batchCard">') && html.includes('id="historyCard"'), 'secondary batch/history sections should be compact disclosure panels');
   assert(html.includes('@media(max-width:520px)') && html.includes('@media(max-width:360px)') && html.includes('summary:focus-visible'), 'mobile layout or keyboard focus styling missing');
@@ -260,13 +260,14 @@ function parseAdts(buffer) {
   assert(html.includes('fallbackDbRequest("readwrite", "put"') && html.includes('getDirectory()'), 'OPFS/IndexedDB persistence fallback missing');
   assert(html.includes('async function demux(f)') && html.includes('async function readMp4(mp, from, len)'), 'MP4/MOV source-audio demux missing');
   assert(html.includes('accept="video/*,audio/*'), 'audio/video input selector missing');
-  assert(html.includes('id="petikUrl"') && html.includes('id="petikInspect"') && html.includes('id="petikImport"') && html.includes('PetikBridge.inspect') && html.includes('PetikBridge.downloadVideo') && html.includes('/api/preview') && html.includes('crossorigin="anonymous"'), 'Petik link import UI or Range preview flow missing');
+  assert(html.includes('id="petikUrl"') && html.includes('id="petikInspect"') && html.includes('id="petikImport"') && html.includes('PetikBridge.inspect') && html.includes('PetikBridge.downloadVideo') && html.includes('/api/preview') && !html.includes('crossorigin="anonymous"'), 'Petik link import UI or cross-origin-safe preview setup missing');
   const petikSource = fs.readFileSync(path.join(__dirname, '..', 'petik.js'), 'utf8');
   assert(petikSource.includes('mode: \"video\"') && petikSource.includes('quality: \"max\"') && petikSource.includes('format: \"original\"'), 'Petik video import must request original-quality full video');
   assert(petikSource.includes('petik-universal-api-masx.onrender.com') && petikSource.includes('petik-universal-api-i3u5.onrender.com') && petikSource.includes('data.role !== role'), 'Petik API endpoint routing/role guard missing');
   assert(petikSource.includes('cobaltPreview') && petikSource.includes('rue-cobalt.xenon.zone') && petikSource.includes('cobaltapi.cjs.nz') && petikSource.includes('credentials: "omit"'), 'Cobalt preview-only fallback or credential isolation missing');
-  assert(html.includes('function tryPetikCobaltPreview()') && html.includes('Proxy preview Petik (Range)') && html.includes('Stream CDN langsung'), 'Petik → direct CDN → Cobalt preview chain missing');
-  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v10.3 assets, Petik link source, full-video import bridge, restored video preview/remux UI, vocal-only export, cream UI, persistent settings, 1/2/3 threads, no-split mode, elapsed timing, storage fallback, batch and source-video demux present`);
+  assert(html.includes('async function tryPetikCobaltPreview(isCurrent)') && html.includes('Mengunduh proxy preview Petik') && html.includes('CDN langsung') && html.includes('async function proxyPreviewCandidate') && html.includes('async function waitForRemoteVideo'), 'Petik → CDN → Cobalt → Petik-proxy preview chain missing');
+  assert(html.includes('async function playVp9Compat') && html.includes('async function showVideoPreview') && html.includes('id="vviewAudio"') && html.includes('videoPreviewToken') && html.includes('releaseVideoPreviewCompat'), 'shared upper/lower VP9 preview compatibility or cleanup is missing');
+  report.push(`Static application QA: ${inlineScripts.length} inline blocks parsed; v10.4 assets, Petik link source, CORS-aware media playback, CDN/Cobalt/Petik-proxy fallback, shared upper/lower VP9 preview compatibility, preview URL cleanup, full-video import bridge, video remux UI, vocal-only export, cream UI, persistent settings, 1/2/3 threads, no-split mode, elapsed timing, storage fallback, batch and source-video demux present`);
 
   const workerSource = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
   assert(workerSource.includes('dsp.js?v=100'), 'worker DSP cache marker must be refreshed for v10.0');
