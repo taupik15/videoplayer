@@ -12,7 +12,7 @@
     youtube: ["https://petik-universal-api-i3u5.onrender.com"]
   };
   // Cobalt digunakan untuk preview dan ekstraksi audio-only. Video penuh
-  // tetap diambil dari API Petik hanya saat ekspor akhir.
+  // tetap diambil dari API Petik oleh server hanya setelah pengguna menekan Unduh Video.
   var COBALT_PREVIEW_APIS = [
     "https://rue-cobalt.xenon.zone",
     "https://cobaltapi.cjs.nz"

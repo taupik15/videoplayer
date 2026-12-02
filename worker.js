@@ -15,13 +15,15 @@ var cfg = null;
 var modelBytes = 0;
 var threadsRequested = 1;
 var cancelFlag = false;
+var currentStage = "inisialisasi worker";
 
 function fail(e) {
   self.postMessage({
     op: "error",
     message: (e && (e.message || String(e))) || "Error tidak dikenal",
     stack: (e && e.stack) || "",
-    cancel: !!(e && e.cancel)
+    cancel: !!(e && e.cancel),
+    stage: currentStage
   });
 }
 
@@ -56,6 +58,7 @@ self.onmessage = function (ev) {
 };
 
 async function onInit(m) {
+  currentStage = "inisialisasi WASM/ONNX Runtime";
   cancelFlag = false;
   var note = Dsp.selfTest();
   threadsRequested = m.threads | 0;
@@ -93,6 +96,7 @@ async function onRelease() {
 }
 
 async function onLoad(m) {
+  currentStage = "persiapan sesi model ONNX";
   await dropSessions();
   kind = m.kind;
   cfg = m.cfg || null;
@@ -108,6 +112,7 @@ async function onLoad(m) {
     for (var i = 0; i < m.parts.length; i++) {
       checkCancel();
       var part = m.parts[i];
+      currentStage = "membuat sesi WASM untuk " + (part.label || part.role || (i + 1));
       modelBytes += part.buf.byteLength;
       var session = await ort.InferenceSession.create(new Uint8Array(part.buf), opts);
       sessions.push({ role: part.role, session: session });
@@ -115,9 +120,15 @@ async function onLoad(m) {
     }
     checkCancel();
   } catch (loadErr) {
-    /* Sesi yang sudah terbentuk dilepas supaya memori WASM tidak tertahan setelah gagal/dibatalkan. */
+    /* Lepaskan sesi parsial dan buffer model yang sudah ditransfer bila pembuatan sesi gagal. */
     await dropSessions();
+    if (m && Array.isArray(m.parts)) {
+      for (var j = 0; j < m.parts.length; j++) if (m.parts[j]) m.parts[j].buf = null;
+    }
     kind = null; cfg = null; modelBytes = 0;
+    if (loadErr && /out of memory|memory access out of bounds|allocation failed/i.test(String(loadErr.message || loadErr))) {
+      loadErr.message = "WASM kehabisan memori saat " + currentStage + ". Tutup tab/aplikasi lain, lalu muat ulang halaman dan coba lagi. Model dan presisi tidak diturunkan. Detail: " + loadErr.message;
+    }
     throw loadErr;
   }
   var info = envInfo();
@@ -131,6 +142,7 @@ async function onLoad(m) {
 }
 
 async function onRunRange(m) {
+  currentStage = "inferensi Vocal Remover";
   if (!sessions.length) throw new Error("Model belum dimuat di Worker");
   cancelFlag = false;
   /* Buffers are transferred from the main thread; reuse them instead of copying. */
