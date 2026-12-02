@@ -1,18 +1,16 @@
-/* Petik bridge for VideoPlayer v10.5.0.
+/* Petik bridge for VideoPlayer v10.8.0.
  * Public-media import only. No account cookies, credentials or private-link bypass.
  */
 (function (root) {
   "use strict";
 
   var API = {
-    social: [
-      "https://petik-universal-api-masx.onrender.com",
-      "https://petik-universal-api.onrender.com"
-    ],
+    social: ["https://petik-universal-api-masx.onrender.com"],
     youtube: ["https://petik-universal-api-i3u5.onrender.com"]
   };
-  // Cobalt digunakan untuk preview dan ekstraksi audio-only. Video penuh
-  // tetap diambil dari API Petik oleh server hanya setelah pengguna menekan Unduh Video.
+  // Cobalt digunakan untuk preview dan fallback ekstraksi audio-only.
+  // Video penuh diambil dari API Petik hanya setelah pengguna menekan Unduh Video,
+  // lalu dialirkan ke penyimpanan sementara privat browser untuk remux lokal.
   var COBALT_PREVIEW_APIS = [
     "https://rue-cobalt.xenon.zone",
     "https://cobaltapi.cjs.nz"
@@ -195,6 +193,39 @@
     return plain ? (plain[1] || plain[2]).trim() : fallback;
   }
 
+  function mobileLikeDevice() {
+    var ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+    return /iPhone|iPad|iPod|Android/i.test(ua);
+  }
+
+  async function createTemporaryVideoSink(filename) {
+    if (typeof navigator === "undefined" || !navigator.storage || typeof navigator.storage.getDirectory !== "function") return null;
+    var rootDir = await navigator.storage.getDirectory();
+    if (!rootDir || typeof rootDir.getDirectoryHandle !== "function") return null;
+    var dir = await rootDir.getDirectoryHandle("videoplayer-tmp", { create: true });
+    var ext = ((String(filename || "video.mp4").match(/\.([a-z0-9]{2,5})$/i) || [])[1] || "mp4").toLowerCase();
+    var name = "source-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10) + "." + ext;
+    var handle = await dir.getFileHandle(name, { create: true });
+    /* Older Safari versions expose OPFS directory handles but not writable file streams. */
+    if (!handle || typeof handle.createWritable !== "function") {
+      try { await dir.removeEntry(name); } catch (e) {}
+      return null;
+    }
+    var writable = await handle.createWritable({ keepExistingData: false });
+    return { directory: "videoplayer-tmp", name: name, handle: handle, writable: writable };
+  }
+
+  async function removeTemporaryFile(temp) {
+    if (!temp || temp.directory !== "videoplayer-tmp" || !temp.name) return false;
+    try {
+      if (typeof navigator === "undefined" || !navigator.storage || typeof navigator.storage.getDirectory !== "function") return false;
+      var rootDir = await navigator.storage.getDirectory();
+      var dir = await rootDir.getDirectoryHandle("videoplayer-tmp", { create: false });
+      await dir.removeEntry(temp.name);
+      return true;
+    } catch (e) { return false; }
+  }
+
   async function downloadPetikMedia(inspection, options, mode) {
     options = options || {};
     mode = mode === "audio" ? "audio" : "video";
@@ -204,7 +235,8 @@
     var apiMaxBytes = maxMB > 0 ? maxMB * 1024 * 1024 : 0;
     var requestedMax = options.maxBytes > 0 ? options.maxBytes : (mode === "audio" ? 96 : 0) * 1024 * 1024;
     var maxBytes = requestedMax && apiMaxBytes ? Math.min(requestedMax, apiMaxBytes) : (requestedMax || apiMaxBytes);
-    var timeout = timeoutController(signal, options.timeoutMs || (inspection.route.platform === "youtube" ? 5 : 3) * 60 * 1000);
+    var timeout = timeoutController(signal, options.timeoutMs || (mode === "audio" ? 3 : 20) * 60 * 1000);
+    var sink = null, chunks = [], loaded = 0, closed = false;
     try {
       if (typeof options.onProgress === "function") options.onProgress({ stage: "request", mode: mode, loaded: 0, total: 0, percent: null });
       var payload = {
@@ -237,31 +269,7 @@
       });
       if (!fileResponse.ok) throw await responseError(fileResponse);
       var total = Number(fileResponse.headers.get("Content-Length") || 0);
-      if (maxBytes && total > maxBytes) throw new Error("Ukuran " + (mode === "audio" ? "audio" : "video") + " melampaui batas aman " + Math.round(maxBytes / 1048576) + " MB.");
-      var loaded = 0, chunks = [];
-      if (fileResponse.body && typeof fileResponse.body.getReader === "function") {
-        var reader = fileResponse.body.getReader();
-        try {
-          while (true) {
-            var part = await reader.read();
-            if (part.done) break;
-            if (!part.value || !part.value.byteLength) continue;
-            loaded += part.value.byteLength;
-            if (maxBytes && loaded > maxBytes) {
-              try { await reader.cancel(); } catch (e) {}
-              throw new Error("Ukuran " + (mode === "audio" ? "audio" : "video") + " melampaui batas aman " + Math.round(maxBytes / 1048576) + " MB.");
-            }
-            chunks.push(part.value);
-            if (typeof options.onProgress === "function") options.onProgress({ stage: "download", mode: mode, loaded: loaded, total: total, percent: total > 0 ? Math.min(1, loaded / total) : null });
-          }
-        } finally { try { reader.releaseLock(); } catch (e) {} }
-      } else {
-        var blobFallback = await fileResponse.blob();
-        loaded = blobFallback.size;
-        if (maxBytes && loaded > maxBytes) throw new Error("Ukuran " + (mode === "audio" ? "audio" : "video") + " melampaui batas aman " + Math.round(maxBytes / 1048576) + " MB.");
-        chunks = [blobFallback];
-      }
-      if (!loaded || !chunks.length) throw new Error("File " + (mode === "audio" ? "audio" : "video") + " dari Petik kosong.");
+      if (maxBytes && total > maxBytes) throw new Error("Ukuran " + (mode === "audio" ? "audio" : "video") + " melampaui batas API Petik " + Math.round(maxBytes / 1048576) + " MB.");
       var headerType = String(fileResponse.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
       var fallbackName = task.filename || ((inspection.data.title || (mode === "audio" ? "audio" : "video")).replace(/[\\/:*?"<>|]+/g, "_") + (mode === "audio" ? ".m4a" : ".mp4"));
       var filename = filenameFromDisposition(fileResponse.headers.get("Content-Disposition"), fallbackName);
@@ -272,15 +280,76 @@
       if (/application\/json|text\/html|^text\//i.test(type)) throw new Error("Petik mengirim jenis file yang tidak valid (server mengembalikan " + type + ").");
       if (mode === "audio" && type.indexOf("audio/") !== 0 && type !== "application/octet-stream") throw new Error("Petik tidak mengirim audio yang valid (server mengembalikan " + type + ").");
       if (mode === "video" && type.indexOf("video/") !== 0 && type !== "application/octet-stream") throw new Error("Petik tidak mengirim video yang valid (server mengembalikan " + type + ").");
-      var blob = new Blob(chunks, { type: type });
-      chunks.length = 0;
-      var file;
-      if (typeof File === "function") file = new File([blob], filename, { type: blob.type, lastModified: Date.now() });
-      else {
-        file = blob;
-        try { Object.defineProperty(file, "name", { value: filename }); } catch (e) {}
+
+      var streamToOpfs = mode === "video" && options.useTemporaryStorage !== false;
+      if (streamToOpfs) {
+        try { sink = await createTemporaryVideoSink(filename); }
+        catch (storageError) {
+          throw new Error("Penyimpanan sementara perangkat gagal disiapkan. Periksa ruang kosong browser/perangkat lalu coba lagi. Detail: " + (storageError && storageError.message || storageError));
+        }
       }
-      return { file: file, filename: filename, bytes: loaded, type: blob.type, title: task.title || inspection.data.title || filename, platform: inspection.route.platform, apiBase: inspection.api.base, mode: mode };
+      var memoryFallbackLimit = options.maxMemoryFallbackBytes > 0 ? options.maxMemoryFallbackBytes : (mobileLikeDevice() ? 96 : 256) * 1024 * 1024;
+      if (mode === "video" && !sink && total > memoryFallbackLimit) {
+        throw new Error("Browser ini tidak menyediakan penyimpanan sementara file besar. Video ini melebihi batas fallback memori " + Math.round(memoryFallbackLimit / 1048576) + " MB. Buka dengan browser yang mendukung penyimpanan lokal, atau gunakan File Manager.");
+      }
+      if (sink && total > 0 && typeof navigator !== "undefined" && navigator.storage && typeof navigator.storage.estimate === "function") {
+        var storageEstimate = null;
+        try { storageEstimate = await navigator.storage.estimate(); } catch (estimateError) {}
+        if (storageEstimate && Number(storageEstimate.quota) > 0) {
+          var freeBytes = Number(storageEstimate.quota) - Number(storageEstimate.usage || 0);
+          if (freeBytes < total) throw new Error("Ruang penyimpanan sementara browser tidak cukup. Dibutuhkan sekitar " + Math.ceil(total / 1048576) + " MB, sedangkan ruang yang dilaporkan tersedia sekitar " + Math.max(0, Math.floor(freeBytes / 1048576)) + " MB.");
+        }
+      }
+      if (sink && typeof options.onProgress === "function") options.onProgress({ stage: "storage", mode: mode, loaded: 0, total: total, percent: 0 });
+
+      if (fileResponse.body && typeof fileResponse.body.getReader === "function") {
+        var reader = fileResponse.body.getReader();
+        try {
+          while (true) {
+            if (signal && signal.aborted) { try { await reader.cancel(); } catch (e) {} throw new Error("Pengambilan video dibatalkan."); }
+            var part = await reader.read();
+            if (part.done) break;
+            if (!part.value || !part.value.byteLength) continue;
+            loaded += part.value.byteLength;
+            if (maxBytes && loaded > maxBytes) { try { await reader.cancel(); } catch (e) {} throw new Error("Ukuran media melampaui batas API Petik " + Math.round(maxBytes / 1048576) + " MB."); }
+            if (sink) await sink.writable.write(part.value);
+            else {
+              if (mode === "video" && loaded > memoryFallbackLimit) { try { await reader.cancel(); } catch (e) {} throw new Error("Video terlalu besar untuk fallback memori browser ini. Penyimpanan sementara lokal tidak tersedia."); }
+              chunks.push(part.value);
+            }
+            if (typeof options.onProgress === "function") options.onProgress({ stage: sink ? "storage" : "download", mode: mode, loaded: loaded, total: total, percent: total > 0 ? Math.min(1, loaded / total) : null });
+          }
+        } finally { try { reader.releaseLock(); } catch (e) {} }
+      } else {
+        if (!total || (maxBytes && total > maxBytes)) throw new Error("Browser tidak menyediakan stream respons untuk mengambil media dengan aman. Pengambilan dihentikan tanpa membuat salinan Blob penuh.");
+        if (mode === "video" && total > memoryFallbackLimit) throw new Error("Browser tidak menyediakan stream body untuk menyimpan video besar. Pengambilan dibatalkan agar tab tidak kehabisan memori.");
+        var fallbackBlob = await fileResponse.blob();
+        loaded = fallbackBlob.size;
+        if (maxBytes && loaded > maxBytes) throw new Error("Ukuran media melampaui batas API Petik " + Math.round(maxBytes / 1048576) + " MB.");
+        if (mode === "video" && loaded > memoryFallbackLimit) throw new Error("Browser tidak menyediakan stream penyimpanan untuk video besar; unduhan dibatalkan agar tab tidak kehabisan memori.");
+        if (sink) await sink.writable.write(fallbackBlob);
+        else chunks = [fallbackBlob];
+      }
+      if (!loaded) throw new Error("File " + (mode === "audio" ? "audio" : "video") + " dari Petik kosong.");
+
+      var file, tempStorage = null;
+      if (sink) {
+        await sink.writable.close(); closed = true;
+        file = await sink.handle.getFile();
+        if (file.size !== loaded) throw new Error("Ukuran file sementara tidak cocok setelah pengambilan video.");
+        tempStorage = { directory: sink.directory, name: sink.name };
+      } else {
+        var blob = new Blob(chunks, { type: type });
+        chunks.length = 0;
+        if (typeof File === "function") file = new File([blob], filename, { type: blob.type, lastModified: Date.now() });
+        else { file = blob; try { Object.defineProperty(file, "name", { value: filename }); } catch (e) {} }
+      }
+      return { file: file, filename: filename, bytes: loaded, type: type, title: task.title || inspection.data.title || filename, platform: inspection.route.platform, apiBase: inspection.api.base, mode: mode, tempStorage: tempStorage, storage: sink ? "opfs" : "memory" };
+    } catch (error) {
+      if (sink && !closed) { try { await sink.writable.abort(error); } catch (e) {} }
+      if (sink) await removeTemporaryFile({ directory: sink.directory, name: sink.name });
+      chunks.length = 0;
+      throw error;
     } finally { timeout.done(); }
   }
 
@@ -579,6 +648,7 @@
     inspect: inspect,
     downloadVideo: downloadVideo,
     downloadAudio: downloadAudio,
+    removeTemporaryFile: removeTemporaryFile,
     cobaltPreview: cobaltPreview,
     cobaltDownload: cobaltDownload,
     fetchCobaltMedia: fetchCobaltMedia,
