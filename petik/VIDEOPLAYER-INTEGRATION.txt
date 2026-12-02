@@ -1,5 +1,0 @@
-Petik Website v3.17.0 integration package.
-Source archive: Petik-Website-v3.17.0.zip
-Integrated as a separate top-level page under /videoplayer/petik/.
-Original Petik HTML, CSS, JavaScript, images, icon assets, and manifest are retained.
-VideoPlayer COI service worker must bypass this entire directory.
