@@ -31,7 +31,7 @@ assert(vp9.includes('VP9 dengan composition-time offset belum didukung') && vp9.
 assert(html.includes('revokePreviewUrl(linkPreviewCompatUrl)') && html.includes('revokePreviewUrl(linkPreviewAudioUrl)'), 'upper preview object URL cleanup missing');
 assert(html.includes('function buildVideoResult()') && html.includes('Mp4Mux.remux(videoInfo, a, selectedBrand)'), 'final export remux path must remain separate from preview remux');
 assert(html.includes('videoInfoPromise = Mp4Mux.analyze(f)'), 'lower preview must wait for source analysis before deciding whether to remux VP9');
-assert(html.includes('VideoPlayer v10.9.1') || html.includes('versi 10.9.1'), 'release version mismatch');
+assert(html.includes('VideoPlayer v10.10.0') || html.includes('versi 10.10.0'), 'release version mismatch');
 assert(html.includes('id="remotePlaybackControls"') && html.includes('id="remotePlayPause"') && html.includes('id="remoteSeekBack"') && html.includes('id="remoteSeekForward"') && html.includes('id="remoteSeek"'), 'lower preview needs its own synchronized play/pause, seek and skip controls');
 assert(html.includes('function updateRemotePlaybackControls()') && html.includes('top.currentTime = value'), 'lower preview controls must operate the shared upper video element');
 assert(html.includes('remoteMediaClock') && html.includes('remoteSeekBy(-10)') && html.includes('remoteSeekBy(10)'), 'lower preview clock and skip controls must be present');
