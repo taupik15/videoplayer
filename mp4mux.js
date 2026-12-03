@@ -180,7 +180,7 @@ function remux(info, audio, brand) {
   var moov = info.moov;
   var ftyp = ftypFor(info, brand || "same");
   var useMov = brand === "mov" || (brand !== "mp4" && /^qt/.test(info.brand));
-  var aopts = { priming: audio.priming || 0, shiftMs: audio.shiftMs || 0, qt: useMov };
+  var aopts = { priming: audio.priming || 0, shiftMs: audio.shiftMs || 0, qt: useMov, chunkFrames: Math.max(1, Math.round((audio.sr || 44100) * 2 / 1024)) };
   var maxId = 0;
   var keptRanges = [];
   info.traks.forEach(function (t, i) {
@@ -225,7 +225,21 @@ function remux(info, audio, brand) {
   var head = new Uint8Array(8);
   wr32(head, 0, total + 8);
   head.set(X.str4("mdat"), 4);
-  var blob = new Blob([ftyp, moovNew, info.file.slice(info.blockStart, info.blockEnd), head].concat(audio.frames),
+  /* Ribuan Uint8Array kecil dijadikan Blob terpisah membuat Safari lambat/macet saat membaca
+     hasil gabungan. Frame AAC digabung menjadi potongan ~1 MB; urutan dan isi byte tetap sama. */
+  var packed = [], group = [], groupBytes = 0, GROUP_MAX = 1048576, gi, gj;
+  function flushGroup() {
+    if (!group.length) return;
+    var buf = new Uint8Array(groupBytes), at = 0;
+    for (gj = 0; gj < group.length; gj++) { buf.set(group[gj], at); at += group[gj].length; }
+    packed.push(buf); group = []; groupBytes = 0;
+  }
+  for (gi = 0; gi < audio.frames.length; gi++) {
+    group.push(audio.frames[gi]); groupBytes += audio.frames[gi].length;
+    if (groupBytes >= GROUP_MAX) flushGroup();
+  }
+  flushGroup();
+  var blob = new Blob([ftyp, moovNew, info.file.slice(info.blockStart, info.blockEnd), head].concat(packed),
     { type: useMov ? "video/quicktime" : "video/mp4" });
   return { blob: blob, ext: useMov ? "mov" : "mp4", bytes: blob.size };
 }

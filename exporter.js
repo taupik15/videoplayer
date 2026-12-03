@@ -186,12 +186,33 @@ function trakBoxEx(frames, asc, sr, trackId, movieTs, offset, opts) {
   var mp4a = box("mp4a", [].concat(zeros(6), u16(1), zeros(8), u16(2), u16(16), u16(0), u16(0), u32((sr << 16) >>> 0)), esds);
   var stsd = box("stsd", [].concat(u32(0), u32(1)), mp4a);
   var stts = box("stts", [].concat(u32(0), u32(1), u32(n), u32(1024)));
-  var stsc = box("stsc", [].concat(u32(0), u32(1), u32(1), u32(n), u32(1)));
+  /* opts.chunkFrames > 0: bagi sampel audio menjadi banyak chunk kecil (mis. ~2 detik) supaya
+     pemutar (Safari/AVFoundation) tidak harus memperlakukan seluruh audio sebagai satu chunk
+     puluhan MB. Isi byte audio tidak berubah; hanya tabel stsc/stco yang berbeda. */
+  var cf = opts.chunkFrames | 0;
+  var stsc, stco;
+  if (cf > 0 && cf < n) {
+    var nChunks = Math.ceil(n / cf), tail = n - (nChunks - 1) * cf;
+    var stscBody = [].concat(u32(0), u32(tail === cf ? 1 : 2), u32(1), u32(cf), u32(1));
+    if (tail !== cf) stscBody = stscBody.concat(u32(nChunks), u32(tail), u32(1));
+    stsc = box("stsc", stscBody);
+    var co = new Uint8Array(8 + nChunks * 4);
+    co.set(u32(0), 0); co.set(u32(nChunks), 4);
+    var pos = offset, fi = 0;
+    for (var ci = 0; ci < nChunks; ci++) {
+      co.set(u32(pos), 8 + ci * 4);
+      var upto = Math.min(n, fi + cf);
+      for (; fi < upto; fi++) pos += frames[fi].length;
+    }
+    stco = box("stco", co);
+  } else {
+    stsc = box("stsc", [].concat(u32(0), u32(1), u32(1), u32(n), u32(1)));
+    stco = box("stco", [].concat(u32(0), u32(1), u32(offset)));
+  }
   var sizes = new Uint8Array(12 + n * 4);
   sizes.set(u32(0), 0); sizes.set(u32(0), 4); sizes.set(u32(n), 8);
   for (i = 0; i < n; i++) sizes.set(u32(frames[i].length), 12 + i * 4);
   var stsz = box("stsz", sizes);
-  var stco = box("stco", [].concat(u32(0), u32(1), u32(offset)));
   var stbl = box("stbl", stsd, stts, stsc, stsz, stco);
   var minf = opts.qt
     ? box("minf", smhd, box("hdlr", [].concat(u32(0), str4("dhlr"), str4("alis"), u32(0), u32(0), u32(0), pascal("DataHandler"))), dinf, stbl)
