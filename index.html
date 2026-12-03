@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.19.1 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.19.2 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1023";
+var ASSET_V = "1024";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -514,6 +514,7 @@ label>*{min-width:0}
 <button id="drop" type="button" class="ghost" disabled>Lepas model</button>
 </div>
 <details class="adv"><summary>Diagnostik runtime (thread, memori, kecepatan)</summary><pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre>
+<button id="diagCopy" type="button" class="ghost">Salin laporan diagnostik</button>
 <div class="gpu-bench">
 <button id="gpuBench" type="button" class="ghost" disabled>Uji banding WASM dan WebGPU (15 detik)</button>
 <pre id="gpuBenchOut" class="diag" tabindex="0" aria-live="polite">Menjalankan 15 detik dari tengah berkas yang dipilih, dengan WASM lalu WebGPU, dan membandingkan waktu serta kemiripan hasil. Model dimuat ulang setelah uji.</pre>
@@ -686,7 +687,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.19.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.19.2</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -728,7 +729,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.19.1.</p>
+<p id="guideVersion">VideoPlayer versi 10.19.2.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1116,6 +1117,10 @@ function benchReport(rep) {
   rep.rows.forEach(function (r) {
     L.push(r.label + ": sesi " + num(r.loadMs / 1000, 1) + " dtk · jalan pertama " + num(r.run1 / 1000, 1) + " dtk · jalan kedua " + num(r.run2 / 1000, 1)
       + " dtk · RTF " + num(r.run2 / 1000 / rep.sec, 2) + (r.mem ? " · memori halaman " + mb(r.mem) : ""));
+    if (r.bd) {
+      L.push("   rincian jalan kedua: " + bdText(r.bd).replace(/ · baca audio [^·]*· tulis hasil [^·]*· /, " · "));
+      if (r.bd.chunks) L.push("   " + r.bd.chunks + " chunk · " + num(r.bd.wall / r.bd.chunks, 0) + " md/chunk");
+    }
   });
   var w = rep.rows[0], g = rep.rows[1];
   if (g && g.backend === "wasm") {
@@ -1157,6 +1162,7 @@ async function runGpuBench() {
       out.textContent = tag + "jalan kedua…";
       var r2 = await benchRun(span, ss, sl);
       row.run1 = r1.ms; row.run2 = r2.ms;
+      row.bd = { wall: r2.ms, stft: r2.res.stftMs, vocal: r2.res.vocalMs, guide: r2.res.guideMs, istft: r2.res.istftMs, read: 0, write: 0, chunks: r2.res.chunks };
       row.mem = await benchMemory();
       outs.push({ l: r2.res.l, r: r2.res.r });
       rows.push(row);
@@ -1891,6 +1897,26 @@ async function finishPiece(sink, rec) {
 }
 
 /* ---------- Diagnostik runtime ---------- */
+/* Rincian waktu (10.19.2). t: {wall, stft, vocal, guide, istft, read, write}, semua dalam ms.
+   "lain-lain" = wall dikurangi semua bagian yang diukur: pesan antar-Worker, penyalinan buffer,
+   pembuatan spektrum/mask, jeda batch, dan kerja halaman utama. */
+function bdParts(t) {
+  var inf = (t.vocal || 0) + (t.guide || 0);
+  var known = (t.stft || 0) + inf + (t.istft || 0) + (t.read || 0) + (t.write || 0);
+  var other = Math.max(0, (t.wall || 0) - known);
+  return [["STFT", t.stft || 0], ["inferensi", inf], ["ISTFT", t.istft || 0], ["baca audio", t.read || 0], ["tulis hasil", t.write || 0], ["lain-lain", other]];
+}
+function bdText(t) {
+  var wall = t.wall || 0;
+  if (!(wall > 0)) return "";
+  return bdParts(t).map(function (p) {
+    return p[0] + " " + num(p[1] / 1000, 1) + " dtk (" + num(p[1] / wall * 100, 0) + "%)";
+  }).join(" · ");
+}
+function bdAdd(a, b) {
+  ["wall", "stft", "vocal", "guide", "istft", "read", "write", "chunks"].forEach(function (k) { a[k] = (a[k] || 0) + (b[k] || 0); });
+  return a;
+}
 function medianOf(a) {
   var b = a.slice().sort(function (x, y) { return x - y; });
   var m = b.length >> 1;
@@ -1900,7 +1926,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.19.1 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.19.2 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -1913,8 +1939,8 @@ function paintDiag() {
   var groups = {};
   runLog.forEach(function (r) {
     var k = r.model + " · diminta " + r.req + " thread, aktif " + r.act + " · " + (r.gpu || "WASM");
-    var g = groups[k] || (groups[k] = { rtf: [], bad: 0 });
-    if (r.ok === "ok" && r.audioSec > 0) g.rtf.push(r.wallMs / 1000 / r.audioSec); else g.bad++;
+    var g = groups[k] || (groups[k] = { rtf: [], bad: 0, bd: {}, bdN: 0, chunks: 0 });
+    if (r.ok === "ok" && r.audioSec > 0) { g.rtf.push(r.wallMs / 1000 / r.audioSec); if (r.bd) { bdAdd(g.bd, r.bd); g.bdN++; g.chunks += r.bd.chunks || 0; } } else g.bad++;
   });
   var keys = Object.keys(groups);
   if (keys.length) {
@@ -1923,6 +1949,10 @@ function paintDiag() {
       var g = groups[k];
       var avg = g.rtf.length ? g.rtf.reduce(function (a, b) { return a + b; }, 0) / g.rtf.length : null;
       L.push("• " + k + ": " + g.rtf.length + " proses selesai" + (avg == null ? "" : ", rata-rata " + num(avg, 2) + ", median " + num(medianOf(g.rtf), 2)) + (g.bad ? ", " + g.bad + " dihentikan/gagal" : ""));
+      if (g.bdN) {
+        L.push("   rincian waktu (total " + g.bdN + " proses): " + bdText(g.bd));
+        if (g.chunks) L.push("   " + g.chunks + " chunk · rata-rata " + num(g.bd.wall / g.chunks, 0) + " md/chunk (STFT " + num(g.bd.stft / g.chunks, 0) + " · inferensi " + num((g.bd.vocal + g.bd.guide) / g.chunks, 0) + " · ISTFT " + num(g.bd.istft / g.chunks, 0) + ")");
+      }
     });
     L.push("Bandingkan hanya jika berkas, model, panjang segmen, dan kondisi perangkat sama; ulangi minimal 5 kali.");
   }
@@ -1931,6 +1961,22 @@ function paintDiag() {
     if (text && $("diag") === el && el.textContent.indexOf("Penyimpanan persisten") < 0) el.textContent += "\n" + text;
   }).catch(function () {});
 }
+$("diagCopy").onclick = async function () {
+  var text = $("diag").textContent;
+  var bench = $("gpuBenchOut").textContent;
+  if (bench.indexOf("Uji banding ") === 0) text += "\n\n" + bench;
+  var btn = $("diagCopy"), old = btn.textContent;
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("tidak ada clipboard");
+    await navigator.clipboard.writeText(text);
+    btn.textContent = "Tersalin";
+  } catch (e) {
+    var r = document.createRange(); r.selectNodeContents($("diag"));
+    var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    btn.textContent = "Teks dipilih; salin manual";
+  }
+  setTimeout(function () { btn.textContent = old; }, 2500);
+};
 function resumeValid() {
   return !!(resumeInfo && source && !busy && !batchBusy && source.name === resumeInfo.name && source.samples === resumeInfo.samples
     && currentModel().id === resumeInfo.model && threadEl.value === resumeInfo.threads && PIECE === resumeInfo.piece && pieces.length === resumeInfo.next);
@@ -3354,6 +3400,7 @@ async function runGo(resume) {
   modelUsed = model.id;
   var runBackend = prepInfo ? backendLabel(prepInfo) : "WASM";
   var startP = 0, runAudio = 0, runMs = 0, errored = false;
+  var runBd = { wall: 0, stft: 0, vocal: 0, guide: 0, istft: 0, read: 0, write: 0, chunks: 0 };
   if (resume) startP = pieces.length;
   else {
     try { await clearStore(); } catch (e) {}
@@ -3375,7 +3422,7 @@ async function runGo(resume) {
       var sink = await beginPiece(p + 1, len);
       activeSink = sink;
       var subCount = Math.ceil(len / SUB);
-      var times = { stft: 0, vocal: 0, guide: 0, istft: 0, wall: 0 };
+      var times = { stft: 0, vocal: 0, guide: 0, istft: 0, wall: 0, read: 0, write: 0, chunks: 0 };
       var tPiece = performance.now();
       var finished = true;
       for (var s = 0; s < subCount; s++) {
@@ -3386,7 +3433,9 @@ async function runGo(resume) {
         var span = spanFor(model, ss, sl, total);
         setStatus("Bagian " + (p + 1) + "/" + nPiece + " · mengambil audio " + clock(ss / SR) + "…");
         setBar((p + s / subCount) / nPiece);
+        var tRead = performance.now();
         var pcm = await source.read(span.bufStart, span.bufEnd - span.bufStart);
+        times.read += performance.now() - tRead;
         if (stopFlag) { finished = false; break; }
         var l = pcm.l, r = pcm.r;
         var wait = waitOp("result");
@@ -3400,23 +3449,30 @@ async function runGo(resume) {
           if (e.cancel || stopFlag) { finished = false; break; }
           throw e;
         }
+        var tWrite = performance.now();
         var i16s = new Int16Array(sl * 2);
         var wrote = writeStereo(i16s, 0, res.l, res.r);
         await sinkWrite(sink, i16s);
         i16s = null;
+        times.write += performance.now() - tWrite;
         if (res.peakBytes > lastPeakEst) lastPeakEst = res.peakBytes;
         if (wrote < sl - 2048) setWarn("Bagian " + (p + 1) + " jendela " + (s + 1) + " hanya menulis " + wrote + " dari " + sl + " sampel.");
-        times.stft += res.stftMs; times.vocal += res.vocalMs; times.guide += res.guideMs || 0; times.istft += res.istftMs;
+        times.stft += res.stftMs; times.vocal += res.vocalMs; times.guide += res.guideMs || 0; times.istft += res.istftMs; times.chunks += res.chunks || 0;
         res.l = null; res.r = null;
       }
       if (!finished) { await abortSink(sink); break; }
-      times.wall = performance.now() - tPiece;
+      var tFinish = performance.now();
+      times.wall = tFinish - tPiece;
       var rec = {
         uid: ++recUidCounter,
         role: "vocal", n: p + 1, startSec: start / SR, endSec: (start + len) / SR, samples: len,
         rtf: (times.wall / 1000) / (len / SR), ms: times.wall, model: model.id
       };
       await finishPiece(sink, rec);
+      times.write += performance.now() - tFinish;
+      times.wall += performance.now() - tFinish;
+      rec.ms = times.wall; rec.rtf = (times.wall / 1000) / (len / SR);
+      runBd = bdAdd(runBd, times);
       sink = null;
       pieces.push(rec);
       renderList();
@@ -3429,7 +3485,7 @@ async function runGo(resume) {
       var eta = rtfAll * remain;
       setStatus("Bagian vokal " + rec.n + "/" + nPiece + " selesai. RTF " + num(rec.rtf, 2)
         + " (STFT " + num(times.stft / 1000, 1) + " + inferensi " + num((times.vocal + times.guide) / 1000, 1)
-        + " + ISTFT " + num(times.istft / 1000, 1) + "). RTF total " + num(rtfAll, 2)
+        + " + ISTFT " + num(times.istft / 1000, 1) + " + baca/tulis " + num((times.read + times.write) / 1000, 1) + "). RTF total " + num(rtfAll, 2)
         + ". Perkiraan sisa " + clock(eta) + ".");
       setBar((p + 1) / nPiece);
     }
@@ -3461,7 +3517,7 @@ async function runGo(resume) {
   if (completed) {
     addHistory("Vocal Remover", source.name || "audio", pieces.reduce(function (sum, rec) { return sum + (rec.bytes || 0); }, 0), elapsedMs, processSettingsSummary());
   }
-  runLog.push({ model: model.id, req: threadEl.value, act: prepInfo ? prepInfo.envThreads : "?", gpu: runBackend, audioSec: runAudio, wallMs: runMs, ok: completed ? "ok" : (errored ? "gagal" : "stop") });
+  runLog.push({ model: model.id, req: threadEl.value, act: prepInfo ? prepInfo.envThreads : "?", gpu: runBackend, audioSec: runAudio, wallMs: runMs, bd: runBd, ok: completed ? "ok" : (errored ? "gagal" : "stop") });
   if (runLog.length > 60) runLog.shift();
   $("peakNote").textContent = peakSummary();
   if (!completed && pieces.length > 0 && pieces.length < nPiece && !batchBusy) {
@@ -3470,7 +3526,8 @@ async function runGo(resume) {
   } else resumeInfo = null;
   paintDiag();
   $("processTime").textContent = "Waktu pemrosesan vokal " + (source.name || "audio") + ": " + elapsedLabel(elapsedMs) + " · " + runBackend
-    + (completed ? " · selesai" : (stopFlag || batchStop ? " · dihentikan" : " · tidak selesai"));
+    + (completed ? " · selesai" : (stopFlag || batchStop ? " · dihentikan" : " · tidak selesai"))
+    + (runBd.wall > 0 ? ". Rincian: " + bdText(runBd) + "." : "");
   setBusy(false);
   renderList();
   if (completed && remoteVideo && !videoFile) refreshRemoteVocalPreview();

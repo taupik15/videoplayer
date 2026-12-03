@@ -89,6 +89,8 @@
     return { real: real, imag: imag, frames: frames, bins: bins };
   }
 
+  const ISTFT_DEN_FLOOR = 0.05;
+
   function istftCenterFalse(real, imag, frames, N, hop, win) {
     const bins = N / 2 + 1;
     const num = N + (frames - 1) * hop;
@@ -112,7 +114,12 @@
         den[o + i] += win[i] * win[i];
       }
     }
-    for (let i = 0; i < num; i++) if (den[i] !== 0) y[i] /= den[i];
+    /* Batas bawah pembagi (10.19.2). Di ujung berkas hanya satu bingkai yang menutup,
+       jadi den = win^2 mendekati nol dan galat kecil membesar sampai ribuan kali
+       (lonjakan di awal dan akhir). Selama den >= ISTFT_DEN_FLOOR hasilnya persis
+       sama dengan rumus lama; hanya sekitar 640 sampel (14,5 md) di tiap ujung berkas
+       yang menjadi fade pendek. Di bagian tengah den = 1,5, jadi tidak tersentuh. */
+    for (let i = 0; i < num; i++) y[i] /= (den[i] > ISTFT_DEN_FLOOR ? den[i] : ISTFT_DEN_FLOOR);
     return y;
   }
 
@@ -229,6 +236,29 @@
       const d = Math.abs(x[i] - y[i]);
       if (d > errS) errS = d;
     }
+    /* Uji ujung (10.19.2): mask tidak konsisten antar-bingkai, seperti keluaran model.
+       Puncak 50 md di awal/akhir tidak boleh jauh melewati puncak bagian tengah. */
+    {
+      let sd = 12345;
+      const rnd = function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+      for (let t = 0; t < S.frames; t++) {
+        for (let k = 0; k < S.bins; k++) {
+          const m = k < 1024 ? 0.3 + 0.7 * rnd() : 0;
+          S.real[t * S.bins + k] *= m; S.imag[t * S.bins + k] *= m;
+        }
+      }
+      const ym = istftCenterFalse(S.real, S.imag, S.frames, N, hop, win);
+      let mid = 0, edge = 0;
+      const w50 = 2205;
+      for (let i = N; i < ym.length - N; i++) { const a = Math.abs(ym[i]); if (a > mid) mid = a; }
+      for (let i = 0; i < w50; i++) {
+        const a = Math.abs(ym[i]), b = Math.abs(ym[ym.length - 1 - i]);
+        if (a > edge) edge = a;
+        if (b > edge) edge = b;
+      }
+      notes.push("spleeter-ujung puncak " + edge.toFixed(3) + " tengah " + mid.toFixed(3));
+      if (!(edge <= mid * 1.5 + 1e-3)) throw new Error("Lonjakan di ujung ISTFT Spleeter (puncak " + edge + " vs tengah " + mid + ")");
+    }
     notes.push("spleeter-stft err " + errS.toExponential(2) + " frames " + S.frames);
     if (S.frames !== 1 + Math.floor((L - N) / hop)) throw new Error("Jumlah bingkai Spleeter salah");
     if (errS > 1e-3) throw new Error("STFT Spleeter tidak balik (galat " + errS + ")");
@@ -264,6 +294,7 @@
     pcmWindow: pcmWindow,
     stftCenterFalse: stftCenterFalse,
     istftCenterFalse: istftCenterFalse,
+    ISTFT_DEN_FLOOR: ISTFT_DEN_FLOOR,
     mdxEnvelope: mdxEnvelope,
     mdxStft: mdxStft,
     mdxIstft: mdxIstft,
