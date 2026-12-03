@@ -35,6 +35,9 @@ var modelBytes = 0;
 var threadsRequested = 1;
 var cancelFlag = false;
 var currentStage = "inisialisasi worker";
+/* Cache satu chunk MDX (10.19.3): chunk di batas dua jendela runRange dipakai ulang, bukan dihitung dua kali.
+   Hanya aktif bila pesan membawa runId (satu nilai per proses), dan dikosongkan bila sesi berubah. */
+var chunkCache = null;
 
 function fail(e) {
   self.postMessage({
@@ -138,6 +141,7 @@ async function onInit(m) {
 async function dropSessions() {
   var old = sessions;
   sessions = [];
+  chunkCache = null;
   for (var i = 0; i < old.length; i++) {
     try { await old[i].session.release(); } catch (e) {}
   }
@@ -151,6 +155,7 @@ async function onRelease() {
 }
 
 async function onLoad(m) {
+  chunkCache = null;
   currentStage = "persiapan sesi model ONNX";
   await dropSessions();
   kind = m.kind;
@@ -247,6 +252,7 @@ async function onRunRange(m) {
     guideMs: out.guideMs,
     istftMs: out.istftMs,
     chunks: out.chunks || 0,
+    reused: out.reused || 0,
     splits: out.splits || 0,
     outSamples: out.outSamples,
     peakBytes: peak,
@@ -264,41 +270,54 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
   var i1 = Math.ceil((outStart + outLen) / cfg.GEN) - 1;
   if (i1 < i0) i1 = i0;
   var chunks = i1 - i0 + 1;
-  var stftMs = 0, vocalMs = 0, istftMs = 0, done = 0;
+  var stftMs = 0, vocalMs = 0, istftMs = 0, done = 0, reused = 0;
   var session = sessions[0].session;
+  var runId = m.runId | 0;
+  var cacheBytes = chunkCache ? (chunkCache.l.byteLength + chunkCache.r.byteLength) : 0;
   for (var i = i0; i <= i1; i++) {
     checkCancel();
-    var local = i * cfg.GEN - cfg.TR - bufStart;
-    var xL = Dsp.pcmWindow(L, local, cfg.CH);
-    var xR = Dsp.pcmWindow(R, local, cfg.CH);
-    var inp = new Float32Array(4 * cfg.F * cfg.T);
-    note(inp.byteLength + xL.byteLength + xR.byteLength + outL.byteLength * 4);
-    var t0 = performance.now();
-    Dsp.mdxStft(xL, cfg, pack.win, inp, 0);
-    Dsp.mdxStft(xR, cfg, pack.win, inp, 1);
-    stftMs += performance.now() - t0;
-    done++;
-    self.postMessage({
-      op: "progress",
-      msg: "Bagian " + ((m.piece | 0) + 1) + ", jendela " + ((m.sub | 0) + 1) + "/" + m.subCount + ", chunk " + done + "/" + chunks
-    });
-    t0 = performance.now();
-    var tensor = new ort.Tensor("float32", inp, [1, 4, cfg.F, cfg.T]);
-    var res = null, ot = null, segL, segR;
-    try {
-      res = await session.run({ [session.inputNames[0]]: tensor });
-      vocalMs += performance.now() - t0;
-      ot = res[session.outputNames[0]];
-      var spec = ot.data;
+    var segL, segR;
+    if (runId && chunkCache && chunkCache.runId === runId && chunkCache.idx === i) {
+      /* Chunk ini sudah dihitung di jendela sebelumnya dari masukan yang sama; hasilnya identik. */
+      segL = chunkCache.l; segR = chunkCache.r;
+      reused++; done++;
+      self.postMessage({
+        op: "progress",
+        msg: "Bagian " + ((m.piece | 0) + 1) + ", jendela " + ((m.sub | 0) + 1) + "/" + m.subCount + ", chunk " + done + "/" + chunks + " (dipakai ulang)"
+      });
+    } else {
+      var local = i * cfg.GEN - cfg.TR - bufStart;
+      var xL = Dsp.pcmWindow(L, local, cfg.CH);
+      var xR = Dsp.pcmWindow(R, local, cfg.CH);
+      var inp = new Float32Array(4 * cfg.F * cfg.T);
+      note(inp.byteLength + xL.byteLength + xR.byteLength + outL.byteLength * 4 + cacheBytes);
+      var t0 = performance.now();
+      Dsp.mdxStft(xL, cfg, pack.win, inp, 0);
+      Dsp.mdxStft(xR, cfg, pack.win, inp, 1);
+      stftMs += performance.now() - t0;
+      done++;
+      self.postMessage({
+        op: "progress",
+        msg: "Bagian " + ((m.piece | 0) + 1) + ", jendela " + ((m.sub | 0) + 1) + "/" + m.subCount + ", chunk " + done + "/" + chunks
+      });
       t0 = performance.now();
-      segL = Dsp.mdxIstft(spec, 0, cfg, pack.win, pack.env);
-      segR = Dsp.mdxIstft(spec, 1, cfg, pack.win, pack.env);
-      istftMs += performance.now() - t0;
-    } finally {
-      /* Selalu lepaskan tensor keluaran (juga saat error) agar buffer ORT tidak menumpuk. */
-      try { if (ot) ot.dispose(); } catch (e) {}
-      try { tensor.dispose(); } catch (e) {}
-      res = null; ot = null;
+      var tensor = new ort.Tensor("float32", inp, [1, 4, cfg.F, cfg.T]);
+      var res = null, ot = null;
+      try {
+        res = await session.run({ [session.inputNames[0]]: tensor });
+        vocalMs += performance.now() - t0;
+        ot = res[session.outputNames[0]];
+        var spec = ot.data;
+        t0 = performance.now();
+        segL = Dsp.mdxIstft(spec, 0, cfg, pack.win, pack.env);
+        segR = Dsp.mdxIstft(spec, 1, cfg, pack.win, pack.env);
+        istftMs += performance.now() - t0;
+      } finally {
+        /* Selalu lepaskan tensor keluaran (juga saat error) agar buffer ORT tidak menumpuk. */
+        try { if (ot) ot.dispose(); } catch (e) {}
+        try { tensor.dispose(); } catch (e) {}
+        res = null; ot = null;
+      }
     }
     var segAbs = i * cfg.GEN;
     var abs0 = Math.max(segAbs, outStart);
@@ -310,10 +329,12 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
       outL.set(segL.subarray(from, from + n), to);
       outR.set(segR.subarray(from, from + n), to);
     }
+    /* Simpan chunk terakhir jendela ini; jendela berikutnya sering dimulai dari chunk yang sama. */
+    if (runId && i === i1) chunkCache = { runId: runId, idx: i, l: segL, r: segR };
   }
   return {
     l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, guideMs: 0, istftMs: istftMs,
-    chunks: chunks, splits: 0, outSamples: outLen
+    chunks: chunks - reused, reused: reused, splits: 0, outSamples: outLen
   };
 }
 
