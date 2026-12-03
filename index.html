@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light dark">
-<script src="theme.js?v=1022"></script>
+<script src="theme.js?v=1023"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.19.0 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.19.1 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1022";
+var ASSET_V = "1023";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -461,11 +461,12 @@ label>*{min-width:0}
 <div id="batchList" class="sub"><p>Belum ada file dalam antrean.</p></div>
 <div class="row" style="margin-top:10px">
 <button id="batchStart" type="button" disabled>Proses antrean + ZIP</button>
-<button id="batchPause" type="button" class="ghost" disabled>Jeda batch</button>
+<button id="batchPause" type="button" class="ghost" disabled>Jeda setelah file ini</button>
 <button id="batchStop" type="button" class="ghost" disabled>Berhenti batch</button>
 <button id="batchClear" type="button" class="ghost" disabled>Hapus antrean</button>
 </div>
 <p id="batchStatus" class="sub" style="margin-top:8px"></p>
+<p id="batchEta" class="sub timing" style="margin-top:6px"></p>
 <p id="batchTiming" class="sub timing" style="margin-top:6px" aria-live="polite"></p>
 <p id="batchSummary" class="sub" style="margin-top:6px" role="status"></p>
 <div class="row" style="margin-top:6px"><button id="batchRedownload" type="button" class="ghost" disabled>Unduh ulang ZIP terakhir</button></div>
@@ -685,7 +686,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.19.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.19.1</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -727,7 +728,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.19.0.</p>
+<p id="guideVersion">VideoPlayer versi 10.19.1.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -769,13 +770,13 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </section>
 </div>
 </dialog>
-<script src="exporter.js?v=1022"></script>
-<script src="mp4mux.js?v=1022"></script>
-<script src="zip.js?v=1022"></script>
-<script src="vp9webm.js?v=1022"></script>
-<script src="petik.js?v=1022"></script>
-<script src="mobile.js?v=1022"></script>
-<script src="convenience.js?v=1022"></script>
+<script src="exporter.js?v=1023"></script>
+<script src="mp4mux.js?v=1023"></script>
+<script src="zip.js?v=1023"></script>
+<script src="vp9webm.js?v=1023"></script>
+<script src="petik.js?v=1023"></script>
+<script src="mobile.js?v=1023"></script>
+<script src="convenience.js?v=1023"></script>
 
 <script>
 (function () {
@@ -900,7 +901,7 @@ var modelEl = $("model"), threadEl = $("threads");
 var gpuEl = $("webgpu"), gpuSupport = { state: "checking", reason: "", limits: null };
 var worker = null, pending = null, loadedKey = "", prepInfo = null;
 var source = null, pieces = [], busy = false, stopFlag = false, audioUrl = "";
-var batchQueue = [], batchBusy = false, batchStop = false, batchPaused = false, batchPauseResolver = null;
+var batchQueue = [], batchBusy = false, batchStop = false, batchPaused = false, batchPauseResolver = null, batchEta = null;
 var modelUsed = "", modelFetchController = null, fallbackDbPromise = null;
 var linkBusy = false, linkCancellable = false, linkController = null, linkInspection = null, linkPreviewUrl = "";
 var remoteVideo = null, remoteDownloadController = null, remoteTempSource = null, remoteAudioPrepared = false, remoteLinkResultPendingDownload = false;
@@ -910,7 +911,7 @@ var compatPreviewFile = null, compatPreviewDuration = 0, previewGen = 0;
 var videoPreviewToken = 0, videoLoadToken = 0, videoPreviewCompatUrl = "", videoPreviewAudioUrl = "";
 var remoteLowerPreviewToken = 0, remoteMirrorRaf = 0, remoteMirrorLastDraw = 0, remoteVocalPreviewUrl = "", remoteVocalBuildToken = 0, remoteAudioMode = "source";
 var remoteSeekDragging = false;
-var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], lastPeakEst = 0;
+var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], lastPeakEst = 0, lastGpuFailed = false;
 var HARD_CANCEL_MS = 2500;
 var MEMORY_FALLBACK_LIMIT = (IS_MOBILE ? 48 : 128) * 1024 * 1024;
 
@@ -1899,7 +1900,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.19.0 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.19.1 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -1977,6 +1978,7 @@ async function downloadRec(rec, prefix) {
 
 async function waitIfBatchPaused() {
   while (batchBusy && batchPaused && !batchStop) {
+    $("batchStatus").textContent = "Batch dijeda sebelum file berikutnya. Tekan Lanjut batch untuk melanjutkan.";
     await new Promise(function (resolve) { batchPauseResolver = resolve; });
   }
 }
@@ -2132,10 +2134,10 @@ function updateBatchUi() {
       row.appendChild(name); row.appendChild(size); row.appendChild(up); row.appendChild(down); row.appendChild(remove); list.appendChild(row);
     });
   }
-  $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length || !source;
+  $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length;
   $("batchStop").disabled = !batchBusy;
   $("batchPause").disabled = !batchBusy;
-  $("batchPause").textContent = batchPaused ? "Lanjut batch" : "Jeda batch";
+  $("batchPause").textContent = batchPaused ? "Lanjut batch" : "Jeda setelah file ini";
   $("batchClear").disabled = batchBusy || !batchQueue.length;
   $("batchFiles").disabled = batchBusy || busy || linkBusy || exportBusy;
 }
@@ -2177,7 +2179,7 @@ $("batchClear").onclick = function () { if (batchBusy) return; batchQueue = []; 
 $("batchPause").onclick = function () {
   if (!batchBusy) return;
   batchPaused = !batchPaused;
-  $("batchStatus").textContent = batchPaused ? "Dijeda setelah proses jendela yang sedang berjalan selesai." : "Batch dilanjutkan.";
+  $("batchStatus").textContent = batchPaused ? "Jeda diminta. Batch berhenti setelah file yang sedang berjalan selesai (file itu tidak dihentikan di tengah)." : "Batch dilanjutkan.";
   if (!batchPaused && batchPauseResolver) { var r = batchPauseResolver; batchPauseResolver = null; r(); }
   updateBatchUi();
 };
@@ -2188,20 +2190,43 @@ $("batchStop").onclick = function () {
   if (busy) $("stop").click();
   updateBatchUi();
 };
+function localDateStamp() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function batchEtaText() {
+  var e = batchEta;
+  if (!e) return "";
+  var now = performance.now();
+  var line = "File " + (e.i + 1) + "/" + e.total + " · berjalan " + elapsedLabel(now - e.startedAt);
+  var ms = 0, bytes = 0;
+  e.times.forEach(function (t) { if (t.completed && t.size > 0) { ms += t.elapsedMs; bytes += t.size; } });
+  if (!bytes) return line + ". Perkiraan sisa muncul setelah file pertama selesai.";
+  var rem = 0;
+  for (var j = e.i; j < batchQueue.length; j++) rem += ms / bytes * batchQueue[j].size;
+  rem = Math.max(0, rem - (e.fileStartedAt ? now - e.fileStartedAt : 0));
+  return line + " · perkiraan sisa sekitar " + elapsedLabel(rem) + " (kasar, dari ukuran file).";
+}
+function paintBatchEta() { if (batchBusy && batchEta) $("batchEta").textContent = batchEtaText(); }
+setInterval(paintBatchEta, 1000);
 $("batchStart").onclick = async function () {
-  if (batchBusy || busy || linkBusy || exportBusy || !batchQueue.length || !source) return;
+  if (batchBusy || busy || linkBusy || exportBusy || !batchQueue.length) return;
   batchBusy = true; batchStop = false; batchPaused = false; updateBatchUi();
   clearVideo();
   var batchStartedAt = performance.now();
-  var batchFileTimes = [];
+  var batchFileTimes = [], retried = [];
+  batchEta = { i: 0, total: batchQueue.length, startedAt: batchStartedAt, fileStartedAt: 0, times: batchFileTimes };
+  $("batchEta").textContent = "";
   $("batchTiming").textContent = "Waktu batch sedang dihitung…";
   var entries = [], failed = [], batchResults = [];
   setErr(null);
   try {
     for (var i = 0; i < batchQueue.length; i++) {
+      batchEta.i = i; batchEta.fileStartedAt = 0;
       await waitIfBatchPaused();
       if (batchStop) break;
       var file = batchQueue[i];
+      batchEta.fileStartedAt = performance.now();
       $("batchStatus").textContent = "File " + (i + 1) + "/" + batchQueue.length + ": " + file.name;
       setStatus("Menyiapkan " + file.name + "…"); setBar(null);
       try {
@@ -2214,7 +2239,15 @@ $("batchStart").onclick = async function () {
         modelUsed = currentModel().id;
         lastProcessingSummary = null;
         await $("go").onclick();
-        if (lastProcessingSummary) batchFileTimes.push({ name: file.name, elapsedMs: lastProcessingSummary.elapsedMs, completed: lastProcessingSummary.completed });
+        if (lastGpuFailed && !batchStop) {
+          /* WebGPU gagal di tengah file: saklar sudah dimatikan otomatis, jadi file ini diulang sekali dengan WASM. */
+          $("batchStatus").textContent = "WebGPU gagal pada " + file.name + ". Mengulang file ini dengan WASM…";
+          try { await clearStore(); } catch (e) {}
+          lastProcessingSummary = null;
+          retried.push(file.name);
+          await $("go").onclick();
+        }
+        if (lastProcessingSummary) batchFileTimes.push({ name: file.name, elapsedMs: lastProcessingSummary.elapsedMs, completed: lastProcessingSummary.completed, size: file.size });
         var doneSamples = pieces.reduce(function (sum, p) { return sum + p.samples; }, 0);
         if (!batchStop && doneSamples >= source.samples - SR / 2) {
           var vocalWav = await makeVocalWavBlob();
@@ -2232,9 +2265,10 @@ $("batchStart").onclick = async function () {
     if (entries.length) {
       $("batchStatus").textContent = "Menyusun ZIP " + entries.length + " hasil vokal… menghitung checksum.";
       var zip = await ZipStore.create(entries);
-      downloadBlob(zip, "VideoPlayer-Batch-" + new Date().toISOString().slice(0,10) + ".zip");
+      downloadBlob(zip, "VideoPlayer-Batch-" + localDateStamp() + ".zip");
       $("batchStatus").textContent = "Selesai: " + entries.length + " file vokal masuk ZIP (" + mb(zip.size) + ")."
-        + (failed.length ? " Gagal: " + failed.join(" | ") : "");
+        + (failed.length ? " Gagal: " + failed.join(" | ") : "")
+        + (retried.length ? " Diulang dengan WASM karena WebGPU gagal: " + retried.join(", ") + "." : "");
       addHistory("Batch", entries.length + " hasil vokal", zip.size, undefined, processSettingsSummary());
     } else {
       $("batchStatus").textContent = batchStop ? "Batch dihentikan. Tidak ada ZIP lengkap yang dibuat." : "Tidak ada file berhasil diproses. " + failed.join(" | ");
@@ -2244,6 +2278,7 @@ $("batchStart").onclick = async function () {
     $("batchStatus").textContent = "Batch gagal: " + (batchError.message || batchError);
   } finally {
     try { await clearStore(); } catch (e) {}
+    batchEta = null; $("batchEta").textContent = "";
     var batchElapsedMs = performance.now() - batchStartedAt;
     var batchLines = ["Total waktu batch: " + elapsedLabel(batchElapsedMs)];
     batchFileTimes.forEach(function (item, index) {
@@ -2354,7 +2389,7 @@ function updatePetikUi() {
   if ($("petikCancel")) $("petikCancel").hidden = !linkCancellable;
   if ($("petikImport")) $("petikImport").disabled = locked || !linkInspection;
   if ($("file")) $("file").disabled = busy || linkBusy || batchBusy;
-  if ($("batchStart")) $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length || !source;
+  if ($("batchStart")) $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length;
   if ($("batchFiles")) $("batchFiles").disabled = batchBusy || busy || linkBusy || exportBusy;
   if (linkBusy) {
     ["model", "threads", "pcsel", "pccustom", "prep", "go", "drop", "merge", "xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut", "xpreview", "xgo", "xname", "vkbps", "vbrand", "vname", "vquality", "vorigGain", "vofs", "vgo", "vdl", "batchClear"].forEach(function (id) {
@@ -3301,6 +3336,7 @@ async function runGo(resume) {
   if (!resume && pieces.length && !confirm("Hasil vokal yang sudah ada akan dihapus, lalu berkas diproses dari awal. Lanjut?")) return;
   var runStartedAt = 0;
   lastProcessingSummary = null;
+  lastGpuFailed = false;
   setWarn("");
   $("processTime").textContent = "Menghitung waktu pemrosesan vokal…";
   if ($("pcsel").value === "0") {
@@ -3409,6 +3445,7 @@ async function runGo(resume) {
     setStatus("Berhenti karena gagal. Bagian yang sudah selesai tidak dihapus; Worker dibersihkan dan model dimuat ulang saat dilanjutkan.");
     await abortSink(activeSink);
     var gpuFailed = !!(prepInfo && prepInfo.backend !== "wasm" && !e.cancel && !stopFlag);
+    lastGpuFailed = gpuFailed;
     killWorker();
     if (gpuFailed) {
       gpuEl.checked = false; saveProcessSettings(); paintGpu();
@@ -4218,7 +4255,7 @@ function initHistoryUi() {
   $("historyExport").onclick = function () {
     var blob = new Blob([historyExportText()], { type: "application/json" });
     var url = URL.createObjectURL(blob), a = document.createElement("a");
-    a.href = url; a.download = "videoplayer-riwayat-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.href = url; a.download = "videoplayer-riwayat-" + localDateStamp() + ".json";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
   };
