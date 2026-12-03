@@ -7,8 +7,24 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1017");
-var ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+importScripts("dsp.js?v=1021");
+/* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
+var ORT_LOCAL = new URL("ort/", self.location.href).href;
+var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+var ORT_BASE = ORT_LOCAL;
+var ortSource = "belum dimuat";
+function importOrt(file) {
+  var bases = [[ORT_LOCAL, "lokal"], [ORT_CDN, "CDN"]], last = null;
+  for (var i = 0; i < bases.length; i++) {
+    try {
+      importScripts(bases[i][0] + file);
+      ORT_BASE = bases[i][0];
+      ortSource = bases[i][1];
+      return;
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
 var useGpu = false;
 var gpuState = { requested: false, note: "" };
 var currentBackend = "wasm";
@@ -45,7 +61,8 @@ function envInfo() {
     envThreads: ort.env.wasm.numThreads,
     hw: (navigator.hardwareConcurrency || 1),
     webgpuRequested: gpuState.requested,
-    webgpuNote: gpuState.note
+    webgpuNote: gpuState.note,
+    ortSource: ortSource
   };
 }
 
@@ -94,13 +111,13 @@ async function onInit(m) {
   }
   currentStage = "memuat ONNX Runtime";
   if (useGpu) {
-    try { importScripts(ORT_BASE + "ort.webgpu.min.js"); }
+    try { importOrt("ort.webgpu.min.js"); }
     catch (e) {
       useGpu = false;
       gpuState.note = "Bundel WebGPU gagal dimuat (" + ((e && e.message) || e) + ").";
     }
   }
-  if (!useGpu) importScripts(ORT_BASE + "ort.wasm.min.js");
+  if (!useGpu) importOrt("ort.wasm.min.js");
   currentStage = "inisialisasi WASM/ONNX Runtime";
   ort.env.wasm.wasmPaths = ORT_BASE;
   var sharedMemoryAvailable = !!(self.crossOriginIsolated && typeof SharedArrayBuffer === "function");

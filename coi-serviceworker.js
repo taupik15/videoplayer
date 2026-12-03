@@ -1,5 +1,5 @@
 /*
- * COOP/COEP service worker for VideoPlayer's Vocal Remover page.
+ * COOP/COEP + cache offline service worker for VideoPlayer's Vocal Remover page.
  * GitHub Pages cannot configure these response headers directly.
  *
  * IMPORTANT: /petik/ is an independent top-level page. Its HTML and all
@@ -8,13 +8,66 @@
  * while preserving cross-origin isolation on the Vocal Remover page.
  *
  * Cross-origin requests, media, and Range responses are also left untouched.
+ *
+ * Offline: respons same-origin disimpan (sudah dengan header COOP/COEP, supaya
+ * isolasi tetap ada saat offline). Berkas runtime ONNX di ort/ memakai cache-first
+ * (ukurannya besar dan tidak berubah); selain itu network-first dengan cadangan cache.
+ * Versi cache mengikuti ?v= pada alamat service worker ini.
  */
-self.addEventListener("install", function () {
+var CACHE_PREFIX = "vp-app-";
+var CACHE_VERSION = "0";
+try { CACHE_VERSION = new URL(self.location.href).searchParams.get("v") || "0"; } catch (error) {}
+var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+
+/* Berkas kecil yang disimpan saat install. Yang gagal diambil dilewati (tidak membatalkan install).
+   ort/*.wasm sengaja tidak di sini: disimpan otomatis saat pertama dipakai (11 MB dan 22 MB). */
+var PRECACHE = [
+  "./", "index.html", "manifest.webmanifest",
+  "theme.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
+  "worker.js", "dsp.js", "encoder.js", "lib/lame.min.js",
+  "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
+];
+
+function wrap(response) {
+  if (response.status === 0 || response.type === "opaque" || response.type === "opaqueredirect" || response.status === 206) {
+    return response;
+  }
+  var headers = new Headers(response.headers);
+  headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: headers
+  });
+}
+
+async function precache() {
+  var cache = await caches.open(CACHE_NAME);
+  await Promise.all(PRECACHE.map(async function (path) {
+    try {
+      var request = new Request(new URL(path, self.registration.scope).href, { cache: "reload" });
+      var response = await fetch(request);
+      if (response.ok && response.status === 200) await cache.put(request, wrap(response));
+    } catch (error) {}
+  }));
+}
+
+async function dropOldCaches() {
+  var keys = await caches.keys();
+  await Promise.all(keys.filter(function (key) {
+    return key.indexOf(CACHE_PREFIX) === 0 && key !== CACHE_NAME;
+  }).map(function (key) { return caches.delete(key); }));
+}
+
+self.addEventListener("install", function (event) {
   self.skipWaiting();
+  event.waitUntil(precache());
 });
 
 self.addEventListener("activate", function (event) {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(Promise.all([self.clients.claim(), dropOldCaches()]));
 });
 
 function isPetikPath(pathname) {
@@ -26,6 +79,39 @@ function isPetikPath(pathname) {
   }
   var petikWithoutSlash = petikRoot.replace(/\/$/, "");
   return pathname === petikWithoutSlash || pathname.indexOf(petikRoot) === 0;
+}
+
+function isOrtPath(pathname) {
+  try {
+    return pathname.indexOf(new URL("ort/", self.registration.scope).pathname) === 0;
+  } catch (error) {
+    return false;
+  }
+}
+
+async function handle(request, ortFile) {
+  var cache = await caches.open(CACHE_NAME);
+  if (ortFile) {
+    var hit = await cache.match(request, { ignoreSearch: true });
+    if (hit) return hit;
+  }
+  try {
+    var response = await fetch(request);
+    var out = wrap(response);
+    if (request.method === "GET" && response.status === 200 && out !== response) {
+      cache.put(request, out.clone()).catch(function () {});
+    }
+    return out;
+  } catch (error) {
+    var cached = await cache.match(request, { ignoreSearch: true });
+    if (!cached && request.mode === "navigate") {
+      cached = await cache.match(new URL("index.html", self.registration.scope).href, { ignoreSearch: true })
+        || await cache.match(self.registration.scope, { ignoreSearch: true });
+    }
+    if (cached) return cached;
+    console.error(error);
+    return Response.error();
+  }
 }
 
 self.addEventListener("fetch", function (event) {
@@ -47,21 +133,5 @@ self.addEventListener("fetch", function (event) {
   if (request.destination === "video" || request.destination === "audio" || request.destination === "image") return;
   if (request.headers && request.headers.has("range")) return;
 
-  event.respondWith(fetch(request).then(function (response) {
-    if (response.status === 0 || response.type === "opaque" || response.type === "opaqueredirect" || response.status === 206) {
-      return response;
-    }
-    var headers = new Headers(response.headers);
-    headers.set("Cross-Origin-Embedder-Policy", "require-corp");
-    headers.set("Cross-Origin-Opener-Policy", "same-origin");
-    headers.set("Cross-Origin-Resource-Policy", "same-origin");
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: headers
-    });
-  }).catch(function (error) {
-    console.error(error);
-    return Response.error();
-  }));
+  event.respondWith(handle(request, isOrtPath(url.pathname)));
 });

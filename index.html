@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light dark">
-<script src="theme.js?v=1020"></script>
+<script src="theme.js?v=1021"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.18.0 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.18.1 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1020";
+var ASSET_V = "1021";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -679,7 +679,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.18.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.18.1</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -714,12 +714,14 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </ul>
 <h3>Tampilan</h3>
 <p>Pilih Terang, Gelap, atau Otomatis di Pengaturan proses, bagian Tampilan, layar, notifikasi, dan penyimpanan. Halaman Petik Downloader tetap memakai tema terang.</p>
+<h3>Offline</h3>
+<p>Setelah dibuka sekali dengan internet, aplikasi dan runtime ONNX (folder ort/) tersimpan di perangkat, dan model tersimpan setelah pertama diunduh. Berkas runtime WASM dan WebGPU yang besar tersimpan saat pertama kali dipakai, jadi jalankan tiap mode sekali dengan internet. Ekspor MP3 masih memuat lamejs dari internet kecuali berkas lib/lame.min.js ditambahkan. Di iPhone, Safari bisa menghapus data situs yang lama tidak dibuka; menambahkan ke Layar Utama membantu menjaganya.</p>
 <h3>WebGPU</h3>
 <p>Saklar WebGPU di Pengaturan proses mencoba memakai GPU untuk inferensi model. Bawaannya mati (WASM). Bila GPU tidak tersedia atau gagal, aplikasi otomatis memakai WASM. Mengubah saklar melepas model; model dimuat ulang saat proses dimulai. Sesi GPU dilepas otomatis saat tab ke latar belakang untuk menghemat memori. Uji banding kecepatan dan kemiripan hasil WASM dan WebGPU ada di Diagnostik runtime.</p>
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.18.0.</p>
+<p id="guideVersion">VideoPlayer versi 10.18.1.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 <h3>Pengaturan</h3>
 <button id="resetSettings" type="button" class="ghost">Reset pengaturan</button>
@@ -730,13 +732,13 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <p id="resetMsg" class="sub" role="status"></p>
 </div>
 </dialog>
-<script src="exporter.js?v=1020"></script>
-<script src="mp4mux.js?v=1020"></script>
-<script src="zip.js?v=1020"></script>
-<script src="vp9webm.js?v=1020"></script>
-<script src="petik.js?v=1020"></script>
-<script src="mobile.js?v=1020"></script>
-<script src="convenience.js?v=1020"></script>
+<script src="exporter.js?v=1021"></script>
+<script src="mp4mux.js?v=1021"></script>
+<script src="zip.js?v=1021"></script>
+<script src="vp9webm.js?v=1021"></script>
+<script src="petik.js?v=1021"></script>
+<script src="mobile.js?v=1021"></script>
+<script src="convenience.js?v=1021"></script>
 
 <script>
 (function () {
@@ -1860,8 +1862,8 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.18.0 · ONNX Runtime Web 1.22.0");
-  L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) : " · belum ada sesi aktif"));
+  L.push("VideoPlayer 10.18.1 · ONNX Runtime Web 1.22.0");
+  L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
   L.push("Thread diminta: " + threadEl.value + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
