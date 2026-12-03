@@ -1,4 +1,6 @@
-/* Worker inferensi v2. Hanya WASM. Satu model tetap dimuat.
+/* Worker inferensi v2. WASM (bawaan) atau WebGPU (opsional, dari saklar di UI). Satu model tetap dimuat.
+   Bundel ONNX Runtime dimuat saat init: ort.webgpu.min.js bila WebGPU diminta dan tersedia, selain itu ort.wasm.min.js.
+   Worker dibuat ulang setiap saklar WebGPU berubah, jadi satu Worker hanya memuat satu bundel.
    Setiap pesan runRange memproses satu jendela pendek dan mengembalikan
    hanya sampel [outStart, outStart+outLen) pada garis waktu berkas.
    MDX memakai indeks chunk global (kelipatan GEN) supaya sambungan
@@ -6,9 +8,10 @@
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
 importScripts("dsp.js?v=1017");
-importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js");
-
 var ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+var useGpu = false;
+var gpuState = { requested: false, note: "" };
+var currentBackend = "wasm";
 var sessions = [];
 var kind = null;
 var cfg = null;
@@ -40,7 +43,9 @@ function envInfo() {
     sab: typeof SharedArrayBuffer === "function",
     requested: threadsRequested,
     envThreads: ort.env.wasm.numThreads,
-    hw: (navigator.hardwareConcurrency || 1)
+    hw: (navigator.hardwareConcurrency || 1),
+    webgpuRequested: gpuState.requested,
+    webgpuNote: gpuState.note
   };
 }
 
@@ -57,6 +62,21 @@ self.onmessage = function (ev) {
   Promise.resolve(job).catch(fail);
 };
 
+async function probeGpu() {
+  if (typeof navigator === "undefined" || !navigator.gpu) return { ok: false, note: "WebGPU tidak tersedia di Worker browser ini." };
+  try {
+    var adapter = await Promise.race([
+      navigator.gpu.requestAdapter(),
+      new Promise(function (res) { setTimeout(function () { res("timeout"); }, 4000); })
+    ]);
+    if (adapter === "timeout") return { ok: false, note: "Pengecekan GPU melewati batas waktu." };
+    if (!adapter) return { ok: false, note: "Tidak ada GPU yang bisa dipakai browser." };
+    return { ok: true, note: "" };
+  } catch (e) {
+    return { ok: false, note: "Pengecekan GPU gagal: " + ((e && e.message) || e) + "." };
+  }
+}
+
 async function onInit(m) {
   currentStage = "inisialisasi WASM/ONNX Runtime";
   cancelFlag = false;
@@ -64,6 +84,24 @@ async function onInit(m) {
   threadsRequested = m.threads | 0;
   if (threadsRequested < 1) threadsRequested = 1;
   if (threadsRequested > 4) threadsRequested = 4;
+  gpuState = { requested: !!m.webgpu, note: "" };
+  useGpu = false;
+  if (gpuState.requested) {
+    currentStage = "memeriksa WebGPU";
+    var probe = await probeGpu();
+    useGpu = probe.ok;
+    gpuState.note = probe.note;
+  }
+  currentStage = "memuat ONNX Runtime";
+  if (useGpu) {
+    try { importScripts(ORT_BASE + "ort.webgpu.min.js"); }
+    catch (e) {
+      useGpu = false;
+      gpuState.note = "Bundel WebGPU gagal dimuat (" + ((e && e.message) || e) + ").";
+    }
+  }
+  if (!useGpu) importScripts(ORT_BASE + "ort.wasm.min.js");
+  currentStage = "inisialisasi WASM/ONNX Runtime";
   ort.env.wasm.wasmPaths = ORT_BASE;
   var sharedMemoryAvailable = !!(self.crossOriginIsolated && typeof SharedArrayBuffer === "function");
   /* Keep the requested choice visible in the UI; only the runtime falls back when
@@ -101,20 +139,41 @@ async function onLoad(m) {
   kind = m.kind;
   cfg = m.cfg || null;
   modelBytes = 0;
-  var opts = {
-    executionProviders: ["wasm"],
-    graphOptimizationLevel: "basic",
-    enableCpuMemArena: false,
-    enableMemPattern: false
-  };
+  function sessionOpts(gpu) {
+    return {
+      executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"],
+      graphOptimizationLevel: "basic",
+      enableCpuMemArena: false,
+      enableMemPattern: false
+    };
+  }
+  var gpuStillOk = useGpu;
+  var backends = [];
+  var fallbackNote = "";
   var t0 = performance.now();
   try {
     for (var i = 0; i < m.parts.length; i++) {
       checkCancel();
       var part = m.parts[i];
-      currentStage = "membuat sesi WASM untuk " + (part.label || part.role || (i + 1));
+      currentStage = "membuat sesi " + (gpuStillOk ? "WebGPU" : "WASM") + " untuk " + (part.label || part.role || (i + 1));
       modelBytes += part.buf.byteLength;
-      var session = await ort.InferenceSession.create(new Uint8Array(part.buf), opts);
+      var session = null;
+      if (gpuStillOk) {
+        try {
+          session = await ort.InferenceSession.create(new Uint8Array(part.buf), sessionOpts(true));
+          backends.push("webgpu");
+        } catch (gpuErr) {
+          /* Sesi GPU gagal: bagian ini dan sisanya dibuat ulang dengan WASM dari buffer yang sama. */
+          gpuStillOk = false;
+          fallbackNote = "Sesi WebGPU gagal (" + ((gpuErr && gpuErr.message) || gpuErr) + "); memakai WASM.";
+          checkCancel();
+          currentStage = "membuat sesi WASM (cadangan) untuk " + (part.label || part.role || (i + 1));
+        }
+      }
+      if (!session) {
+        session = await ort.InferenceSession.create(new Uint8Array(part.buf), sessionOpts(false));
+        backends.push("wasm");
+      }
       sessions.push({ role: part.role, session: session });
       part.buf = null;
     }
@@ -131,8 +190,14 @@ async function onLoad(m) {
     }
     throw loadErr;
   }
+  var gpuCount = backends.filter(function (b) { return b === "webgpu"; }).length;
+  currentBackend = gpuCount === 0 ? "wasm" : (gpuCount === backends.length ? "webgpu" : "mixed");
+  if (fallbackNote) gpuState.note = (gpuState.note ? gpuState.note + " " : "") + fallbackNote;
   var info = envInfo();
   info.op = "loaded";
+  info.backend = currentBackend;
+  info.backends = backends;
+  info.gpuNote = gpuState.note;
   info.loadMs = performance.now() - t0;
   info.modelBytes = modelBytes;
   info.inputs = sessions.map(function (s) {
@@ -169,6 +234,7 @@ async function onRunRange(m) {
     outSamples: out.outSamples,
     peakBytes: peak,
     envThreads: ort.env.wasm.numThreads,
+    backend: currentBackend,
     l: out.l,
     r: out.r,
   }, [out.l.buffer, out.r.buffer]);

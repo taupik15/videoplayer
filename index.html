@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light dark">
-<script src="theme.js?v=1018"></script>
+<script src="theme.js?v=1020"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.17.2 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.18.0 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1018";
+var ASSET_V = "1020";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -342,6 +342,16 @@ dialog.guide::backdrop{background:rgba(40,32,20,.45)}
 .guide-body ol,.guide-body ul{display:block;margin:0;padding-left:20px;list-style:revert}
 .guide-body li{border:0;padding:2px 0}
 .reset-box{margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);display:grid;gap:8px}
+.gpu-row{margin-top:8px;display:grid;gap:4px}
+.gpu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.gpu-head label{display:block}
+.gpu-switch{-webkit-appearance:none;appearance:none;flex:0 0 auto;position:relative;width:52px;height:32px;margin:0;padding:0;border-radius:16px;border:1px solid var(--line-strong);background:var(--surface-soft);cursor:pointer;transition:background .15s,border-color .15s}
+.gpu-switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.gpu-switch:checked{background:var(--accent);border-color:var(--accent)}
+.gpu-switch:checked::after{transform:translateX(20px);background:var(--on-accent)}
+.gpu-switch:disabled{opacity:.42;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.gpu-switch,.gpu-switch::after{transition:none}}
+.gpu-bench{display:grid;gap:8px;margin-top:10px}
 @media(max-width:520px){
   .nav-extra{display:none}
   .steps li{font-size:.72rem}
@@ -459,6 +469,11 @@ label>*{min-width:0}
 <select id="threads"></select>
 <p id="threadNote" class="sub" style="margin-top:4px"></p>
 </label>
+<div class="gpu-row">
+<div class="gpu-head"><label for="webgpu">WebGPU (percepat inferensi)</label>
+<input id="webgpu" type="checkbox" role="switch" class="gpu-switch" aria-describedby="webgpuNote" disabled></div>
+<p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
+</div>
 <label style="margin-top:8px">Panjang segmen pemrosesan (hasil vokal disimpan per bagian)
 <select id="pcsel">
 <option value="0.5">30 detik</option>
@@ -491,7 +506,11 @@ label>*{min-width:0}
 <button id="stop" type="button" class="ghost" disabled>Berhenti</button>
 <button id="drop" type="button" class="ghost" disabled>Lepas model</button>
 </div>
-<details class="adv"><summary>Diagnostik runtime (thread, memori, kecepatan)</summary><pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre></details>
+<details class="adv"><summary>Diagnostik runtime (thread, memori, kecepatan)</summary><pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre>
+<div class="gpu-bench">
+<button id="gpuBench" type="button" class="ghost" disabled>Uji banding WASM dan WebGPU (15 detik)</button>
+<pre id="gpuBenchOut" class="diag" tabindex="0" aria-live="polite">Menjalankan 15 detik dari tengah berkas yang dipilih, dengan WASM lalu WebGPU, dan membandingkan waktu serta kemiripan hasil. Model dimuat ulang setelah uji.</pre>
+</div></details>
 </div>
 <section class="card status-panel" id="statusPanel" aria-label="Status proses">
 <div class="bar" id="barWrap" role="progressbar" aria-label="Kemajuan proses" aria-valuemin="0" aria-valuemax="100"><b id="bar"></b></div>
@@ -660,8 +679,8 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.17.2</p>
-Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM.
+<p class="sub" id="ver">VideoPlayer · versi 10.18.0</p>
+Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
 
@@ -695,10 +714,12 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </ul>
 <h3>Tampilan</h3>
 <p>Pilih Terang, Gelap, atau Otomatis di Pengaturan proses, bagian Tampilan, layar, notifikasi, dan penyimpanan. Halaman Petik Downloader tetap memakai tema terang.</p>
+<h3>WebGPU</h3>
+<p>Saklar WebGPU di Pengaturan proses mencoba memakai GPU untuk inferensi model. Bawaannya mati (WASM). Bila GPU tidak tersedia atau gagal, aplikasi otomatis memakai WASM. Mengubah saklar melepas model; model dimuat ulang saat proses dimulai. Sesi GPU dilepas otomatis saat tab ke latar belakang untuk menghemat memori. Uji banding kecepatan dan kemiripan hasil WASM dan WebGPU ada di Diagnostik runtime.</p>
 <h3>Model</h3>
-<p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM).</p>
+<p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.17.2.</p>
+<p id="guideVersion">VideoPlayer versi 10.18.0.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 <h3>Pengaturan</h3>
 <button id="resetSettings" type="button" class="ghost">Reset pengaturan</button>
@@ -709,13 +730,13 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <p id="resetMsg" class="sub" role="status"></p>
 </div>
 </dialog>
-<script src="exporter.js?v=1018"></script>
-<script src="mp4mux.js?v=1018"></script>
-<script src="zip.js?v=1018"></script>
-<script src="vp9webm.js?v=1018"></script>
-<script src="petik.js?v=1018"></script>
-<script src="mobile.js?v=1018"></script>
-<script src="convenience.js?v=1018"></script>
+<script src="exporter.js?v=1020"></script>
+<script src="mp4mux.js?v=1020"></script>
+<script src="zip.js?v=1020"></script>
+<script src="vp9webm.js?v=1020"></script>
+<script src="petik.js?v=1020"></script>
+<script src="mobile.js?v=1020"></script>
+<script src="convenience.js?v=1020"></script>
 
 <script>
 (function () {
@@ -743,7 +764,8 @@ function readPiece() {
 function saveProcessSettings() {
   try {
     localStorage.setItem(PROCESS_SETTINGS_KEY, JSON.stringify({
-      piece: $("pcsel").value, custom: $("pccustom").value, threads: threadEl.value
+      piece: $("pcsel").value, custom: $("pccustom").value, threads: threadEl.value,
+      webgpu: gpuEl.checked ? "1" : "0"
     }));
   } catch (e) {}
 }
@@ -754,6 +776,7 @@ function restoreProcessSettings() {
     if (saved.piece != null && Array.prototype.some.call($("pcsel").options, function (o) { return o.value === String(saved.piece); })) $("pcsel").value = String(saved.piece);
     if (saved.custom != null) $("pccustom").value = saved.custom;
     if (["1", "2", "3"].indexOf(String(saved.threads)) >= 0) threadEl.value = String(saved.threads);
+    gpuEl.checked = String(saved.webgpu) === "1";
   } else if (IS_MOBILE) {
     $("pcsel").value = "1";
   }
@@ -835,6 +858,7 @@ var MODELS = [
 ];
 
 var modelEl = $("model"), threadEl = $("threads");
+var gpuEl = $("webgpu"), gpuSupport = { state: "checking", reason: "", limits: null };
 var worker = null, pending = null, loadedKey = "", prepInfo = null;
 var source = null, pieces = [], busy = false, stopFlag = false, audioUrl = "";
 var batchQueue = [], batchBusy = false, batchStop = false, batchPaused = false, batchPauseResolver = null;
@@ -903,6 +927,217 @@ function paintIso() {
   $("iso").textContent = t;
 }
 function paintDetail() { $("detail").textContent = currentModel().note; }
+/* ---------- WebGPU (opsional, bawaan mati) ---------- */
+function gpuFlag() { return gpuEl && gpuEl.checked ? "1" : "0"; }
+function backendLabel(info) {
+  if (info && info.backend === "webgpu") return "WebGPU";
+  if (info && info.backend === "mixed") return "campuran WebGPU + WASM";
+  return "WASM";
+}
+function paintGpu() {
+  var note = $("webgpuNote");
+  if (!note) return;
+  var bench = $("gpuBench");
+  if (bench) bench.disabled = gpuSupport.state !== "ok" || anyBusy();
+  if (gpuSupport.state === "checking") {
+    gpuEl.disabled = true;
+    note.textContent = "Memeriksa dukungan WebGPU…";
+    return;
+  }
+  if (gpuSupport.state !== "ok") {
+    gpuEl.checked = false;
+    gpuEl.disabled = true;
+    note.textContent = "WebGPU tidak tersedia: " + gpuSupport.reason + " Inferensi memakai WASM.";
+    return;
+  }
+  var locked = anyBusy();
+  gpuEl.disabled = locked;
+  note.textContent = (gpuEl.checked
+    ? "WebGPU nyala. Model memakai GPU; operator yang belum didukung GPU otomatis memakai WASM, dan bila GPU gagal sesi kembali ke WASM."
+    : "WebGPU mati. Inferensi memakai WASM, jalur bawaan yang sudah teruji.")
+    + " Mengubah saklar melepas model; model dimuat ulang saat proses dimulai."
+    + (locked ? " Tidak bisa diubah saat proses berjalan." : "");
+}
+async function detectWebGPU() {
+  var r = { state: "no", reason: "", limits: null };
+  try {
+    if (!self.isSecureContext) r.reason = "halaman harus dibuka lewat https.";
+    else if (!navigator.gpu) r.reason = "browser ini belum mendukung WebGPU (di iPhone butuh iOS/Safari yang lebih baru).";
+    else {
+      var adapter = await Promise.race([
+        navigator.gpu.requestAdapter(),
+        new Promise(function (res) { setTimeout(function () { res("timeout"); }, 4000); })
+      ]);
+      if (adapter === "timeout") r.reason = "pengecekan GPU melewati batas waktu.";
+      else if (!adapter) r.reason = "browser tidak menemukan GPU yang bisa dipakai.";
+      else {
+        r.state = "ok";
+        var lim = adapter.limits || {};
+        r.limits = { maxBufferSize: lim.maxBufferSize || 0, maxStorageBufferBindingSize: lim.maxStorageBufferBindingSize || 0 };
+      }
+    }
+  } catch (e) {
+    r.state = "no";
+    r.reason = "pengecekan gagal (" + ((e && e.message) || e) + ").";
+  }
+  gpuSupport = r;
+  paintGpu();
+  paintDiag();
+}
+function setupGpuSwitch() {
+  gpuEl.onchange = function () {
+    if (anyBusy()) { gpuEl.checked = !gpuEl.checked; paintGpu(); return; }
+    saveProcessSettings();
+    if (worker || loadedKey) {
+      /* Backend hanya bisa dipilih saat sesi dibuat: Worker lama dibuang (juga melepas memori GPU), sesi baru dibuat saat proses/Siapkan model. */
+      killWorker();
+      setStatus("Model dilepas karena pengaturan WebGPU berubah.");
+      setWarn("WebGPU " + (gpuEl.checked ? "dinyalakan" : "dimatikan") + ". Sesi dibuat ulang otomatis saat proses dimulai, atau tekan Siapkan model.");
+      setBusy(false);
+    }
+    paintGpu();
+    paintDiag();
+  };
+  /* Hemat memori: sesi GPU dilepas saat tab ke latar belakang dan tidak ada proses berjalan. */
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden || anyBusy() || !worker || !prepInfo || prepInfo.backend === "wasm") return;
+    killWorker();
+    appendWarn("Sesi GPU dilepas saat tab di latar belakang untuk menghemat memori. Model dimuat ulang otomatis saat proses dimulai.");
+    setBusy(false);
+    paintDiag();
+  });
+  $("gpuBench").onclick = runGpuBench;
+  setTimeout(detectWebGPU, 0);
+}
+/* ---------- Uji banding WASM dan WebGPU (15 detik) ---------- */
+function compareStereo(aL, aR, bL, bR) {
+  var n = Math.min(aL.length, aR.length, bL.length, bR.length), peak = 0, sd = 0, sa = 0;
+  for (var c = 0; c < 2; c++) {
+    var a = c ? aR : aL, b = c ? bR : bL;
+    for (var i = 0; i < n; i++) {
+      var d = a[i] - b[i], ad = d < 0 ? -d : d;
+      if (ad > peak) peak = ad;
+      sd += d * d; sa += a[i] * a[i];
+    }
+  }
+  var cnt = n * 2;
+  var rmsD = cnt ? Math.sqrt(sd / cnt) : 0, rmsA = cnt ? Math.sqrt(sa / cnt) : 0;
+  var snr = rmsD === 0 ? Infinity : (rmsA > 0 ? 20 * Math.log10(rmsA / rmsD) : NaN);
+  return { samples: n, peak: peak, rmsDiff: rmsD, rmsRef: rmsA, snrDb: snr };
+}
+function benchVerdict(snr) {
+  if (snr !== snr) return "tidak bisa dinilai (hasil acuan hening)";
+  if (snr === Infinity) return "identik";
+  if (snr >= 40) return "praktis identik";
+  if (snr >= 25) return "beda kecil, kemungkinan sulit terdengar";
+  return "beda cukup besar; dengarkan dulu sebelum memakai WebGPU untuk hasil akhir";
+}
+async function benchMemory() {
+  try {
+    if (self.crossOriginIsolated && performance.measureUserAgentSpecificMemory) {
+      var m = await performance.measureUserAgentSpecificMemory();
+      return m && m.bytes ? m.bytes : null;
+    }
+  } catch (e) {}
+  return null;
+}
+async function benchSession(model, threads, gpu, signal) {
+  killWorker();
+  worker = new Worker("worker.js?v=" + ASSET_V);
+  worker.onmessage = onWorkerMessage;
+  worker.onerror = function (e) {
+    var err = new Error(e.message || "Worker gagal dimuat");
+    if (pending) { pending.reject(err); pending = null; }
+  };
+  var ready = waitOp("inited");
+  worker.postMessage({ op: "init", threads: threads, webgpu: gpu });
+  await ready;
+  var fetched = [];
+  for (var i = 0; i < model.parts.length; i++) fetched.push(await fetchPart(model.parts[i], signal));
+  var xfer = fetched.map(function (p) { return p.buf; });
+  var loaded = waitOp("loaded");
+  worker.postMessage({ op: "load", kind: model.kind, cfg: model.cfg || null, parts: fetched }, xfer);
+  var info = await loaded;
+  fetched.forEach(function (p) { p.buf = null; });
+  return info;
+}
+async function benchRun(span, ss, sl) {
+  var pcm = await source.read(span.bufStart, span.bufEnd - span.bufStart);
+  var l = pcm.l, r = pcm.r;
+  var wait = waitOp("result");
+  var t0 = performance.now();
+  worker.postMessage({ op: "runRange", piece: 0, sub: 0, subCount: 1, bufStart: span.bufStart, outStart: ss, outLen: sl, l: l, r: r }, [l.buffer, r.buffer]);
+  var res = await wait;
+  return { ms: performance.now() - t0, res: res };
+}
+function benchReport(rep) {
+  var L = [];
+  L.push("Uji banding " + num(rep.sec, 0) + " detik · " + rep.model + " · " + rep.threads + " thread · " + rep.name);
+  rep.rows.forEach(function (r) {
+    L.push(r.label + ": sesi " + num(r.loadMs / 1000, 1) + " dtk · jalan pertama " + num(r.run1 / 1000, 1) + " dtk · jalan kedua " + num(r.run2 / 1000, 1)
+      + " dtk · RTF " + num(r.run2 / 1000 / rep.sec, 2) + (r.mem ? " · memori halaman " + mb(r.mem) : ""));
+  });
+  var w = rep.rows[0], g = rep.rows[1];
+  if (g && g.backend === "wasm") {
+    L.push("WebGPU tidak aktif pada uji ini" + (g.note ? ": " + g.note : ".") + " Tidak ada perbandingan.");
+  } else if (g && rep.cmp) {
+    var sp = w.run2 / g.run2;
+    L.push("Kecepatan (jalan kedua): WebGPU " + num(sp, 1) + "× " + (sp >= 1 ? "lebih cepat" : "(lebih lambat)") + " dari WASM.");
+    L.push("Selisih hasil vokal WebGPU terhadap WASM: puncak " + num(rep.cmp.peak, 4) + " · RMS " + num(rep.cmp.rmsDiff, 5)
+      + " · SNR " + (isFinite(rep.cmp.snrDb) ? num(rep.cmp.snrDb, 1) + " dB" : "tak terhingga") + " → " + benchVerdict(rep.cmp.snrDb) + ".");
+    if (g.backend === "mixed") L.push("Sebagian bagian model memakai WASM karena sesi GPU-nya gagal" + (g.note ? " (" + g.note + ")" : "") + ".");
+  }
+  L.push("Jalan pertama termasuk pemanasan (kompilasi shader). " + (rep.rows.some(function (r) { return r.mem; }) ? "Memori halaman dari Chrome tidak mencakup memori GPU. " : "Browser ini tidak melaporkan memori halaman. ") + "Ulangi beberapa kali untuk angka yang stabil.");
+  return L.join("\n");
+}
+async function runGpuBench() {
+  var out = $("gpuBenchOut");
+  if (anyBusy() || gpuSupport.state !== "ok") return;
+  if (!source) { out.textContent = "Pilih berkas audio dulu; uji memakai 15 detik dari tengah berkas."; return; }
+  var model = currentModel(), threads = threadEl.value | 0;
+  var total = source.samples;
+  var ss = Math.max(0, Math.floor((total / 2) / SUB) * SUB);
+  if (ss + 2 * SR > total) ss = 0;
+  var sl = Math.min(SUB, total - ss);
+  var span = spanFor(model, ss, sl, total);
+  var rows = [], outs = [];
+  setBusy(true); setErr(null); setWarn(""); stopFlag = false;
+  modelFetchController = new AbortController();
+  try {
+    var modes = [false, true];
+    for (var m = 0; m < modes.length; m++) {
+      if (stopFlag) break;
+      var tag = "Uji " + (modes[m] ? "WebGPU" : "WASM") + " (" + (m + 1) + "/2): ";
+      out.textContent = tag + "menyiapkan model…";
+      var info = await benchSession(model, threads, modes[m], modelFetchController.signal);
+      var row = { label: backendLabel(info), backend: info.backend, loadMs: info.loadMs, note: info.gpuNote || "" };
+      out.textContent = tag + "jalan pertama…";
+      var r1 = await benchRun(span, ss, sl);
+      r1.res.l = null; r1.res.r = null;
+      out.textContent = tag + "jalan kedua…";
+      var r2 = await benchRun(span, ss, sl);
+      row.run1 = r1.ms; row.run2 = r2.ms;
+      row.mem = await benchMemory();
+      outs.push({ l: r2.res.l, r: r2.res.r });
+      rows.push(row);
+    }
+    if (stopFlag || rows.length < 2) { out.textContent = "Uji dihentikan."; }
+    else {
+      var cmp = rows[1].backend !== "wasm" ? compareStereo(outs[0].l, outs[0].r, outs[1].l, outs[1].r) : null;
+      out.textContent = benchReport({ sec: sl / SR, model: model.label, threads: threads, name: source.name || "audio", rows: rows, cmp: cmp });
+    }
+  } catch (e) {
+    out.textContent = (e && e.cancel) || stopFlag ? "Uji dihentikan." : "Uji gagal: " + ((e && e.message) || e);
+  } finally {
+    outs = null;
+    modelFetchController = null;
+    if (hardCancelTimer) { clearTimeout(hardCancelTimer); hardCancelTimer = 0; hardCancelTarget = null; }
+    killWorker();
+    setStatus("Uji banding selesai. Model dimuat ulang saat proses dimulai.");
+    setBusy(false);
+    paintDiag();
+  }
+}
 function setupThreadOptions() {
   var hw = Math.max(1, navigator.hardwareConcurrency || 1);
   var shared = !!(self.crossOriginIsolated && typeof SharedArrayBuffer === "function");
@@ -927,6 +1162,7 @@ MODELS.forEach(function (m) {
 modelEl.selectedIndex = 3;
 setupThreadOptions();
 restoreProcessSettings();
+setupGpuSwitch();
 paintIso();
 paintDetail();
 renderList();
@@ -940,6 +1176,7 @@ function setBusy(on) {
   $("file").disabled = on;
   modelEl.disabled = on;
   threadEl.disabled = on;
+  paintGpu();
   $("pcsel").disabled = on;
   $("pccustom").disabled = on;
   $("merge").disabled = on || pieces.length < 2;
@@ -1623,7 +1860,9 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.17.2 · ONNX Runtime Web 1.22.0 (WASM)");
+  L.push("VideoPlayer 10.18.0 · ONNX Runtime Web 1.22.0");
+  L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) : " · belum ada sesi aktif"));
+  if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
   L.push("Thread diminta: " + threadEl.value + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
   L.push("crossOriginIsolated: " + !!self.crossOriginIsolated + " · SharedArrayBuffer: " + (typeof SharedArrayBuffer === "function") + " · logical processor: " + (navigator.hardwareConcurrency || "tidak dilaporkan"));
@@ -1633,7 +1872,7 @@ function paintDiag() {
   if (lastPeakEst) L.push("Estimasi puncak buffer Worker: " + mb(lastPeakEst) + " (hitungan aplikasi, bukan pengukuran RSS)");
   var groups = {};
   runLog.forEach(function (r) {
-    var k = r.model + " · diminta " + r.req + " thread, aktif " + r.act;
+    var k = r.model + " · diminta " + r.req + " thread, aktif " + r.act + " · " + (r.gpu || "WASM");
     var g = groups[k] || (groups[k] = { rtf: [], bad: 0 });
     if (r.ok === "ok" && r.audioSec > 0) g.rtf.push(r.wallMs / 1000 / r.audioSec); else g.bad++;
   });
@@ -1704,7 +1943,7 @@ async function waitIfBatchPaused() {
 }
 var HISTORY_KEY = "videoplayer-v7-history";
 var HISTORY_MAX = 50, HISTORY_VISIBLE = 10;
-var HISTORY_SETTING_KEYS = ["model", "modelLabel", "threads", "piece", "pieceLabel", "pccustom", "xfmt", "vformat", "vkbps"];
+var HISTORY_SETTING_KEYS = ["model", "modelLabel", "threads", "piece", "pieceLabel", "pccustom", "xfmt", "vformat", "vkbps", "webgpu", "backend"];
 var historyShowAll = false, historyQuotaWarned = false, historyNote = "", HISTORY_EMPTY_TEXT = "";
 /* Riwayat lama (≤12 entri, tanpa field settings/elapsedMs) dibaca apa adanya; tidak ada migrasi destruktif. */
 function loadHistory() {
@@ -1776,6 +2015,7 @@ function historySettingsText(s) {
   var parts = [];
   if (s.modelLabel || s.model) parts.push(s.modelLabel || s.model);
   if (s.threads) parts.push(s.threads + " thread");
+  if (s.backend) { if (s.backend !== "WASM") parts.push(s.backend); } else if (s.webgpu === "1") parts.push("WebGPU");
   if (s.pieceLabel) parts.push("segmen " + s.pieceLabel);
   if (s.xfmt) parts.push("ekspor " + s.xfmt);
   if (s.vformat) parts.push("video " + String(s.vformat).toUpperCase() + (s.vkbps ? " · AAC " + s.vkbps + " kbps" : ""));
@@ -2887,6 +3127,7 @@ async function prepareModel() {
   if (!source || busy) return;
   var model = currentModel();
   var threads = threadEl.value | 0;
+  var useGpu = gpuFlag();
   setBusy(true); setErr(null); setWarn("");
   killWorker();
   modelFetchController = new AbortController();
@@ -2899,7 +3140,7 @@ async function prepareModel() {
       else setErr(err);
     };
     var ready = waitOp("inited");
-    worker.postMessage({ op: "init", threads: threads });
+    worker.postMessage({ op: "init", threads: threads, webgpu: useGpu === "1" });
     var info = await ready;
     if (info.dsp) setStatus("DSP baik. Mengunduh model…");
     var fetched = [];
@@ -2913,15 +3154,15 @@ async function prepareModel() {
     var xfer = fetched.map(function (p) { return p.buf; });
     var loaded = waitOp("loaded");
     worker.postMessage({ op: "load", kind: model.kind, cfg: model.cfg || null, parts: fetched }, xfer);
-    setStatus("Membuat sesi WASM…");
+    setStatus(useGpu === "1" ? "Membuat sesi (WebGPU, cadangan WASM)…" : "Membuat sesi WASM…");
     prepInfo = await loaded;
     fetched.forEach(function (p) { p.buf = null; });
-    loadedKey = model.id + "|" + threads;
+    loadedKey = model.id + "|" + threads + "|" + useGpu;
     paintDiag();
     var ask = threads, got = prepInfo.envThreads;
     setStatus(model.label + " siap. Diminta " + ask + " thread, aktif " + got
       + (prepInfo.isolated ? " (terisolasi)" : " (tidak terisolasi)")
-      + ". Muat " + num(prepInfo.loadMs / 1000, 1) + " dtk, model " + mb(prepInfo.modelBytes) + ".");
+      + ". Backend: " + backendLabel(prepInfo) + ". Muat " + num(prepInfo.loadMs / 1000, 1) + " dtk, model " + mb(prepInfo.modelBytes) + ".");
     if (ask > 1 && got < ask) {
       var reason = (!self.crossOriginIsolated || typeof SharedArrayBuffer !== "function")
         ? "Browser/halaman belum menyediakan SharedArrayBuffer, sehingga WASM memakai 1 thread aktif."
@@ -2929,6 +3170,9 @@ async function prepareModel() {
       setWarn("Kamu memilih " + ask + " threads; yang aktif saat ini " + got + ". " + reason + " Pilihan " + ask + " tetap tersimpan; kualitas model tidak diturunkan.");
     } else if (ask > 1 && (navigator.hardwareConcurrency || 1) < ask) {
       setWarn("Thread " + ask + " dipilih meski perangkat melaporkan hanya " + (navigator.hardwareConcurrency || 1) + " logical processor. Kecepatan bisa tidak meningkat; kualitas model tetap sama.");
+    }
+    if (useGpu === "1" && prepInfo.backend !== "webgpu") {
+      appendWarn("WebGPU diminta tetapi tidak dipakai penuh (" + backendLabel(prepInfo) + ")." + (prepInfo.gpuNote ? " " + prepInfo.gpuNote : "") + " Kualitas model tidak berubah.");
     }
     setBar(null);
   } catch (e) {
@@ -3006,7 +3250,7 @@ async function runGo(resume) {
   if (!source || busy) return;
   if (!resume) clearRemoteVocalPreview();
   stopFlag = false;
-  if (!worker || !loadedKey || loadedKey.split("|")[0] !== currentModel().id || loadedKey.split("|")[1] !== threadEl.value) {
+  if (!worker || !loadedKey || loadedKey.split("|")[0] !== currentModel().id || loadedKey.split("|")[1] !== threadEl.value || loadedKey.split("|")[2] !== gpuFlag()) {
     /* Pilihan model dan thread pengguna dipakai apa adanya; model diambil dari cache browser bila ada. */
     if (worker && !busy) killWorker();
     await prepareModel();
@@ -3033,6 +3277,7 @@ async function runGo(resume) {
   runStartedAt = performance.now();
   setBusy(true); setErr(null); stopFlag = false;
   modelUsed = model.id;
+  var runBackend = prepInfo ? backendLabel(prepInfo) : "WASM";
   var startP = 0, runAudio = 0, runMs = 0, errored = false;
   if (resume) startP = pieces.length;
   else {
@@ -3124,7 +3369,12 @@ async function runGo(resume) {
     setErr(e);
     setStatus("Berhenti karena gagal. Bagian yang sudah selesai tidak dihapus; Worker dibersihkan dan model dimuat ulang saat dilanjutkan.");
     await abortSink(activeSink);
+    var gpuFailed = !!(prepInfo && prepInfo.backend !== "wasm" && !e.cancel && !stopFlag);
     killWorker();
+    if (gpuFailed) {
+      gpuEl.checked = false; saveProcessSettings(); paintGpu();
+      appendWarn("WebGPU gagal saat inferensi, jadi saklar dimatikan otomatis. Tekan Lanjutkan atau Proses lagi untuk memakai WASM.");
+    }
   }
   await abortSink(activeSink);
   if (hardCancelTimer) { clearTimeout(hardCancelTimer); hardCancelTimer = 0; hardCancelTarget = null; }
@@ -3135,7 +3385,7 @@ async function runGo(resume) {
   if (completed) {
     addHistory("Vocal Remover", source.name || "audio", pieces.reduce(function (sum, rec) { return sum + (rec.bytes || 0); }, 0), elapsedMs, processSettingsSummary());
   }
-  runLog.push({ model: model.id, req: threadEl.value, act: prepInfo ? prepInfo.envThreads : "?", audioSec: runAudio, wallMs: runMs, ok: completed ? "ok" : (errored ? "gagal" : "stop") });
+  runLog.push({ model: model.id, req: threadEl.value, act: prepInfo ? prepInfo.envThreads : "?", gpu: runBackend, audioSec: runAudio, wallMs: runMs, ok: completed ? "ok" : (errored ? "gagal" : "stop") });
   if (runLog.length > 60) runLog.shift();
   $("peakNote").textContent = peakSummary();
   if (!completed && pieces.length > 0 && pieces.length < nPiece && !batchBusy) {
@@ -3143,7 +3393,7 @@ async function runGo(resume) {
     appendWarn("Bagian 1–" + pieces.length + " tersimpan. Tekan 'Lanjutkan dari bagian terakhir' untuk meneruskan dengan model dan pengaturan yang sama; hasilnya identik dengan proses tanpa henti.");
   } else resumeInfo = null;
   paintDiag();
-  $("processTime").textContent = "Waktu pemrosesan vokal " + (source.name || "audio") + ": " + elapsedLabel(elapsedMs)
+  $("processTime").textContent = "Waktu pemrosesan vokal " + (source.name || "audio") + ": " + elapsedLabel(elapsedMs) + " · " + runBackend
     + (completed ? " · selesai" : (stopFlag || batchStop ? " · dihentikan" : " · tidak selesai"));
   setBusy(false);
   renderList();
@@ -3886,7 +4136,8 @@ window.addEventListener("beforeunload", function (ev) {
 function selectedText(sel) { var o = sel && sel.options && sel.options[sel.selectedIndex]; return o ? o.text : ""; }
 function processSettingsSummary() {
   var m = currentModel();
-  var o = { model: m.id, modelLabel: m.label, threads: String(threadEl.value), piece: $("pcsel").value, pieceLabel: selectedText($("pcsel")), xfmt: $("xfmt").value };
+  var o = { model: m.id, modelLabel: m.label, threads: String(threadEl.value), piece: $("pcsel").value, pieceLabel: selectedText($("pcsel")), xfmt: $("xfmt").value, webgpu: gpuFlag() };
+  if (prepInfo) o.backend = backendLabel(prepInfo);
   if ($("pcsel").value === "custom") o.pccustom = String($("pccustom").value);
   return o;
 }
@@ -3907,6 +4158,11 @@ function applyHistorySettings(entry) {
   var done = [];
   if (setSelectIfPresent(modelEl, s.model)) done.push("model");
   if (setSelectIfPresent(threadEl, s.threads)) done.push("thread");
+  if (s.webgpu != null && gpuSupport.state === "ok" && (String(s.webgpu) === "1") !== gpuEl.checked) {
+    gpuEl.checked = String(s.webgpu) === "1";
+    gpuEl.dispatchEvent(new Event("change", { bubbles: true }));
+    done.push("WebGPU");
+  }
   if (setSelectIfPresent($("pcsel"), s.piece)) {
     done.push("segmen");
     if (s.piece === "custom" && s.pccustom != null) { $("pccustom").value = s.pccustom; $("pccustom").dispatchEvent(new Event("input", { bubbles: true })); }
