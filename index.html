@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5ed">
 <meta name="color-scheme" content="light dark">
-<script src="theme.js?v=1021"></script>
+<script src="theme.js?v=1022"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.18.1 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.19.0 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1021";
+var ASSET_V = "1022";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -314,7 +314,7 @@ button.nav-tab.is-active{background:var(--accent-soft);border-color:var(--line-a
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 body{padding-bottom:calc(var(--ab-h,0px) + max(30px,env(safe-area-inset-bottom)))}
 .card,.status-panel{scroll-margin-top:76px}
-.app-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+.app-nav{grid-template-columns:repeat(3,minmax(0,1fr)) 48px}
 .app-nav a.nav-tab,button.nav-tab{line-height:1.15;text-align:center;flex-wrap:wrap}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 6px;margin:0;padding:0}
 .steps li{overflow-wrap:anywhere;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;text-align:center;font-size:.76rem;font-weight:650;color:var(--muted)}
@@ -345,13 +345,23 @@ dialog.guide::backdrop{background:rgba(40,32,20,.45)}
 .gpu-row{margin-top:8px;display:grid;gap:4px}
 .gpu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .gpu-head label{display:block}
-.gpu-switch{-webkit-appearance:none;appearance:none;flex:0 0 auto;position:relative;width:52px;height:32px;margin:0;padding:0;border-radius:16px;border:1px solid var(--line-strong);background:var(--surface-soft);cursor:pointer;transition:background .15s,border-color .15s}
-.gpu-switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
-.gpu-switch:checked{background:var(--accent);border-color:var(--accent)}
-.gpu-switch:checked::after{transform:translateX(20px);background:var(--on-accent)}
-.gpu-switch:disabled{opacity:.42;cursor:not-allowed}
-@media (prefers-reduced-motion:reduce){.gpu-switch,.gpu-switch::after{transition:none}}
+.switch{-webkit-appearance:none;appearance:none;flex:0 0 auto;position:relative;width:52px;height:32px;margin:0;padding:0;border-radius:16px;border:1px solid var(--line-strong);background:var(--surface-soft);cursor:pointer;transition:background .15s,border-color .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.switch:checked{background:var(--accent);border-color:var(--accent)}
+.switch:checked::after{transform:translateX(20px);background:var(--on-accent)}
+.switch:disabled{opacity:.42;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.switch,.switch::after{transition:none}}
 .gpu-bench{display:grid;gap:8px;margin-top:10px}
+button.nav-tab.nav-icon{padding:8px 0;min-width:0}
+.set-body{gap:0}
+.guide-body .set-group{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--line)}
+.guide-body .set-group:first-child{border-top:0;padding-top:6px}
+.guide-body .set-group h3{margin:0}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.set-row label{display:block;margin:0;font-weight:600}
+.set-row select{flex:0 1 230px;min-width:0}
+.set-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+#storageInfo{white-space:pre-line}
 @media(max-width:520px){
   .nav-extra{display:none}
   .steps li{font-size:.72rem}
@@ -391,6 +401,9 @@ label>*{min-width:0}
   <button class="nav-tab" id="navGuide" type="button" aria-haspopup="dialog" aria-controls="guideDialog">
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 17v.01M9.5 9a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg>
     <span>Panduan</span>
+  </button>
+  <button class="nav-tab nav-icon" id="navSettings" type="button" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Pengaturan" title="Pengaturan">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
   </button>
 </nav>
 <section id="vocalView" class="app-view" aria-labelledby="vocalHeading" tabindex="-1">
@@ -471,7 +484,7 @@ label>*{min-width:0}
 </label>
 <div class="gpu-row">
 <div class="gpu-head"><label for="webgpu">WebGPU (percepat inferensi)</label>
-<input id="webgpu" type="checkbox" role="switch" class="gpu-switch" aria-describedby="webgpuNote" disabled></div>
+<input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
 <p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
 </div>
 <label style="margin-top:8px">Panjang segmen pemrosesan (hasil vokal disimpan per bagian)
@@ -491,13 +504,6 @@ label>*{min-width:0}
 </label>
 <p id="pcnote" class="sub" style="margin-top:6px"></p>
 <p id="etaNote" class="sub" role="status" aria-live="polite"></p>
-<details class="adv" id="mobileOpts"><summary>Tampilan, layar, notifikasi, dan penyimpanan</summary>
-<label style="margin-top:8px"><span>Tampilan</span><select id="themePref" aria-describedby="themeNote"><option value="auto">Otomatis (ikuti perangkat)</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label>
-<p id="themeNote" class="sub" role="status" aria-live="polite"></p>
-<label style="display:flex;gap:10px;align-items:center;margin-top:8px;min-height:44px"><input id="notifyDone" type="checkbox" style="width:auto;margin:0"> <span>Beri tahu saat selesai (getar dan bunyi pendek)</span></label>
-<p id="notifyNote" class="sub" role="status">Bawaan mati. Judul tab tetap berubah saat selesai bila tab sedang di background.</p>
-<p id="wakeNote" class="sub" role="status"></p>
-</details>
 <details class="adv"><summary>Detail teknis model</summary><p id="detail" class="sub" style="margin-top:6px"></p></details>
 <div class="row" style="margin-top:10px">
 <button id="prep" type="button" disabled>Siapkan model</button>
@@ -679,7 +685,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.18.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.19.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -713,7 +719,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <li>Bila proses terhenti, gunakan Lanjutkan dari bagian terakhir.</li>
 </ul>
 <h3>Tampilan</h3>
-<p>Pilih Terang, Gelap, atau Otomatis di Pengaturan proses, bagian Tampilan, layar, notifikasi, dan penyimpanan. Halaman Petik Downloader tetap memakai tema terang.</p>
+<p>Tema (Terang, Gelap, atau Otomatis), layar, notifikasi, penyimpanan, dan reset pengaturan ada di ikon roda gigi di bar atas. Halaman Petik Downloader tetap memakai tema terang.</p>
 <h3>Offline</h3>
 <p>Setelah dibuka sekali dengan internet, aplikasi dan runtime ONNX (folder ort/) tersimpan di perangkat, dan model tersimpan setelah pertama diunduh. Berkas runtime WASM dan WebGPU yang besar tersimpan saat pertama kali dipakai, jadi jalankan tiap mode sekali dengan internet. Ekspor MP3 masih memuat lamejs dari internet kecuali berkas lib/lame.min.js ditambahkan. Di iPhone, Safari bisa menghapus data situs yang lama tidak dibuka; menambahkan ke Layar Utama membantu menjaganya.</p>
 <h3>WebGPU</h3>
@@ -721,24 +727,55 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.18.1.</p>
+<p id="guideVersion">VideoPlayer versi 10.19.0.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
-<h3>Pengaturan</h3>
+</div>
+</dialog>
+<dialog id="settingsDialog" class="guide" aria-labelledby="settingsTitle">
+<div class="guide-head"><h2 id="settingsTitle">Pengaturan</h2><button id="settingsClose" type="button" class="ghost">Tutup</button></div>
+<div class="guide-body set-body">
+<section class="set-group" aria-labelledby="setTampilan">
+<h3 id="setTampilan">Tampilan</h3>
+<div class="set-row"><label for="themePref">Tema</label><select id="themePref" aria-describedby="themeNote"><option value="auto">Otomatis (ikuti perangkat)</option><option value="light">Terang</option><option value="dark">Gelap</option></select></div>
+<p id="themeNote" class="sub" role="status" aria-live="polite"></p>
+</section>
+<section class="set-group" aria-labelledby="setLayar">
+<h3 id="setLayar">Layar</h3>
+<p id="wakeNote" class="sub" role="status"></p>
+</section>
+<section class="set-group" aria-labelledby="setNotif">
+<h3 id="setNotif">Notifikasi</h3>
+<div class="set-row"><label for="notifyDone">Beri tahu saat selesai</label><input id="notifyDone" type="checkbox" role="switch" class="switch" aria-describedby="notifyNote"></div>
+<p id="notifyNote" class="sub" role="status">Bawaan mati. Judul tab tetap berubah saat selesai bila tab sedang di background.</p>
+</section>
+<section class="set-group" aria-labelledby="setSimpan">
+<h3 id="setSimpan">Penyimpanan</h3>
+<p id="storageInfo" class="sub" role="status">Memeriksa penyimpanan…</p>
+<div class="set-actions"><button id="storagePersist" type="button" class="ghost">Minta penyimpanan persisten</button><button id="storageClear" type="button" class="ghost">Hapus data model</button></div>
+<div id="clearBox" class="reset-box" hidden>
+<p role="alert">Model yang sudah diunduh akan dihapus dari perangkat dan diunduh ulang saat dipakai lagi (puluhan MB per model). Riwayat dan pengaturan tidak dihapus.</p>
+<div class="row"><button id="clearYes" type="button">Ya, hapus</button><button id="clearNo" type="button" class="ghost">Batal</button></div>
+</div>
+<p id="storageMsg" class="sub" role="status"></p>
+</section>
+<section class="set-group" aria-labelledby="setReset">
+<h3 id="setReset">Reset</h3>
 <button id="resetSettings" type="button" class="ghost">Reset pengaturan</button>
 <div id="resetBox" class="reset-box" hidden>
 <p role="alert">Pengaturan proses (model, thread, panjang segmen) akan dikembalikan ke bawaan dan halaman dimuat ulang. Riwayat aktivitas tidak dihapus, tetapi berkas yang sedang dipilih akan dilepas.</p>
 <div class="row"><button id="resetYes" type="button">Ya, reset</button><button id="resetNo" type="button" class="ghost">Batal</button></div>
 </div>
 <p id="resetMsg" class="sub" role="status"></p>
+</section>
 </div>
 </dialog>
-<script src="exporter.js?v=1021"></script>
-<script src="mp4mux.js?v=1021"></script>
-<script src="zip.js?v=1021"></script>
-<script src="vp9webm.js?v=1021"></script>
-<script src="petik.js?v=1021"></script>
-<script src="mobile.js?v=1021"></script>
-<script src="convenience.js?v=1021"></script>
+<script src="exporter.js?v=1022"></script>
+<script src="mp4mux.js?v=1022"></script>
+<script src="zip.js?v=1022"></script>
+<script src="vp9webm.js?v=1022"></script>
+<script src="petik.js?v=1022"></script>
+<script src="mobile.js?v=1022"></script>
+<script src="convenience.js?v=1022"></script>
 
 <script>
 (function () {
@@ -1862,7 +1899,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.18.1 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.19.0 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -4269,7 +4306,6 @@ function initFlowUi() {
   });
   var guide = $("guideDialog");
   function openGuide() {
-    $("resetBox").hidden = true; $("resetMsg").textContent = "";
     $("guideVersion").textContent = ($("ver").textContent || "").replace(/^VideoPlayer · /, "VideoPlayer ") + ".";
     document.body.classList.add("dlg-open");
     if (typeof guide.showModal === "function") { try { guide.showModal(); } catch (e) { guide.setAttribute("open", ""); } }
@@ -4286,6 +4322,69 @@ function initFlowUi() {
   guide.addEventListener("cancel", function () { document.body.classList.remove("dlg-open"); });
   guide.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeGuide(); });
   guide.addEventListener("click", function (ev) { if (ev.target === guide) closeGuide(); });
+  /* ---------- Dialog Pengaturan: tampilan, layar, notifikasi, penyimpanan, reset ---------- */
+  var settings = $("settingsDialog");
+  var MODEL_CACHES = [MODEL_CACHE_NAME, "pemutar-fase1-v1"];
+  async function countModelFiles() {
+    if (!self.caches) return null;
+    var n = 0;
+    for (var i = 0; i < MODEL_CACHES.length; i++) {
+      try { if (await caches.has(MODEL_CACHES[i])) n += (await (await caches.open(MODEL_CACHES[i])).keys()).length; } catch (e) {}
+    }
+    return n;
+  }
+  async function paintStorage() {
+    var lines = [], st = navigator.storage, persisted = false;
+    try { var t = await window.VPMobile.storageStatus(navigator, mb); if (t) lines.push(t); } catch (e) {}
+    var n = await countModelFiles();
+    if (n != null) lines.push("Model tersimpan di perangkat: " + n + " berkas" + (n ? "." : " (diunduh saat pertama kali dipakai)."));
+    $("storageInfo").textContent = lines.join("\n") || "Status penyimpanan tidak tersedia di browser ini.";
+    try { persisted = !!(st && typeof st.persisted === "function" && await st.persisted()); } catch (e) {}
+    $("storagePersist").disabled = !(st && typeof st.persist === "function") || persisted;
+    $("storageClear").disabled = !n;
+  }
+  function openSettings() {
+    $("resetBox").hidden = true; $("resetMsg").textContent = "";
+    $("clearBox").hidden = true; $("storageMsg").textContent = "";
+    paintStorage();
+    document.body.classList.add("dlg-open");
+    if (typeof settings.showModal === "function") { try { settings.showModal(); } catch (e) { settings.setAttribute("open", ""); } }
+    else settings.setAttribute("open", "");
+  }
+  function closeSettings() {
+    if (typeof settings.close === "function" && settings.open) settings.close(); else settings.removeAttribute("open");
+    document.body.classList.remove("dlg-open");
+    $("navSettings").focus();
+  }
+  $("navSettings").onclick = openSettings;
+  $("settingsClose").onclick = closeSettings;
+  settings.addEventListener("close", function () { document.body.classList.remove("dlg-open"); });
+  settings.addEventListener("cancel", function () { document.body.classList.remove("dlg-open"); });
+  settings.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeSettings(); });
+  settings.addEventListener("click", function (ev) { if (ev.target === settings) closeSettings(); });
+  $("storagePersist").onclick = async function () {
+    var m = $("storageMsg");
+    try {
+      var ok = await navigator.storage.persist();
+      m.textContent = ok ? "Penyimpanan persisten diberikan." : "Browser tidak memberi izin persisten. Menambahkan web ini ke Layar Utama biasanya membantu.";
+    } catch (e) { m.textContent = "Browser ini tidak mendukung permintaan penyimpanan persisten."; }
+    paintStorage();
+  };
+  $("storageClear").onclick = function () {
+    if (anyBusy()) { $("storageMsg").textContent = "Tunggu sampai proses selesai sebelum menghapus data model."; return; }
+    $("storageMsg").textContent = ""; $("clearBox").hidden = false; $("clearYes").focus();
+  };
+  $("clearNo").onclick = function () { $("clearBox").hidden = true; $("storageClear").focus(); };
+  $("clearYes").onclick = async function () {
+    $("clearBox").hidden = true;
+    if (anyBusy()) { $("storageMsg").textContent = "Tunggu sampai proses selesai sebelum menghapus data model."; return; }
+    try {
+      if (worker || loadedKey) { killWorker(); setBusy(false); }
+      for (var i = 0; i < MODEL_CACHES.length; i++) await caches.delete(MODEL_CACHES[i]);
+      $("storageMsg").textContent = "Data model dihapus. Model diunduh ulang saat dibutuhkan.";
+    } catch (e) { $("storageMsg").textContent = "Gagal menghapus data model: " + ((e && e.message) || e); }
+    paintStorage();
+  };
   $("resetSettings").onclick = function () {
     if (anyBusy()) { $("resetMsg").textContent = "Tunggu sampai proses selesai sebelum mereset pengaturan."; return; }
     $("resetMsg").textContent = ""; $("resetBox").hidden = false; $("resetYes").focus();
