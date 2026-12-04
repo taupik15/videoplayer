@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.20.1 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.20.2 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1030";
+var ASSET_V = "1031";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -695,7 +695,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.20.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.20.2</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -737,7 +737,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.20.1.</p>
+<p id="guideVersion">VideoPlayer versi 10.20.2.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -786,7 +786,8 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="petik.js?v=1023"></script>
 <script src="mobile.js?v=1023"></script>
 <script src="convenience.js?v=1023"></script>
-<script src="pipeline.js?v=1030"></script>
+<script src="pipeline.js?v=1031"></script>
+<script src="firstproc.js?v=1031"></script>
 
 <script>
 (function () {
@@ -939,7 +940,7 @@ var videoPreviewToken = 0, videoLoadToken = 0, videoPreviewCompatUrl = "", video
 var remoteLowerPreviewToken = 0, remoteMirrorRaf = 0, remoteMirrorLastDraw = 0, remoteVocalPreviewUrl = "", remoteVocalBuildToken = 0, remoteAudioMode = "source";
 var remoteSeekDragging = false;
 var runIdCounter = 0;
-var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], lastPeakEst = 0, lastGpuFailed = false;
+var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], pieceDiag = [], lastPeakEst = 0, lastGpuFailed = false;
 var HARD_CANCEL_MS = 2500;
 var MEMORY_FALLBACK_LIMIT = (IS_MOBILE ? 48 : 128) * 1024 * 1024;
 
@@ -1971,7 +1972,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.20.1 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.20.2 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2003,6 +2004,25 @@ function paintDiag() {
     });
     L.push("Bandingkan hanya jika berkas, model, panjang segmen, dan kondisi perangkat sama; ulangi minimal 5 kali.");
   }
+  /* 10.20.2: diagnostik latensi proses pertama (hanya membaca catatan waktu; gagal tidak boleh merusak laporan). */
+  try {
+    if (window.FirstProc) {
+      L.push("");
+      FirstProc.report({
+        browser: navigator.userAgent || null,
+        device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
+        ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
+        model: currentModel().label,
+        backend: prepInfo ? backendLabel(prepInfo) : null,
+        reqThreads: threadEl.value,
+        actThreads: prepInfo ? prepInfo.envThreads : null,
+        webgpu: gpuSupport.state === "ok" ? "tersedia, saklar " + (gpuEl.checked ? "nyala" : "mati") : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")"),
+        isolated: !!self.crossOriginIsolated,
+        pipeline: spPipeEl.checked ? "saklar nyala, kedalaman " + (spDepthEl.value === "2" ? "2" : "3") + " jendela" : "saklar mati",
+        warm: prepInfo && (prepInfo.warmMs || prepInfo.warmNote) ? (prepInfo.warmMs ? num(prepInfo.warmMs / 1000, 1) + " dtk" : "tidak jalan") + (prepInfo.warmNote ? " · " + prepInfo.warmNote : "") : null
+      }, pieceDiag).forEach(function (x) { L.push(x); });
+    }
+  } catch (fe) { L.push("Diagnostik proses pertama gagal ditulis: " + ((fe && fe.message) || fe)); }
   el.textContent = L.join("\n");
   window.VPMobile.storageStatus(navigator, mb).then(function (text) {
     if (text && $("diag") === el && el.textContent.indexOf("Penyimpanan persisten") < 0) el.textContent += "\n" + text;
@@ -3426,9 +3446,12 @@ async function checkStorageCapacity(samples) {
   return note;
 }
 
-/* ---------- Pipeline DSP-GPU (10.20.1): hanya Spleeter + WebGPU, saklar nyala bawaan ---------- */
+/* ---------- Pipeline DSP-GPU (10.20.2, diagnostik latensi tahap pertama; perilaku sama dengan 10.20.1): hanya Spleeter + WebGPU, saklar nyala bawaan ---------- */
 function makeDspRpc() {
+  /* 10.20.2 (diagnostik): titik waktu pembuatan Worker; tidak memengaruhi perilaku. */
+  var createAt = performance.now(), createEpoch = window.FirstProc ? FirstProc.epochNow() : null;
   var w = new Worker("dsp-worker.js?v=" + ASSET_V), seq = 0, waits = {};
+  var createMs = performance.now() - createAt;
   function failAll(err) {
     Object.keys(waits).forEach(function (k) { var h = waits[k]; delete waits[k]; h.reject(err); });
   }
@@ -3451,6 +3474,7 @@ function makeDspRpc() {
     failAll(e);
   };
   return {
+    createAt: createAt, createEpoch: createEpoch, createMs: createMs,
     call: function (msg, xfer) {
       return new Promise(function (resolve, reject) {
         var id = ++seq;
@@ -3471,8 +3495,29 @@ function makeDspRpc() {
 /* o: { p, nPiece, start, len, SUBm, total, model, sink, times }. Hasil: "ok" | "stop" | "unavailable". */
 async function runSpleeterPiecePipelined(o) {
   var A = null, B = null;
+  /* 10.20.2 (diagnostik): T0 = titik awal tunggal bagian ini. Semua offset diukur dari T0. Hanya mencatat waktu. */
+  var T0 = performance.now();
+  var FP = window.FirstProc || null;
+  var rec = FP ? FP.newRecord(o.runId, o.p, o.len, Math.ceil(o.len / o.SUBm)) : null;
+  function dw(s) { return rec ? FP.win(rec, s) : {}; }
+  function off() { return performance.now() - T0; }
+  function nn(x) { return typeof x === "number" && isFinite(x) && x >= 0 ? x : null; }
+  function pingWorker(R, slot) {
+    if (!rec) return;
+    var sentE = FP.epochNow();
+    R.call({ op: "ping" }).then(function (m) {
+      var arrE = FP.epochNow();
+      rec.ping[slot] = {
+        readyMs: nn(performance.now() - R.createAt),
+        bootMs: nn(m.wBoot != null && R.createEpoch != null ? m.wBoot - R.createEpoch : null),
+        outMs: nn(m.wIn != null && sentE != null ? m.wIn - sentE : null),
+        backMs: nn(m.wOut != null && arrE != null ? arrE - m.wOut : null)
+      };
+    }).catch(function () {});
+  }
   try { A = makeDspRpc(); B = makeDspRpc(); }
   catch (e) { try { if (A) A.kill(); } catch (e2) {} return "unavailable"; }
+  if (rec) { rec.createMs = A.createMs + B.createMs; pingWorker(A, "A"); pingWorker(B, "B"); }
   var times = o.times, subCount = Math.ceil(o.len / o.SUBm), lastInferEnd = 0;
   var modelBytes = (prepInfo && prepInfo.modelBytes) || 0, meta = {};
   times.pipe = 1;
@@ -3486,12 +3531,22 @@ async function runSpleeterPiecePipelined(o) {
       launchStft: function (s) {
         var ss = o.start + s * o.SUBm, sl = Math.min(o.SUBm, o.start + o.len - ss);
         var w = meta[s] = { ss: ss, sl: sl, span: spanFor(o.model, ss, sl, o.total) };
+        var wd = dw(s);
+        wd.stftLaunch = off();
         return (async function () {
           var tRead = performance.now();
           var pcm = await source.read(w.span.bufStart, w.span.bufEnd - w.span.bufStart);
           times.read += performance.now() - tRead;
           if (stopFlag || batchStop) return null;
-          return await A.call({ op: "stft", l: pcm.l, r: pcm.r }, [pcm.l.buffer, pcm.r.buffer]);
+          wd.stftSend = off();
+          var sendE = FP ? FP.epochNow() : null;
+          var rep = await A.call({ op: "stft", l: pcm.l, r: pcm.r }, [pcm.l.buffer, pcm.r.buffer]);
+          wd.stftReply = off();
+          wd.stftMs = rep.stftMs; wd.splits = rep.splits;
+          var arrE = FP ? FP.epochNow() : null;
+          wd.stftOut = nn(rep.wIn != null && sendE != null ? rep.wIn - sendE : null);
+          wd.stftBack = nn(rep.wOut != null && arrE != null ? arrE - rep.wOut : null);
+          return rep;
         })();
       },
       infer: async function (s, a) {
@@ -3504,20 +3559,32 @@ async function runSpleeterPiecePipelined(o) {
         var t = performance.now();
         if (lastInferEnd) times.gpuIdle += t - lastInferEnd;
         var wait = waitOp("inferred");
+        var wdi = dw(s);
+        wdi.inferStart = off();
         worker.postMessage({ op: "inferSp", piece: o.p, mag: a.mag, splits: a.splits }, [a.mag.buffer]);
         var inf;
         try { inf = await wait; }
         catch (e) { if (e.cancel || stopFlag) return null; throw e; }
         lastInferEnd = performance.now();
+        wdi.inferEnd = off(); wdi.vocalMs = inf.vocalMs; wdi.guideMs = inf.guideMs;
         a.mag = null;
         times.vocal += inf.vocalMs; times.guide += inf.guideMs;
         return inf;
       },
       istft: function (s, a, inf) {
+        var wdt = dw(s);
+        wdt.istftLaunch = off();
+        var sendE = FP ? FP.epochNow() : null;
         return B.call({
           op: "istft", frames: a.frames, splits: a.splits, bins: a.bins, n: a.n,
           lRe: a.lRe, lIm: a.lIm, rRe: a.rRe, rIm: a.rIm, v: inf.v, g: inf.g
-        }, [a.lRe.buffer, a.lIm.buffer, a.rRe.buffer, a.rIm.buffer, inf.v.buffer, inf.g.buffer]);
+        }, [a.lRe.buffer, a.lIm.buffer, a.rRe.buffer, a.rIm.buffer, inf.v.buffer, inf.g.buffer]).then(function (jr) {
+          wdt.istftReply = off(); wdt.istftMs = jr.istftMs;
+          var arrE = FP ? FP.epochNow() : null;
+          wdt.istftOut = nn(jr.wIn != null && sendE != null ? jr.wIn - sendE : null);
+          wdt.istftBack = nn(jr.wOut != null && arrE != null ? arrE - jr.wOut : null);
+          return jr;
+        });
       },
       write: async function (s, jr) {
         var w = meta[s]; delete meta[s];
@@ -3535,11 +3602,14 @@ async function runSpleeterPiecePipelined(o) {
         i16s = null;
         times.write += performance.now() - tWrite;
         if (wrote < w.sl - 2048) setWarn("Bagian " + (o.p + 1) + " jendela " + (s + 1) + " hanya menulis " + wrote + " dari " + w.sl + " sampel.");
+        dw(s).writeEnd = off();
       }
     });
+    if (rec) { rec.totalMs = off(); rec.ok = !!r.finished; }
     return r.finished ? "ok" : "stop";
   } finally {
     A.kill(); B.kill();
+    if (rec) { pieceDiag.push(rec); if (pieceDiag.length > 24) pieceDiag.splice(1, 1); }
   }
 }
 
@@ -3609,7 +3679,7 @@ async function runGo(resume) {
       var finished = true;
       var pipeRes = "off";
       if (pipeOn) {
-        pipeRes = await runSpleeterPiecePipelined({ p: p, nPiece: nPiece, start: start, len: len, SUBm: SUBm, total: total, model: model, sink: sink, times: times });
+        pipeRes = await runSpleeterPiecePipelined({ p: p, nPiece: nPiece, start: start, len: len, SUBm: SUBm, total: total, model: model, sink: sink, times: times, runId: runId });
         if (pipeRes === "unavailable") { pipeOn = false; pipeRes = "off"; appendWarn("Worker DSP tidak bisa dibuat; memakai jalur bawaan."); }
         else if (pipeRes === "stop") finished = false;
       }
