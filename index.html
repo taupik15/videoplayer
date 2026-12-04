@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.21.4 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.21.5 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1038";
+var ASSET_V = "1039";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -464,6 +464,15 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
   .video-preview{max-height:62vh}
 }
 
+/* ===== v10.21.5: Preset manual buatan pengguna ===== */
+.preset-bar{display:grid;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-soft)}
+.preset-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+button.preset-add-btn{min-height:36px;padding:6px 11px;font-size:.8rem;border-radius:10px}
+.preset-row{gap:6px}
+.preset-row button{min-height:38px;padding:7px 12px;font-size:.83rem;border-radius:10px}
+.preset-creator{display:grid;gap:8px;margin-top:2px;padding-top:10px;border-top:1px solid var(--line)}
+.preset-creator input[type=text]{min-height:42px;padding:8px 11px;font-size:.92rem;background:var(--surface)}
+
 </style>
 </head>
 <body>
@@ -569,8 +578,25 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 <div class="card-head">
 <h2 id="processHeading">2. Pisahkan vokal</h2>
 </div>
-<div id="presetRow" class="row preset-row" role="group" aria-label="Preset pengaturan cepat"></div>
-<p id="presetNote" class="sub" role="status" aria-live="polite" style="margin-top:6px"></p>
+<div class="preset-bar">
+<div class="preset-head">
+<span class="sub" style="font-weight:700;color:var(--ink)">Preset tersimpan</span>
+<button id="presetToggleBtn" type="button" class="ghost preset-add-btn" aria-expanded="false" aria-controls="presetCreator">+ Buat preset</button>
+</div>
+<div id="presetRow" class="row preset-row" role="group" aria-label="Preset manual tersimpan"></div>
+<p id="presetNote" class="sub" role="status" aria-live="polite"></p>
+<div id="presetCreator" class="preset-creator" hidden>
+<label for="presetName">Nama preset
+<input id="presetName" type="text" maxlength="28" placeholder="Mis. Cepat FP16 atau Vokal Jernih" autocomplete="off">
+</label>
+<p id="presetSpecPreview" class="sub"></p>
+<div class="row">
+<button id="presetSaveBtn" type="button">Simpan preset dari setelan saat ini</button>
+<button id="presetDeleteBtn" type="button" class="ghost" hidden>Hapus preset terpilih</button>
+</div>
+<p id="presetMsg" class="sub" role="status" aria-live="polite"></p>
+</div>
+</div>
 <label style="margin-top:12px">Model pemisah vokal
 <select id="model"></select>
 </label>
@@ -814,7 +840,7 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.21.4</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.21.5</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -856,7 +882,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.21.4.</p>
+<p id="guideVersion">VideoPlayer versi 10.21.5.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -904,10 +930,10 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="vp9webm.js?v=1023"></script>
 <script src="petik.js?v=1023"></script>
 <script src="mobile.js?v=1023"></script>
-<script src="convenience.js?v=1038"></script>
+<script src="convenience.js?v=1039"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1038"></script>
+<script src="firstproc.js?v=1039"></script>
 
 <script>
 (function () {
@@ -2212,7 +2238,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.21.4 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.21.5 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -5416,135 +5442,179 @@ document.addEventListener("paste", function (e) {
   }
 });
 
-/* Preset: hanya memilih model, thread, dan segmen yang sudah ada. */
+/* Preset manual buatan pengguna (10.21.5): menyimpan & menerapkan setelan (model, thread, segmen, WebGPU, pipeline) ke localStorage.
+   Tidak menyentuh jalur DSP, worker, atau kualitas audio. */
+var CUSTOM_PRESETS_KEY = "videoplayer-v10-custom-presets";
+var customPresets = [];
+var activePresetId = "";
+
+function readCustomPresets() {
+  try {
+    var raw = JSON.parse(localStorage.getItem(CUSTOM_PRESETS_KEY) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(function (x) { return x && typeof x === "object" && x.id && x.name && x.model; }).slice(0, 12);
+  } catch (e) { return []; }
+}
+function writeCustomPresets() {
+  try { localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(customPresets)); } catch (e) {}
+}
 function modelIndexById(id) { for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) return i; return -1; }
+function currentConfigSnapshot() {
+  var m = currentModel();
+  return {
+    model: m ? m.id : "sp32",
+    threads: String(threadEl.value || "2"),
+    piece: String($("pcsel").value || "2"),
+    customPiece: String($("pccustom").value || "3"),
+    webgpu: gpuEl && gpuEl.checked ? "1" : "0",
+    spPipe: spPipePref ? "1" : "0",
+    spDepth: spDepthEl ? String(spDepthEl.value || "3") : "3",
+    uvrPipe: uvrPipePref ? "1" : "0",
+    uvrDepth: uvrDepthEl ? String(uvrDepthEl.value || "3") : "3"
+  };
+}
+function describeConfig(cfg) {
+  var mi = modelIndexById(cfg.model);
+  var mLabel = mi >= 0 ? MODELS[mi].label : cfg.model;
+  var pOpt = null;
+  Array.prototype.forEach.call($("pcsel").options, function (o) { if (o.value === cfg.piece) pOpt = o.text; });
+  var segTxt = cfg.piece === "custom" ? ((cfg.customPiece || "3") + " mnt") : (pOpt || cfg.piece);
+  var gpuTxt = cfg.webgpu === "1" ? "WebGPU" : "WASM";
+  return mLabel + " · " + cfg.threads + " thread · segmen " + segTxt + " · " + gpuTxt;
+}
+function findMatchingPresetId() {
+  var cur = currentConfigSnapshot();
+  for (var i = 0; i < customPresets.length; i++) {
+    var p = customPresets[i];
+    if (p.model === cur.model && p.threads === cur.threads && p.piece === cur.piece
+      && (p.piece !== "custom" || String(p.customPiece || "3") === cur.customPiece)
+      && (p.webgpu || "0") === cur.webgpu) {
+      return p.id;
+    }
+  }
+  return "";
+}
 function paintPreset() {
-  var key = VPC.presetMatch({ model: currentModel().id, threads: threadEl.value, piece: $("pcsel").value });
+  var row = $("presetRow"), note = $("presetNote"), prev = $("presetSpecPreview"), delBtn = $("presetDeleteBtn");
+  if (!row || !note) return;
   var locked = anyActive();
-  Object.keys(VPC.PRESETS).forEach(function (k) { var b = $("preset-" + k); b.setAttribute("aria-pressed", k === key ? "true" : "false"); b.disabled = locked; });
-  $("presetNote").textContent = VPC.presetText(key, currentModel().label, selectedText($("pcsel")));
+  var matched = findMatchingPresetId();
+  if (matched) activePresetId = matched;
+  row.replaceChildren();
+  if (!customPresets.length) {
+    var empty = document.createElement("span");
+    empty.className = "sub";
+    empty.textContent = "Belum ada preset manual. Tekan + Buat preset untuk menyimpan setelan favorit.";
+    row.appendChild(empty);
+  } else {
+    customPresets.forEach(function (pr) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ghost";
+      b.textContent = pr.name;
+      b.setAttribute("aria-pressed", pr.id === activePresetId ? "true" : "false");
+      b.disabled = locked;
+      b.onclick = function () { applyCustomPreset(pr.id); };
+      row.appendChild(b);
+    });
+  }
+  var curPr = null;
+  for (var j = 0; j < customPresets.length; j++) if (customPresets[j].id === activePresetId) { curPr = customPresets[j]; break; }
+  note.textContent = curPr
+    ? "Preset aktif: " + curPr.name + " (" + describeConfig(curPr) + ")."
+    : "Setelan saat ini: " + describeConfig(currentConfigSnapshot()) + ".";
+  if (prev) prev.textContent = "Setelan yang akan disimpan: " + describeConfig(currentConfigSnapshot()) + ".";
+  if (delBtn) delBtn.hidden = !curPr || locked;
+  var tBtn = $("presetToggleBtn");
+  if (tBtn) tBtn.disabled = locked;
 }
-function applyPreset(k) {
+function applyCustomPreset(id) {
   if (anyActive()) return;
-  var p = VPC.PRESETS[k], mi = modelIndexById(p.model);
-  if (mi < 0) return;
-  modelEl.selectedIndex = mi; modelEl.onchange();
-  threadEl.value = p.threads; threadEl.onchange();
-  $("pcsel").value = p.piece; $("pcsel").onchange();
+  var pr = null;
+  for (var i = 0; i < customPresets.length; i++) if (customPresets[i].id === id) { pr = customPresets[i]; break; }
+  if (!pr) return;
+  activePresetId = pr.id;
+  var mi = modelIndexById(pr.model);
+  if (mi >= 0 && modelEl.selectedIndex !== mi) {
+    modelEl.selectedIndex = mi;
+    modelEl.onchange();
+  }
+  if (["1", "2", "3"].indexOf(String(pr.threads)) >= 0 && threadEl.value !== String(pr.threads)) {
+    threadEl.value = String(pr.threads);
+    threadEl.onchange();
+  }
+  if (pr.piece != null && Array.prototype.some.call($("pcsel").options, function (o) { return o.value === String(pr.piece); })) {
+    if (pr.piece === "custom" && pr.customPiece != null) $("pccustom").value = pr.customPiece;
+    $("pcsel").value = String(pr.piece);
+    applyPiece();
+    saveProcessSettings();
+  }
+  if (pr.webgpu != null && gpuEl && !gpuEl.disabled) {
+    var wantGpu = String(pr.webgpu) === "1";
+    if (gpuEl.checked !== wantGpu) {
+      gpuEl.checked = wantGpu;
+      gpuEl.onchange();
+    }
+  }
+  if (pr.spPipe != null) spPipePref = String(pr.spPipe) !== "0";
+  if (pr.uvrPipe != null) uvrPipePref = String(pr.uvrPipe) !== "0";
+  if (pr.spDepth != null && ["2", "3"].indexOf(String(pr.spDepth)) >= 0) spDepthEl.value = String(pr.spDepth);
+  if (pr.uvrDepth != null && uvrDepthEl && ["2", "3"].indexOf(String(pr.uvrDepth)) >= 0) uvrDepthEl.value = String(pr.uvrDepth);
+  saveProcessSettings();
+  syncPipeUi();
   paintPreset();
+  paintDiag();
 }
-Object.keys(VPC.PRESETS).forEach(function (k) {
-  var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.id = "preset-" + k;
-  b.textContent = VPC.PRESETS[k].label; b.setAttribute("aria-pressed", "false"); b.onclick = function () { applyPreset(k); };
-  $("presetRow").appendChild(b);
-});
-[modelEl, threadEl, $("pcsel")].forEach(function (el) { el.addEventListener("change", paintPreset); });
-
-/* Pemutar hasil: putar berurutan, ulang bagian, kecepatan. */
-var player = $("player"), curRecIdx = -1, abMode = "vocal", abOrigUrl = "", abOrigFile = null;
-VPC.RATES.forEach(function (r) { var o = document.createElement("option"); o.value = String(r); o.textContent = String(r).replace(".", ",") + "×"; $("playRate").appendChild(o); });
-$("playRate").value = "1";
-function applyRate() { var r = VPC.cleanRate($("playRate").value); player.defaultPlaybackRate = r; player.playbackRate = r; }
-$("playRate").onchange = applyRate;
-var basePlayRec = playRec;
-playRec = async function (rec) { curRecIdx = pieces.indexOf(rec); abMode = "vocal"; await basePlayRec(rec); applyRate(); paintAb(); };
-player.addEventListener("ended", function () {
-  if (abMode !== "vocal") return;
-  var n = VPC.nextPlayback(pieces.length, curRecIdx, { loop: $("playLoop").checked, autoNext: $("playNext").checked });
-  if (n.action === "replay") { player.currentTime = 0; var rp = player.play(); if (rp && rp.catch) rp.catch(function () {}); }
-  else if (n.action === "play" && pieces[n.index]) playRec(pieces[n.index]);
-});
-
-/* A/B asli vs vokal pada garis waktu berkas yang sama. */
-function abAvailable() { return !!(source && source.file && pieces.length); }
-function ensureOrigUrl() {
-  if (abOrigFile !== source.file) { if (abOrigUrl) URL.revokeObjectURL(abOrigUrl); abOrigFile = source.file; abOrigUrl = URL.createObjectURL(source.file); }
-  return abOrigUrl;
-}
-function currentAbs() { return abMode === "orig" ? player.currentTime : VPC.absoluteTime(pieces[curRecIdx], player.currentTime); }
-var abOrigErrHandler = null;
-function clearAbOrigErr() {
-  if (abOrigErrHandler) { player.removeEventListener("error", abOrigErrHandler); abOrigErrHandler = null; }
-}
-function seekWhenReady(t, play) {
-  var go = function () {
-    if (isFinite(t) && t > 0) { try { player.currentTime = t; } catch (e) {} }
-    applyRate();
-    if (play) {
-      var pr = player.play();
-      if (pr && pr.catch) pr.catch(function (e) {
-        if (isPlayGestureErr(e)) setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis.");
-      });
+customPresets = readCustomPresets();
+(function () {
+  var tBtn = $("presetToggleBtn"), box = $("presetCreator"), nameInp = $("presetName"), saveBtn = $("presetSaveBtn"), delBtn = $("presetDeleteBtn"), msg = $("presetMsg");
+  if (!tBtn || !box || !saveBtn) return;
+  tBtn.onclick = function () {
+    if (anyActive()) return;
+    var nextOpen = !!box.hidden;
+    box.hidden = !nextOpen;
+    tBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+    if (msg) msg.textContent = "";
+    paintPreset();
+    if (nextOpen && nameInp) {
+      if (!nameInp.value.trim()) nameInp.value = describeConfig(currentConfigSnapshot()).slice(0, 28);
+      nameInp.focus();
     }
   };
-  if (player.readyState >= 1) go(); else player.addEventListener("loadedmetadata", go, { once: true });
-}
-async function abSwitch(to) {
-  if (!abAvailable()) return;
-  if (abMode === to && player.getAttribute("src")) {
-    if (player.paused) {
-      applyRate();
-      try { await player.play(); setErr(null); }
-      catch (e) {
-        if (isPlayGestureErr(e)) { setErr(null); setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis."); }
-        else setErr(e);
-      }
+  saveBtn.onclick = function () {
+    if (anyActive()) return;
+    var snap = currentConfigSnapshot();
+    var nm = (nameInp && nameInp.value ? nameInp.value.trim() : "") || describeConfig(snap).slice(0, 28);
+    var existingIdx = -1;
+    for (var i = 0; i < customPresets.length; i++) {
+      if (customPresets[i].name.toLowerCase() === nm.toLowerCase()) { existingIdx = i; break; }
     }
-    paintAb();
-    return;
-  }
-  try {
-    var abs = player.getAttribute("src") ? currentAbs() : 0;
-    clearAbOrigErr();
-    player.pause();
-    if (to === "orig") {
-      abMode = "orig";
-      player.src = ensureOrigUrl();
-      abOrigErrHandler = function () { setErr(new Error("Browser tidak bisa memutar berkas asli ini langsung. Coba format MP3, M4A, atau WAV.")); };
-      player.addEventListener("error", abOrigErrHandler, { once: true });
-      player.load();
-      seekWhenReady(abs, true);
-    } else {
-      var loc = VPC.locatePiece(pieces, abs), rec = pieces[loc.index];
-      curRecIdx = loc.index; abMode = "vocal";
-      var blob = await playableBlob(rec);
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
-      audioUrl = URL.createObjectURL(blob);
-      player.src = audioUrl;
-      player.load();
-      seekWhenReady(loc.offset, true);
+    var item = Object.assign({ id: existingIdx >= 0 ? customPresets[existingIdx].id : ("pr-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6)), name: nm }, snap);
+    if (existingIdx >= 0) customPresets[existingIdx] = item;
+    else {
+      customPresets.unshift(item);
+      if (customPresets.length > 12) customPresets.pop();
     }
-    setErr(null);
-  } catch (e) {
-    if (isPlayGestureErr(e)) { setErr(null); setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis."); }
-    else setErr(e);
-  }
-  paintAb();
-}
-function paintAb() {
-  if (abOrigFile && abOrigFile !== (source && source.file)) { URL.revokeObjectURL(abOrigUrl); abOrigUrl = ""; abOrigFile = null; if (abMode === "orig") abMode = "vocal"; }
-  var ok = abAvailable();
-  $("abOrig").disabled = !ok; $("abVocal").disabled = !ok;
-  $("abOrig").setAttribute("aria-pressed", String(abMode === "orig")); $("abVocal").setAttribute("aria-pressed", String(abMode === "vocal"));
-}
-$("abOrig").onclick = function () { abSwitch("orig"); };
-$("abVocal").onclick = function () { abSwitch("vocal"); };
-
-/* Antrean batch: unduh ulang ZIP terakhir (hanya selama halaman belum dimuat ulang). */
-var lastBatchZip = null, baseDownloadBlob = downloadBlob;
-downloadBlob = function (blob, name) {
-  if (/^VideoPlayer-Batch-/.test(String(name))) { lastBatchZip = { blob: blob, name: name }; if (typeof syncAuxUi === "function") syncAuxUi(); }
-  return baseDownloadBlob(blob, name);
-};
-$("batchRedownload").onclick = function () { if (lastBatchZip && !batchBusy) baseDownloadBlob(lastBatchZip.blob, lastBatchZip.name); };
-function syncAuxUi() {
-  var br = $("batchRedownload");
-  if (br) br.disabled = batchBusy || !lastBatchZip;
-  paintPreset();
-  paintAb();
-}
-$("batchStart").addEventListener("click", function () { lastBatchZip = null; $("batchSummary").textContent = ""; syncAuxUi(); });
-syncAuxUi();
+    activePresetId = item.id;
+    writeCustomPresets();
+    if (nameInp) nameInp.value = "";
+    if (msg) msg.textContent = "Preset "" + item.name + "" disimpan.";
+    paintPreset();
+  };
+  if (delBtn) delBtn.onclick = function () {
+    if (anyActive() || !activePresetId) return;
+    var kept = [], removed = null;
+    for (var i = 0; i < customPresets.length; i++) {
+      if (customPresets[i].id === activePresetId) removed = customPresets[i];
+      else kept.push(customPresets[i]);
+    }
+    customPresets = kept;
+    activePresetId = customPresets.length ? customPresets[0].id : "";
+    writeCustomPresets();
+    if (msg) msg.textContent = removed ? ("Preset "" + removed.name + "" dihapus.") : "Preset dihapus.";
+    paintPreset();
+  };
+})();
 
 /* ===== Fase F: tema dan aksesibilitas (v10.17.0). Hanya lapisan tampilan; jalur pemrosesan audio tidak diubah. ===== */
 (function () {
