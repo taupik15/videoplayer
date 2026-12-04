@@ -1,4 +1,4 @@
-/* Petik bridge for VideoPlayer v10.23.1 (YouTube Cobalt fallback & custom endpoints).
+/* Petik bridge for VideoPlayer v10.23.2 (YouTube Cobalt fallback, custom endpoints & generic public web).
  * Public-media import only. No account cookies, credentials or private-link bypass.
  */
 (function (root) {
@@ -102,9 +102,58 @@
     return host === domain || host.slice(-(domain.length + 1)) === "." + domain;
   }
 
+  var BLOCKED_WEB_SUFFIXES = [
+    ".localhost", ".local", ".internal", ".localdomain",
+    ".home.arpa", ".arpa", ".lan", ".corp", ".intranet", ".test"
+  ];
+
+  function isNonPublicIpHost(host) {
+    var h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
+    if (!h) return true;
+    if (h.indexOf(":") >= 0) {
+      /* IPv6 literal: block loopback, link-local, unique-local, unspecified, mapped IPv4 */
+      if (h === "::" || h === "::1" || h.indexOf("::ffff:") === 0) return true;
+      if (/^(fe[89ab]|fc|fd|ff|0*:0*:0*:0*:0*:0*:0*:0*1?$)/i.test(h)) return true;
+      return false;
+    }
+    var m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (!m) return false;
+    var a = +m[1], b = +m[2], c = +m[3], d = +m[4];
+    if (a > 255 || b > 255 || c > 255 || d > 255) return true;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+
+  function validateGenericWebUrl(parsed) {
+    if (parsed.port && parsed.port !== "80" && parsed.port !== "443") {
+      throw new Error("Tautan web umum hanya mendukung port standar HTTP/HTTPS (80/443).");
+    }
+    var rawHost = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+    if (!rawHost || rawHost === "localhost" || BLOCKED_WEB_SUFFIXES.some(function (suf) { return rawHost.slice(-suf.length) === suf; })) {
+      throw new Error("Alamat lokal/internal tidak diperbolehkan.");
+    }
+    var unbracketed = rawHost.replace(/^\[|\]$/g, "");
+    var isIpLiteral = /^\d{1,3}(\.\d{1,3}){3}$/.test(unbracketed) || unbracketed.indexOf(":") >= 0;
+    if (isIpLiteral) {
+      if (isNonPublicIpHost(unbracketed)) throw new Error("Alamat IP privat, lokal, atau khusus tidak diperbolehkan.");
+      return;
+    }
+    if (rawHost.indexOf(".") < 0 || rawHost.split(".").some(function (lbl) { return !lbl || lbl.length > 63; })) {
+      throw new Error("Nama domain tautan web tidak valid.");
+    }
+  }
+
   function normaliseUrl(raw) {
     var value = String(raw || "").trim();
     if (!value) throw new Error("Masukkan tautan video terlebih dahulu.");
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value) && !/^https?:\/\//i.test(value)) {
+      throw new Error("Hanya tautan HTTP/HTTPS yang didukung.");
+    }
     if (!/^https?:\/\//i.test(value)) value = "https://" + value;
     var parsed;
     try { parsed = new URL(value); } catch (e) { throw new Error("Format tautan tidak valid."); }
@@ -119,8 +168,10 @@
       }
       return false;
     });
-    if (!platform) throw new Error("Domain tautan belum termasuk platform yang didukung Petik.");
-    if (platform === "apple") platform = "apple";
+    if (!platform) {
+      validateGenericWebUrl(parsed);
+      platform = "web";
+    }
     return { url: parsed.href, host: host, platform: platform, role: platform === "youtube" ? "youtube" : "social" };
   }
 
@@ -155,7 +206,7 @@
 
   async function getHealth(base, role, signal) {
     var cached = healthCache[base];
-    if (cached && Date.now() - cached.at < HEALTH_TTL && cached.data && cached.data.role === role) return cached.data;
+    if (cached && Date.now() - cached.at < HEALTH_TTL && cached.data && (cached.data.role === role || cached.data.role === "all")) return cached.data;
     var timeout = timeoutController(signal, 90000);
     try {
       var response = await fetch(base + "/health", {
@@ -163,7 +214,7 @@
         headers: { "Accept": "application/json" }
       });
       var data = await readJsonResponse(response);
-      if (data.role !== role) throw new Error("API Petik yang terhubung memiliki role '" + (data.role || "tidak diketahui") + "', seharusnya '" + role + "'.");
+      if (data.role !== role && data.role !== "all") throw new Error("API Petik yang terhubung memiliki role '" + (data.role || "tidak diketahui") + "', seharusnya '" + role + "'.");
       if (!Array.isArray(data.services)) throw new Error("Respons health Petik tidak berisi daftar layanan.");
       healthCache[base] = { at: Date.now(), data: data };
       return data;
@@ -177,6 +228,9 @@
       try {
         var health = await getHealth(bases[i], route.role, signal);
         if (health.services.indexOf(route.platform) < 0) {
+          if (route.platform === "web") {
+            throw new Error("Backend Petik sosmed aktif (v" + (health.version || "?") + ") belum mengaktifkan ekstraktor web umum. Deploy Petik Universal API v1.31.1 ke service social di Render terlebih dahulu.");
+          }
           throw new Error("API Petik aktif belum mencantumkan layanan " + route.platform + ".");
         }
         return { base: bases[i], role: route.role, health: health };
@@ -306,6 +360,8 @@
     } catch (primaryError) {
       if (options.signal && options.signal.aborted) throw primaryError;
       var msg = String((primaryError && primaryError.message) || primaryError || "");
+      /* Web umum tidak didukung Cobalt; langsung tampilkan pesan dari backend Petik. */
+      if (route.platform === "web") throw primaryError;
       /* Jangan fallback jika video memang bukan video tunggal / terlalu panjang / hanya foto. */
       if (/carousel|bukan video tunggal|hanya berisi foto|melebihi batas API Petik/i.test(msg)) throw primaryError;
       if (typeof options.onFallback === "function") {
@@ -523,6 +579,9 @@
   async function cobaltPreview(raw, platform, serverIndex, options) {
     options = options || {};
     var route = normaliseUrl(raw);
+    if (route.platform === "web") {
+      throw new Error("Cobalt tidak mendukung halaman web umum.");
+    }
     if (route.platform === "spotify" || route.platform === "apple" || route.platform === "soundcloud") {
       throw new Error("Tautan audio/katalog bukan sumber preview video.");
     }
@@ -590,6 +649,7 @@
   async function cobaltDownload(raw, serverIndex, options) {
     options = options || {};
     var route = normaliseUrl(raw);
+    if (route.platform === "web") throw new Error("Cobalt tidak mendukung halaman web umum.");
     if (MUSIC_ONLY[route.platform]) throw new Error("Tautan musik bukan video yang dapat diekstrak di sini.");
     var endpoints = getCobaltEndpoints();
     var index = Number(serverIndex);

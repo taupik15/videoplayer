@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.23.1 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.23.2 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1047";
+var ASSET_V = "1048";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -576,9 +576,9 @@ dialog.guide{max-height:86vh;max-height:86dvh;overflow-y:auto;overscroll-behavio
 <button id="petikInspect" type="button">Periksa link</button>
 <button id="petikCancel" type="button" class="ghost" hidden>Batalkan</button>
 </div>
-<p id="petikStatus" class="sub" role="status" aria-live="polite">Mendukung tautan publik dari platform yang tersedia di Petik.</p>
+<p id="petikStatus" class="sub" role="status" aria-live="polite">Mendukung tautan video publik dari platform sosmed Petik dan halaman web umum (non-DRM).</p>
 <p id="petikError" role="alert" aria-live="assertive"></p>
-<details class="adv"><summary>Catatan batasan tautan</summary><p class="sub" style="margin-top:6px">Video penuh baru diambil setelah tombol Unduh Video ditekan. Tautan privat atau yang memerlukan login tidak didukung.</p></details>
+<details class="adv"><summary>Catatan batasan tautan</summary><p class="sub" style="margin-top:6px">Video penuh baru diambil setelah tombol Unduh Video ditekan. Mendukung platform sosmed dan halaman web publik yang menanamkan video (MP4/HLS non-DRM) melalui backend Petik v1.31.1+. Tautan privat, butuh login, siaran langsung, atau berproteksi DRM tidak didukung.</p></details>
 <div id="petikPreview" class="petik-preview" hidden>
 <div>
 <strong id="petikTitle"></strong>
@@ -824,7 +824,7 @@ dialog.guide{max-height:86vh;max-height:86dvh;overflow-y:auto;overscroll-behavio
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.23.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.23.2</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -866,7 +866,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.23.1.</p>
+<p id="guideVersion">VideoPlayer versi 10.23.2.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1005,12 +1005,12 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="mp4mux.js?v=1023"></script>
 <script src="zip.js?v=1023"></script>
 <script src="vp9webm.js?v=1023"></script>
-<script src="petik.js?v=1047"></script>
+<script src="petik.js?v=1048"></script>
 <script src="mobile.js?v=1023"></script>
 <script src="convenience.js?v=1043"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1047"></script>
+<script src="firstproc.js?v=1048"></script>
 
 <script>
 (function () {
@@ -2433,7 +2433,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.23.1 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.23.2 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2471,7 +2471,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.23.1",
+        version: "10.23.2",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -3302,7 +3302,7 @@ async function proxyPreviewCandidate(url, label, isCurrent, apiBase) {
 }
 
 async function tryPetikCobaltPreview(isCurrent) {
-  if (!linkInspection || !linkInspection.route) return false;
+  if (!linkInspection || !linkInspection.route || linkInspection.route.platform === "web") return false;
   if (linkPreviewController) { try { linkPreviewController.abort(); } catch (e) {} }
   linkPreviewController = new AbortController();
   var video = $("petikPreviewVideo"), audio = $("petikPreviewAudio");
@@ -3384,7 +3384,7 @@ async function runPetikPreviewChain(result, isCurrent) {
     try { video.load(); } catch (e) {}
     video.hidden = true;
     linkPreviewUrl = "";
-    $("petikPreviewNote").textContent = "Preview stream tidak tersedia dari Petik, CDN, maupun kedua endpoint Cobalt. Tidak ada video penuh yang diunduh. Ekstraksi audio masih dapat dicoba jika Cobalt mendukung platform ini.";
+    $("petikPreviewNote").textContent = (result.route && result.route.platform === "web") ? "Preview stream langsung tidak tersedia untuk halaman web ini (misalnya format HLS/terpisah). Tidak ada video penuh yang diunduh; Anda tetap bisa menekan Ekstrak Audio." : "Preview stream tidak tersedia dari Petik, CDN, maupun endpoint Cobalt. Tidak ada video penuh yang diunduh. Ekstraksi audio masih dapat dicoba.";
   } catch (e) {
     if (!isCurrent()) return;
     unbindPreviewAudio(video);
@@ -3810,7 +3810,7 @@ async function extractPetikAudio() {
         failures.push("Petik: " + (petikAudioError.message || petikAudioError));
       }
     }
-    if (!extracted) {
+    if (!extracted && linkInspection.route.platform !== "web") {
       var cbEndpoints = typeof PetikBridge.getCobaltEndpoints === "function" ? PetikBridge.getCobaltEndpoints() : PetikBridge.cobaltPreviewEndpoints;
       var cbOrder = [];
       if (typeof linkInspection.cobaltServerIndex === "number" && linkInspection.cobaltServerIndex >= 0 && linkInspection.cobaltServerIndex < cbEndpoints.length) {
@@ -3839,7 +3839,7 @@ async function extractPetikAudio() {
         }
       }
     }
-    if (!extracted) throw new Error("Ekstraksi audio-only gagal melalui Petik dan kedua server Cobalt. " + failures.join(" | ").slice(0, 480));
+    if (!extracted) throw new Error((linkInspection.route.platform === "web" ? "Ekstraksi audio dari halaman web gagal melalui Petik. " : "Ekstraksi audio-only gagal melalui Petik maupun server Cobalt. ") + failures.join(" | ").slice(0, 480));
     if (linkController.signal.aborted) throw new Error("Ekstraksi dibatalkan.");
     linkCancellable = false; linkController = null; updatePetikUi();
     $("petikStatus").textContent = "Audio diterima (" + mb(extracted.bytes) + "). Memasukkannya ke Vocal Remover…";
@@ -3891,7 +3891,7 @@ $("petikUrl").addEventListener("input", function () {
   }
   linkInspection = null; clearPetikPreview();
   $("petikError").textContent = "";
-  $("petikStatus").textContent = $("petikUrl").value.trim() ? "Tautan berubah. Periksa lagi sebelum mengimpor." : "Mendukung tautan video publik dari platform yang tersedia di Petik.";
+  $("petikStatus").textContent = $("petikUrl").value.trim() ? "Tautan berubah. Periksa lagi sebelum mengimpor." : "Mendukung tautan video publik dari platform sosmed Petik dan halaman web umum (non-DRM).";
   updatePetikUi();
 });
 $("petikUrl").addEventListener("paste", function () {
@@ -5218,7 +5218,7 @@ async function downloadRemoteLinkExport() {
         vidFailures.push("Petik: " + (petikVidErr.message || petikVidErr));
       }
     }
-    if (!imported) {
+    if (!imported && linkInspection.route.platform !== "web") {
       var cbEps = typeof PetikBridge.getCobaltEndpoints === "function" ? PetikBridge.getCobaltEndpoints() : PetikBridge.cobaltPreviewEndpoints;
       var cbOrd = [];
       if (typeof linkInspection.cobaltServerIndex === "number" && linkInspection.cobaltServerIndex >= 0 && linkInspection.cobaltServerIndex < cbEps.length) cbOrd.push(linkInspection.cobaltServerIndex);
@@ -5245,7 +5245,7 @@ async function downloadRemoteLinkExport() {
         }
       }
     }
-    if (!imported) throw new Error("Pengambilan video penuh gagal melalui Petik maupun Cobalt. " + vidFailures.join(" | ").slice(0, 420));
+    if (!imported) throw new Error((linkInspection.route.platform === "web" ? "Pengambilan video penuh dari halaman web gagal melalui Petik. " : "Pengambilan video penuh gagal melalui Petik maupun Cobalt. ") + vidFailures.join(" | ").slice(0, 420));
     if (signal.aborted) throw new Error("Pengambilan video dibatalkan.");
     if (!imported || !imported.file || !isVideoFile(imported.file)) throw new Error("Petik tidak menghasilkan file video yang dapat diproses.");
     var importedTempStorage = imported.tempStorage || null;
