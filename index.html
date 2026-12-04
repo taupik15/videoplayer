@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.23.2 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.23.3 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1048";
+var ASSET_V = "1049";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -740,7 +740,7 @@ dialog.guide{max-height:86vh;max-height:86dvh;overflow-y:auto;overscroll-behavio
 <p id="vinfo" class="sub">Video sumber akan tampil di sini.</p>
 <canvas id="remotePreviewCanvas" class="video-preview" hidden aria-label="Preview video tautan, mengikuti sumber preview atas"></canvas>
 <video id="vview" class="video-preview" controls playsinline preload="metadata"></video>
-<audio id="vviewAudio" preload="auto" hidden></audio>
+<audio id="vviewAudio" preload="metadata" hidden></audio>
 <div id="remotePlaybackControls" class="remote-playback-controls" hidden aria-label="Kontrol pemutaran preview bawah">
   <div class="remote-playback-actions">
     <button id="remoteSeekBack" type="button" class="ghost" aria-label="Mundur 10 detik">−10 dtk</button>
@@ -824,7 +824,7 @@ dialog.guide{max-height:86vh;max-height:86dvh;overflow-y:auto;overscroll-behavio
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.23.2</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.23.3</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -866,7 +866,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.23.2.</p>
+<p id="guideVersion">VideoPlayer versi 10.23.3.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1010,7 +1010,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="convenience.js?v=1043"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1048"></script>
+<script src="firstproc.js?v=1049"></script>
 
 <script>
 (function () {
@@ -2433,7 +2433,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.23.2 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.23.3 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2471,7 +2471,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.23.2",
+        version: "10.23.3",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -2582,15 +2582,16 @@ function downloadBlob(blob, name) {
 }
 async function playableBlob(rec) {
   var blob = await blobOf(rec);
-  /* 10.20.4: Safari iOS kadang memicu AbortError saat memutar File handle OPFS langsung
-     atau Blob tanpa tipe MIME eksplisit. Bungkus ulang sebagai audio/wav untuk pemutaran. */
-  if (rec && rec.opfs) {
+  /* 10.23.3: Salin OPFS ke ArrayBuffer hanya untuk berkas kecil (<= 48 MB).
+     Untuk berkas besar di Safari iOS, hindari salinan penuh ke RAM agar tab tidak kehabisan memori/refresh. */
+  var copyLimit = IS_MOBILE ? (24 * 1024 * 1024) : (48 * 1024 * 1024);
+  if (rec && rec.opfs && blob.size > 0 && blob.size <= copyLimit) {
     try {
       var ab = await blob.arrayBuffer();
       return new Blob([ab], { type: "audio/wav" });
     } catch (e) {}
   }
-  if (!blob.type) return new Blob([blob], { type: "audio/wav" });
+  if (!blob.type) return blob.slice(0, blob.size, "audio/wav");
   return blob;
 }
 function isPlayGestureErr(e) {
@@ -2602,6 +2603,10 @@ async function playRec(rec) {
   var a = $("player");
   try {
     a.pause();
+    /* Jeda media lain agar dekoder audio Safari iOS tidak bertumpuk di RAM. */
+    var pv = $("petikPreviewVideo"), va = $("vviewAudio");
+    if (pv && !pv.paused) { try { pv.pause(); } catch (e) {} }
+    if (va && !va.paused) { try { va.pause(); } catch (e) {} }
     var blob = await playableBlob(rec);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     audioUrl = URL.createObjectURL(blob);
@@ -3180,10 +3185,15 @@ function waitForVideo(video, url, isCurrent, timeoutMs, options) {
   options = options || {};
   return new Promise(function (resolve) {
     var settled = false, timer = 0;
+    function hasPlayableVideo() {
+      return video.videoWidth > 0 && isFinite(video.duration) && video.duration > 0;
+    }
     function cleanup() {
       if (timer) clearTimeout(timer);
       video.removeEventListener("error", onError);
+      video.removeEventListener("loadedmetadata", onMeta);
       video.removeEventListener("loadeddata", onLoaded);
+      video.removeEventListener("canplay", onLoaded);
     }
     function finish(ok) {
       if (settled) return;
@@ -3192,20 +3202,25 @@ function waitForVideo(video, url, isCurrent, timeoutMs, options) {
       resolve(!!ok && isCurrent());
     }
     function onError() { finish(false); }
+    function onMeta() {
+      if (hasPlayableVideo()) finish(true);
+    }
     function onLoaded() {
-      finish(video.videoWidth > 0 && isFinite(video.duration) && video.duration > 0);
+      finish(hasPlayableVideo());
     }
     if (!video || !url || !isCurrent()) { resolve(false); return; }
     if (/^https?:/i.test(url) && options.crossOrigin !== false) video.setAttribute("crossorigin", "anonymous");
     else video.removeAttribute("crossorigin");
     video.hidden = false;
     video.addEventListener("error", onError);
+    video.addEventListener("loadedmetadata", onMeta);
     video.addEventListener("loadeddata", onLoaded);
+    video.addEventListener("canplay", onLoaded);
     video.src = url;
     try { video.load(); } catch (e) { finish(false); return; }
     timer = setTimeout(function () {
       if (settled) return;
-      if (isCurrent() && video.readyState >= 2 && video.videoWidth > 0 && isFinite(video.duration) && video.duration > 0) finish(true);
+      if (isCurrent() && video.readyState >= 1 && hasPlayableVideo()) finish(true);
       else finish(false);
     }, timeoutMs || 15000);
   });
@@ -3590,9 +3605,23 @@ function clearRemoteVocalPreview() {
 
 async function refreshRemoteVocalPreview() {
   if (!remoteVideo || videoFile || !videoComplete()) return false;
-  var token = ++remoteVocalBuildToken;
+  var top = $("petikPreviewVideo");
   clearRemoteVocalPreview();
-  token = remoteVocalBuildToken;
+  /* 10.23.3: Jangan rakit WAV gabungan di latar belakang jika preview video atas tidak aktif
+     atau total WAV terlalu besar untuk RAM Safari iOS. */
+  if (!top || top.hidden || top.readyState < 1) {
+    $("remoteAudioVocal").disabled = true;
+    return false;
+  }
+  var totalBytes = pieces.reduce(function (sum, p) { return sum + (p && p.bytes ? p.bytes : 0); }, 0);
+  var mobilePreviewMax = 48 * 1024 * 1024;
+  if (IS_MOBILE && totalBytes > mobilePreviewMax) {
+    $("remoteAudioVocal").disabled = true;
+    $("remotePreviewNote").hidden = false;
+    $("remotePreviewNote").textContent = "Total audio vokal (" + mb(totalBytes) + ") terlalu besar untuk preview gabungan di Safari iOS. Gunakan pemutar hasil per bagian di atas agar tab tetap aman.";
+    return false;
+  }
+  var token = remoteVocalBuildToken;
   $("remoteAudioVocal").disabled = true;
   $("remotePreviewNote").hidden = false;
   $("remotePreviewNote").textContent = "Menyusun audio hasil Vocal Remover untuk preview bawah…";
