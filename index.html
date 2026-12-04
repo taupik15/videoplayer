@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.21.2 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.21.3 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1036";
+var ASSET_V = "1037";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -613,9 +613,12 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 <div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR (9482 / Kim)</label>
 <input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote" checked></div>
 <p id="uvrPipeNote" class="sub">Khusus model UVR + WebGPU. Menjalankan STFT dan ISTFT chunk di dua Worker persisten paralel dengan inferensi GPU. Otomatis mati dan terkunci saat memilih model Spleeter. Kualitas FP32 tetap identik.</p>
+<label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
+<select id="uvrDepth"><option value="3" selected>3 chunk (cepat, bawaan)</option><option value="2">2 chunk (hemat memori)</option></select></label>
+<p id="uvrDepthNote" class="sub">Khusus pipeline UVR. Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri, saat memakai Batch 2, atau saat memakai Kim Vocal 2. Hasil audio sama.</p>
 <label for="uvrBatch" style="margin-top:6px">Batch inferensi UVR (eksperimental)
 <select id="uvrBatch"><option value="1" selected>1 chunk (bawaan, aman)</option><option value="2">2 chunk sekaligus (eksperimental)</option></select></label>
-<p id="uvrBatchNote" class="sub">Pilih 2 chunk untuk menguji inferensi paralel di GPU. Bila model/GPU tidak mendukung batch 2, otomatis kembali ke 1 chunk tanpa gagal.</p>
+<p id="uvrBatchNote" class="sub">Pilih 2 chunk untuk menguji inferensi paralel di GPU (disarankan bersama Buffer paralel 2 chunk di iPhone). Bila model/GPU menolak batch 2, otomatis kembali ke 1 chunk tanpa gagal.</p>
 </div>
 <div class="adv-divider"></div>
 <label>Jumlah thread CPU (WASM)
@@ -813,7 +816,7 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.21.2</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.21.3</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -855,7 +858,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.21.2.</p>
+<p id="guideVersion">VideoPlayer versi 10.21.3.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -949,6 +952,7 @@ function saveProcessSettings() {
       webgpu: gpuEl.checked ? "1" : "0",
       spPipe: spPipePref ? "1" : "0",
       uvrPipe: uvrPipePref ? "1" : "0",
+      uvrDepth: uvrDepthEl ? uvrDepthEl.value : "3",
       uvrBatch: uvrBatchEl ? uvrBatchEl.value : "1",
       spDepth: spDepthEl.value
     }));
@@ -966,6 +970,7 @@ function restoreProcessSettings() {
     uvrPipePref = String(saved.uvrPipe) !== "0";
     spPipeEl.checked = spPipePref;
     if (uvrPipeEl) uvrPipeEl.checked = uvrPipePref;
+    if (uvrDepthEl && ["2", "3"].indexOf(String(saved.uvrDepth)) >= 0) uvrDepthEl.value = String(saved.uvrDepth);
     if (uvrBatchEl && ["1", "2"].indexOf(String(saved.uvrBatch)) >= 0) uvrBatchEl.value = String(saved.uvrBatch);
     if (["2", "3"].indexOf(String(saved.spDepth)) >= 0) spDepthEl.value = String(saved.spDepth);
   } else if (IS_MOBILE) {
@@ -1051,6 +1056,7 @@ var MODELS = [
 var modelEl = $("model"), threadEl = $("threads");
 var spPipeEl = $("spPipe");
 var uvrPipeEl = $("uvrPipe");
+var uvrDepthEl = $("uvrDepth");
 var uvrBatchEl = $("uvrBatch");
 var spDepthEl = $("spDepth");
 var spPipePref = true, uvrPipePref = true, uvrLastChunk = null, uvrBatchFallback = false;
@@ -1184,6 +1190,7 @@ function syncPipeUi() {
     spDepthEl.disabled = locked || !spPipePref;
     uvrPipeEl.checked = false;
     uvrPipeEl.disabled = true;
+    if (uvrDepthEl) uvrDepthEl.disabled = true;
     if (uvrBatchEl) uvrBatchEl.disabled = true;
     var spN = $("spPipeNote"), uvrN = $("uvrPipeNote");
     if (spN) spN.textContent = "Aktif untuk model Spleeter + WebGPU. Menjalankan STFT & ISTFT di dua Worker persisten paralel dengan GPU. Kualitas audio sama.";
@@ -1194,6 +1201,7 @@ function syncPipeUi() {
     spDepthEl.disabled = true;
     uvrPipeEl.disabled = locked;
     uvrPipeEl.checked = uvrPipePref;
+    if (uvrDepthEl) uvrDepthEl.disabled = locked || !uvrPipePref;
     if (uvrBatchEl) uvrBatchEl.disabled = locked || !uvrPipePref;
     var spN2 = $("spPipeNote"), uvrN2 = $("uvrPipeNote");
     if (spN2) spN2.textContent = "Otomatis mati dan terkunci karena model yang dipilih adalah UVR.";
@@ -1201,6 +1209,7 @@ function syncPipeUi() {
   } else {
     spPipeEl.checked = false; spPipeEl.disabled = true;
     uvrPipeEl.checked = false; uvrPipeEl.disabled = true;
+    if (uvrDepthEl) uvrDepthEl.disabled = true;
     if (uvrBatchEl) uvrBatchEl.disabled = true;
     spDepthEl.disabled = true;
   }
@@ -1251,6 +1260,11 @@ function setupGpuSwitch() {
   syncPipeUi();
   spDepthEl.onchange = function () {
     if (anyBusy()) { spDepthEl.value = spDepthEl.value === "2" ? "3" : "2"; return; }
+    saveProcessSettings();
+    paintDiag();
+  };
+  if (uvrDepthEl) uvrDepthEl.onchange = function () {
+    if (anyBusy() || currentModel().kind !== "mdx") { syncPipeUi(); return; }
     saveProcessSettings();
     paintDiag();
   };
@@ -2192,7 +2206,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.21.2 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.21.3 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2239,7 +2253,7 @@ function paintDiag() {
         actThreads: prepInfo ? prepInfo.envThreads : null,
         webgpu: gpuSupport.state === "ok" ? "tersedia, saklar " + (gpuEl.checked ? "nyala" : "mati") : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")"),
         isolated: !!self.crossOriginIsolated,
-        pipeline: currentModel().kind === "mdx" ? (uvrPipeEl && uvrPipeEl.checked ? "UVR pipeline nyala (batch " + (uvrBatchEl ? uvrBatchEl.value : "1") + (uvrBatchFallback ? ", fallback 1" : "") + ")" : "UVR pipeline mati") : (spPipeEl.checked ? "Spleeter pipeline nyala, kedalaman " + (spDepthEl.value === "2" ? "2" : "3") + " jendela" : "Spleeter pipeline mati"),
+        pipeline: currentModel().kind === "mdx" ? (uvrPipeEl && uvrPipeEl.checked ? "UVR pipeline nyala, kedalaman " + (uvrDepthEl && uvrDepthEl.value === "2" ? "2" : "3") + " chunk, batch " + (uvrBatchEl ? uvrBatchEl.value : "1") + (uvrBatchFallback ? " (fallback 1)" : "") : "UVR pipeline mati") : (spPipeEl.checked ? "Spleeter pipeline nyala, kedalaman " + (spDepthEl.value === "2" ? "2" : "3") + " jendela" : "Spleeter pipeline mati"),
         modelPrepMs: prepInfo && typeof prepInfo.modelPrepMs === "number" ? prepInfo.modelPrepMs : null,
         warm: prepInfo && (prepInfo.warmMs || prepInfo.warmNote) ? (prepInfo.warmMs ? num(prepInfo.warmMs / 1000, 1) + " dtk" : "tidak jalan") + (prepInfo.warmNote ? " · " + prepInfo.warmNote : "") : null,
         dspPool: dspPool ? dspPool.snapshot() : null
@@ -3932,6 +3946,7 @@ async function runUvrPiecePipelined(o) {
   var i1 = Math.ceil((o.start + o.len) / cfg.GEN) - 1;
   if (i1 < i0) i1 = i0;
   var totalChunks = i1 - i0 + 1;
+  var uvrPipeDepth = (uvrDepthEl && uvrDepthEl.value === "2") ? 2 : 3;
   var reqBatch = (uvrBatchEl && uvrBatchEl.value === "2" && !uvrBatchFallback) ? 2 : 1;
   var rec = FP ? FP.newRecord(o.runId, o.p, o.len, totalChunks) : null;
   function dw(s) { return rec ? FP.win(rec, s) : {}; }
@@ -3960,7 +3975,6 @@ async function runUvrPiecePipelined(o) {
   var modelBytes = (prepInfo && prepInfo.modelBytes) || 0;
   times.pipe = 1;
   var finishedOk = false, pieceErrored = false;
-  var piecePcm = null, piecePcmStart = 0;
 
   async function writeChunkSlice(chunkIdx, segL, segR) {
     var segAbs = chunkIdx * cfg.GEN;
@@ -3977,6 +3991,7 @@ async function runUvrPiecePipelined(o) {
     times.write += performance.now() - tWrite;
   }
 
+  /* 10.21.3: baca per chunk dan langsung lepas (tanpa menahan ~64 MB piecePcm di RAM) agar hemat memori di Safari iOS. */
   async function readChunkPcm(ci) {
     var absStart = ci * cfg.GEN - cfg.TR;
     var readStart = Math.max(0, absStart);
@@ -3985,19 +4000,12 @@ async function runUvrPiecePipelined(o) {
     var xR = new Float32Array(cfg.CH);
     if (readEnd > readStart) {
       var dstOff = readStart - absStart;
-      if (piecePcm) {
-        var rel0 = readStart - piecePcmStart;
-        var rel1 = readEnd - piecePcmStart;
-        xL.set(piecePcm.l.subarray(rel0, rel1), dstOff);
-        xR.set(piecePcm.r.subarray(rel0, rel1), dstOff);
-      } else {
-        var tRead = performance.now();
-        var pcm = await source.read(readStart, readEnd - readStart);
-        times.read += performance.now() - tRead;
-        if (stopFlag || batchStop) return null;
-        xL.set(pcm.l, dstOff);
-        xR.set(pcm.r, dstOff);
-      }
+      var tRead = performance.now();
+      var pcm = await source.read(readStart, readEnd - readStart);
+      times.read += performance.now() - tRead;
+      if (stopFlag || batchStop) return null;
+      xL.set(pcm.l, dstOff);
+      xR.set(pcm.r, dstOff);
     }
     return { l: xL, r: xR };
   }
@@ -4016,28 +4024,11 @@ async function runUvrPiecePipelined(o) {
       groups.push(g);
     }
 
-    /* Baca audio 1x per PIECE bila ukuran buffer stereo <= 96 MB (aman untuk lagu 3-4 menit; file sangat panjang tanpa pecah tetap baca per chunk). */
-    if (groups.length > 0) {
-      var spanStart = Math.max(0, startIdx * cfg.GEN - cfg.TR);
-      var spanEnd = Math.min(o.total, i1 * cfg.GEN - cfg.TR + cfg.CH);
-      var spanLen = Math.max(0, spanEnd - spanStart);
-      if (spanLen > 0 && spanLen * 8 <= 96 * 1024 * 1024) {
-        var tPieceRead = performance.now();
-        piecePcm = await source.read(spanStart, spanLen);
-        piecePcmStart = spanStart;
-        times.read += performance.now() - tPieceRead;
-        if (stopFlag || batchStop) {
-          if (rec) { rec.totalMs = off(); rec.ok = false; }
-          return "stop";
-        }
-      }
-    }
-
     if (groups.length > 0) {
       var forceBatch1Local = uvrBatchFallback;
       var r = await SpPipeline.run({
         subCount: groups.length,
-        depth: 3,
+        depth: uvrPipeDepth,
         beforeWindow: function () { return waitIfBatchPaused(); },
         shouldStop: function () { return !!(stopFlag || batchStop); },
         launchStft: function (s) {
@@ -4087,7 +4078,7 @@ async function runUvrPiecePipelined(o) {
           setBar((o.p + s / groups.length) / o.nPiece);
           times.stft += a.stftMs;
           times.chunks += bLen;
-          var est = modelBytes + 3 * (a.inp.byteLength * 2);
+          var est = modelBytes + uvrPipeDepth * (a.inp.byteLength * 2);
           if (est > lastPeakEst) lastPeakEst = est;
           var t = performance.now();
           if (lastInferEnd) times.gpuIdle += t - lastInferEnd;
@@ -4159,7 +4150,6 @@ async function runUvrPiecePipelined(o) {
     if (rec) { rec.totalMs = off(); rec.ok = false; }
     throw e;
   } finally {
-    piecePcm = null;
     if (pieceErrored) {
       pool.release(slot, { error: true, terminate: true, reason: "uvr-piece-error" });
     } else if (!finishedOk) {
@@ -4218,7 +4208,7 @@ async function runGo(resume) {
   if (spPipeEl.checked && !pipeOn && model.kind === "spleeter") appendWarn("Mode paralel DSP–GPU Spleeter diabaikan: hanya berlaku saat WebGPU aktif penuh.");
   if (uvrPipeEl && uvrPipeEl.checked && !uvrPipeOn && model.kind === "mdx") appendWarn("Mode paralel DSP–GPU UVR diabaikan: hanya berlaku saat WebGPU aktif penuh.");
   if (pipeOn) runBackend += " + pipeline DSP-GPU" + (spDepthEl.value === "2" ? " (2 jendela)" : "");
-  if (uvrPipeOn) runBackend += " + pipeline DSP-GPU (UVR" + (uvrBatchEl && uvrBatchEl.value === "2" && !uvrBatchFallback ? ", batch 2" : "") + ")";
+  if (uvrPipeOn) runBackend += " + pipeline DSP-GPU (UVR" + (uvrDepthEl && uvrDepthEl.value === "2" ? ", 2 chunk" : "") + (uvrBatchEl && uvrBatchEl.value === "2" && !uvrBatchFallback ? ", batch 2" : "") + ")";
   if (!resume) uvrLastChunk = null;
   var startP = 0, runAudio = 0, runMs = 0, errored = false;
   var runBd = { wall: 0, stft: 0, vocal: 0, guide: 0, istft: 0, read: 0, write: 0, chunks: 0 };
@@ -5115,7 +5105,7 @@ window.addEventListener("beforeunload", function (ev) {
 function selectedText(sel) { var o = sel && sel.options && sel.options[sel.selectedIndex]; return o ? o.text : ""; }
 function processSettingsSummary() {
   var m = currentModel();
-  var o = { model: m.id, modelLabel: m.label, threads: String(threadEl.value), piece: $("pcsel").value, pieceLabel: selectedText($("pcsel")), xfmt: $("xfmt").value, webgpu: gpuFlag(), sppipe: spPipeEl.checked ? "1" : "0", uvrpipe: (uvrPipeEl && uvrPipeEl.checked) ? "1" : "0", uvrbatch: uvrBatchEl ? uvrBatchEl.value : "1", spdepth: spDepthEl.value };
+  var o = { model: m.id, modelLabel: m.label, threads: String(threadEl.value), piece: $("pcsel").value, pieceLabel: selectedText($("pcsel")), xfmt: $("xfmt").value, webgpu: gpuFlag(), sppipe: spPipeEl.checked ? "1" : "0", uvrpipe: (uvrPipeEl && uvrPipeEl.checked) ? "1" : "0", uvrdepth: uvrDepthEl ? uvrDepthEl.value : "3", uvrbatch: uvrBatchEl ? uvrBatchEl.value : "1", spdepth: spDepthEl.value };
   if (prepInfo) o.backend = backendLabel(prepInfo);
   if ($("pcsel").value === "custom") o.pccustom = String($("pccustom").value);
   return o;
