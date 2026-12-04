@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.23.4 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.23.5 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1050";
+var ASSET_V = "1051";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -824,7 +824,7 @@ dialog.guide{max-height:86vh;max-height:86dvh;overflow-y:auto;overscroll-behavio
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.23.4</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.23.5</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -866,7 +866,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.23.4.</p>
+<p id="guideVersion">VideoPlayer versi 10.23.5.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1010,7 +1010,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="convenience.js?v=1043"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1050"></script>
+<script src="firstproc.js?v=1051"></script>
 
 <script>
 (function () {
@@ -2433,7 +2433,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.23.4 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.23.5 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2471,7 +2471,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.23.4",
+        version: "10.23.5",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -3369,24 +3369,28 @@ async function runPetikPreviewChain(result, isCurrent) {
   linkPreviewController = new AbortController();
   try {
     if (result.fallbackMode !== "cobalt") {
-      var previewEndpoint = new URL("/api/preview", result.api.base);
-      previewEndpoint.searchParams.set("url", result.route.url);
-      linkPreviewUrl = previewEndpoint.href;
-      $("petikPreviewNote").textContent = "Membuka preview melalui stream bertahap; tidak membuat unduhan video penuh…";
-      if (await waitForRemoteVideo(video, linkPreviewUrl, isCurrent, 20000)) {
-        $("petikPreviewNote").textContent = "Preview siap · stream Petik. Video penuh hanya diambil setelah tombol Unduh Video ditekan.";
-        return;
-      }
-      if (!isCurrent()) return;
       var direct = previewCandidateUrl(data.previewDirectUrl || data.previewUrl || "");
-      if (direct) {
-        $("petikPreviewNote").textContent = "Stream preview Petik gagal. Mencoba URL CDN secara langsung…";
-        if (await waitForRemoteVideo(video, direct, isCurrent, 16000)) {
-          $("petikPreviewNote").textContent = "Preview siap · CDN langsung (stream bertahap). Video penuh hanya diambil setelah tombol Unduh Video ditekan.";
+      /* 10.23.5: Lewati /api/preview bila backend sudah menyatakan tidak ada stream progressive
+         (mis. HLS-only seperti Dailymotion) agar tidak memicu request yt-dlp tambahan ke server. */
+      if (data.previewUrl || data.previewDirectUrl) {
+        var previewEndpoint = new URL("/api/preview", result.api.base);
+        previewEndpoint.searchParams.set("url", result.route.url);
+        linkPreviewUrl = previewEndpoint.href;
+        $("petikPreviewNote").textContent = "Membuka preview melalui stream bertahap; tidak membuat unduhan video penuh…";
+        if (await waitForRemoteVideo(video, linkPreviewUrl, isCurrent, 20000)) {
+          $("petikPreviewNote").textContent = "Preview siap · stream Petik. Video penuh hanya diambil setelah tombol Unduh Video ditekan.";
           return;
         }
+        if (!isCurrent()) return;
+        if (direct) {
+          $("petikPreviewNote").textContent = "Stream preview Petik gagal. Mencoba URL CDN secara langsung…";
+          if (await waitForRemoteVideo(video, direct, isCurrent, 16000)) {
+            $("petikPreviewNote").textContent = "Preview siap · CDN langsung (stream bertahap). Video penuh hanya diambil setelah tombol Unduh Video ditekan.";
+            return;
+          }
+        }
+        if (!isCurrent()) return;
       }
-      if (!isCurrent()) return;
     } else if (typeof result.cobaltServerIndex === "number" && result.cobaltServerIndex >= 0) {
       linkCobaltIndex = result.cobaltServerIndex;
     }
