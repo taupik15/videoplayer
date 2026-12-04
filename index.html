@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.21.4 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.22.0 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
@@ -382,7 +382,6 @@ label>*{min-width:0}
 .rate-row label{display:flex;gap:8px;align-items:center;min-height:44px}
 .rate-row input[type=checkbox]{width:auto;margin:0}
 .rate-row select{width:auto;min-height:44px}
-.preset-row button[aria-pressed="true"]{font-weight:700;border-width:2px}
 #batchSummary{white-space:pre-line;overflow-wrap:anywhere}
 /* ===== v10.21.0: Desain minimalis, tab sumber, pengaturan lanjutan, & optimasi mobile/landscape ===== */
 .card{border-radius:16px;padding:18px}
@@ -569,7 +568,19 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 <div class="card-head">
 <h2 id="processHeading">2. Pisahkan vokal</h2>
 </div>
-<div id="presetRow" class="row preset-row" role="group" aria-label="Preset pengaturan cepat"></div>
+<label for="presetSel">Preset
+<select id="presetSel"></select>
+</label>
+<div class="row" style="margin-top:8px">
+<button id="presetSave" type="button" class="ghost">Simpan sebagai preset</button>
+<button id="presetDelete" type="button" class="ghost" disabled>Hapus preset</button>
+</div>
+<div id="presetNameBox" class="reset-box" hidden>
+<label for="presetName">Nama preset
+<input id="presetName" type="text" maxlength="24" placeholder="Mis. Lagu santai" autocomplete="off" enterkeyhint="done">
+</label>
+<div class="row" style="margin-top:8px"><button id="presetNameYes" type="button">Simpan</button><button id="presetNameNo" type="button" class="ghost">Batal</button></div>
+</div>
 <p id="presetNote" class="sub" role="status" aria-live="polite" style="margin-top:6px"></p>
 <label style="margin-top:12px">Model pemisah vokal
 <select id="model"></select>
@@ -814,7 +825,7 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.21.4</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.22.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -835,7 +846,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Cara pakai</h3>
 <ol>
 <li>Pilih sumber di tab <strong>File Lokal</strong>, <strong>Dari Tautan</strong>, atau <strong>Batch</strong>.</li>
-<li>Pilih preset atau model pemisah vokal (pengaturan teknis WebGPU, pipeline, dan thread ada di <strong>Pengaturan lanjutan &amp; performa</strong>).</li>
+<li>Pilih preset buatanmu atau model pemisah vokal (pengaturan teknis WebGPU, pipeline, dan thread ada di <strong>Pengaturan lanjutan &amp; performa</strong>).</li>
 <li>Tekan <strong>Mulai Pisahkan Vokal</strong>. Tombol aksi cepat juga tersedia di bar bawah layar.</li>
 <li>Putar hasil vokal, bandingkan dengan audio asli (A/B), lalu ekspor audio atau simpan vokal ke video.</li>
 </ol>
@@ -856,7 +867,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.21.4.</p>
+<p id="guideVersion">VideoPlayer versi 10.22.0.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -891,7 +902,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3 id="setReset">Reset</h3>
 <button id="resetSettings" type="button" class="ghost">Reset pengaturan</button>
 <div id="resetBox" class="reset-box" hidden>
-<p role="alert">Pengaturan proses (model, thread, panjang segmen) akan dikembalikan ke bawaan dan halaman dimuat ulang. Riwayat aktivitas tidak dihapus, tetapi berkas yang sedang dipilih akan dilepas.</p>
+<p role="alert">Pengaturan proses (model, thread, panjang segmen) akan dikembalikan ke bawaan dan halaman dimuat ulang. Preset tersimpan dan riwayat aktivitas tidak dihapus, tetapi berkas yang sedang dipilih akan dilepas.</p>
 <div class="row"><button id="resetYes" type="button">Ya, reset</button><button id="resetNo" type="button" class="ghost">Batal</button></div>
 </div>
 <p id="resetMsg" class="sub" role="status"></p>
@@ -904,7 +915,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="vp9webm.js?v=1023"></script>
 <script src="petik.js?v=1023"></script>
 <script src="mobile.js?v=1023"></script>
-<script src="convenience.js?v=1038"></script>
+<script src="convenience.js?v=1039"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
 <script src="firstproc.js?v=1038"></script>
@@ -2212,7 +2223,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.21.4 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.22.0 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2250,7 +2261,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.21.4",
+        version: "10.22.0",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -3939,7 +3950,7 @@ async function runSpleeterPiecePipelined(o) {
   }
 }
 
-/* ---------- Pipeline DSP-GPU UVR / MDX-Net (10.21.4): Persistent DSP Worker Pool A/B + Buffer Paralel 2/3 Chunk ----------
+/* ---------- Pipeline DSP-GPU UVR / MDX-Net (10.22.0): Persistent DSP Worker Pool A/B + Buffer Paralel 2/3 Chunk ----------
    Chunk i+1 STFT (Worker A) ∥ Chunk i inferensi WebGPU (worker.js inferMdx) ∥ Chunk i-1 ISTFT (Worker B).
    Rumus DSP (mdxEnvelope, mdxStft, mdxIstft) dan kualitas FP32 identik bit-demi-bit dengan runMdxRange. */
 async function runUvrPiecePipelined(o) {
@@ -5416,29 +5427,100 @@ document.addEventListener("paste", function (e) {
   }
 });
 
-/* Preset: hanya memilih model, thread, dan segmen yang sudah ada. */
-function modelIndexById(id) { for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) return i; return -1; }
-function paintPreset() {
-  var key = VPC.presetMatch({ model: currentModel().id, threads: threadEl.value, piece: $("pcsel").value });
-  var locked = anyActive();
-  Object.keys(VPC.PRESETS).forEach(function (k) { var b = $("preset-" + k); b.setAttribute("aria-pressed", k === key ? "true" : "false"); b.disabled = locked; });
-  $("presetNote").textContent = VPC.presetText(key, currentModel().label, selectedText($("pcsel")));
+/* Preset buatan pengguna: hanya menyimpan/memilih model, thread, dan segmen yang sudah ada. Tersimpan di localStorage. */
+var PRESETS_KEY = "videoplayer-v10-presets";
+var userPresets = [];
+function loadPresets() {
+  try { userPresets = VPC.normalizePresets(JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]")); } catch (e) { userPresets = []; }
 }
-function applyPreset(k) {
+function savePresets() {
+  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(userPresets)); return true; } catch (e) { return false; }
+}
+function modelIndexById(id) { for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) return i; return -1; }
+function presetById(id) { for (var i = 0; i < userPresets.length; i++) if (userPresets[i].id === id) return userPresets[i]; return null; }
+function presetSelState() {
+  return { model: currentModel().id, threads: threadEl.value, piece: $("pcsel").value, custom: $("pccustom").value };
+}
+function fillPresetSel(selectId) {
+  var sel = $("presetSel");
+  sel.innerHTML = "";
+  var o0 = document.createElement("option"); o0.value = ""; o0.textContent = userPresets.length ? "Manual (tanpa preset)" : "Belum ada preset"; sel.appendChild(o0);
+  userPresets.forEach(function (p) { var o = document.createElement("option"); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  sel.value = selectId || "";
+  if (sel.value !== (selectId || "")) sel.value = "";
+}
+function paintPreset() {
+  var sel = $("presetSel"), locked = anyActive();
+  var cur = presetById(sel.value);
+  var st = presetSelState();
+  var keep = cur && VPC.presetMatch([cur], st) ? cur.id : VPC.presetMatch(userPresets, st);
+  if (sel.value !== keep) sel.value = keep;
+  var active = presetById(sel.value);
+  sel.disabled = locked || !userPresets.length;
+  $("presetSave").disabled = locked;
+  $("presetDelete").disabled = locked || !active;
+  if ($("presetNote").dataset.hold === "1") { $("presetNote").dataset.hold = "0"; return; }
+  $("presetNote").textContent = VPC.presetText(active, currentModel().label, selectedText($("pcsel")), userPresets.length);
+}
+function presetMsg(text) { $("presetNote").textContent = text; $("presetNote").dataset.hold = "1"; }
+function applyPreset(id) {
   if (anyActive()) return;
-  var p = VPC.PRESETS[k], mi = modelIndexById(p.model);
-  if (mi < 0) return;
+  var p = presetById(id);
+  if (!p) { paintPreset(); return; }
+  var mi = modelIndexById(p.model);
+  var okPiece = Array.prototype.some.call($("pcsel").options, function (o) { return o.value === p.piece; });
+  var okThread = Array.prototype.some.call(threadEl.options, function (o) { return o.value === p.threads; });
+  if (mi < 0 || !okPiece) { presetMsg("Preset " + p.name + " memakai pilihan yang tidak tersedia lagi di perangkat ini."); paintPreset(); return; }
   modelEl.selectedIndex = mi; modelEl.onchange();
-  threadEl.value = p.threads; threadEl.onchange();
+  if (okThread) { threadEl.value = p.threads; threadEl.onchange(); }
   $("pcsel").value = p.piece; $("pcsel").onchange();
+  if (p.piece === "custom" && p.custom != null) { $("pccustom").value = p.custom; $("pccustom").dispatchEvent(new Event("input", { bubbles: true })); }
+  saveProcessSettings();
+  fillPresetSel(id);
   paintPreset();
 }
-Object.keys(VPC.PRESETS).forEach(function (k) {
-  var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.id = "preset-" + k;
-  b.textContent = VPC.PRESETS[k].label; b.setAttribute("aria-pressed", "false"); b.onclick = function () { applyPreset(k); };
-  $("presetRow").appendChild(b);
+function closePresetName() { $("presetNameBox").hidden = true; }
+$("presetSel").onchange = function () { applyPreset($("presetSel").value); };
+$("presetSave").onclick = function () {
+  if (anyActive()) return;
+  var cur = presetById($("presetSel").value);
+  $("presetName").value = cur ? cur.name : "";
+  $("presetNameBox").hidden = false; $("presetName").focus();
+};
+function commitPresetName() {
+  if (anyActive()) { closePresetName(); return; }
+  var name = VPC.cleanPresetName($("presetName").value);
+  if (!name) { presetMsg("Isi nama preset dulu."); $("presetName").focus(); return; }
+  var st = presetSelState();
+  var r = VPC.upsertPreset(userPresets, { name: name, model: st.model, threads: st.threads, piece: st.piece, custom: st.custom });
+  if (r.status === "full") { presetMsg("Preset sudah penuh (maksimal " + VPC.PRESET_MAX + "). Hapus salah satu dulu."); return; }
+  userPresets = r.list;
+  if (!savePresets()) { presetMsg("Preset dipakai untuk sesi ini, tetapi browser menolak menyimpannya (penyimpanan penuh atau mode privat)."); }
+  else presetMsg(r.status === "updated" ? "Preset " + name + " diperbarui." : "Preset " + name + " tersimpan.");
+  closePresetName();
+  fillPresetSel(r.item.id);
+  paintPreset();
+};
+$("presetNameYes").onclick = commitPresetName;
+$("presetNameNo").onclick = function () { closePresetName(); $("presetSave").focus(); };
+$("presetName").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") { e.preventDefault(); commitPresetName(); }
+  else if (e.key === "Escape") { closePresetName(); $("presetSave").focus(); }
 });
-[modelEl, threadEl, $("pcsel")].forEach(function (el) { el.addEventListener("change", paintPreset); });
+$("presetDelete").onclick = function () {
+  if (anyActive()) return;
+  var p = presetById($("presetSel").value);
+  if (!p) return;
+  userPresets = VPC.removePreset(userPresets, p.id);
+  savePresets();
+  presetMsg("Preset " + p.name + " dihapus.");
+  fillPresetSel("");
+  paintPreset();
+};
+loadPresets();
+fillPresetSel(VPC.presetMatch(userPresets, presetSelState()));
+[modelEl, threadEl, $("pcsel"), $("pccustom")].forEach(function (el) { el.addEventListener("change", paintPreset); });
+$("pccustom").addEventListener("input", paintPreset);
 
 /* Pemutar hasil: putar berurutan, ulang bagian, kecepatan. */
 var player = $("player"), curRecIdx = -1, abMode = "vocal", abOrigUrl = "", abOrigFile = null;

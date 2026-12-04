@@ -1,6 +1,6 @@
-/* VideoPlayer v10.16.0 — Fase E: kenyamanan fitur.
+/* VideoPlayer v10.22.0 — kenyamanan fitur.
    Hanya logika murni (tanpa DOM, tanpa DSP). Jalur pemrosesan audio tidak disentuh;
-   preset hanya memilih opsi yang sudah ada di UI. */
+   preset buatan pengguna hanya memilih opsi yang sudah ada di UI. */
 (function (root) {
   "use strict";
 
@@ -35,26 +35,55 @@
     return { files: files, url: url };
   }
 
-  /* ---------- 2. Preset: hanya memilih opsi yang sudah ada ---------- */
-  var PRESETS = {
-    kilat:    { label: "Kilat (FP16)", model: "sp16",  threads: "2", piece: "2" },
-    cepat:    { label: "Cepat",        model: "sp16",  threads: "3", piece: "1" },
-    seimbang: { label: "Seimbang",     model: "u9482", threads: "2", piece: "2" },
-    kualitas: { label: "Kualitas",     model: "kim",   threads: "2", piece: "2" }
-  };
-  function presetMatch(sel) {
+  /* ---------- 2. Preset buatan pengguna: hanya menyimpan opsi yang sudah ada (model, thread, segmen) ---------- */
+  var PRESET_MAX = 20, PRESET_NAME_MAX = 24;
+  function cleanPresetName(name) { return String(name == null ? "" : name).replace(/\s+/g, " ").trim().slice(0, PRESET_NAME_MAX); }
+  function samePresetName(a, b) { return cleanPresetName(a).toLowerCase() === cleanPresetName(b).toLowerCase(); }
+  function normalizePresets(raw) {
+    var out = [];
+    if (!Array.isArray(raw)) return out;
+    raw.forEach(function (r) {
+      if (!r || typeof r !== "object" || out.length >= PRESET_MAX) return;
+      var name = cleanPresetName(r.name);
+      if (!name || !r.model || !/^[1-3]$/.test(String(r.threads)) || r.piece == null) return;
+      if (out.some(function (x) { return samePresetName(x.name, name); })) return;
+      var o = { id: String(r.id || ("p" + out.length + Date.now())), name: name, model: String(r.model), threads: String(r.threads), piece: String(r.piece) };
+      if (o.piece === "custom") o.custom = String(r.custom == null ? "3" : r.custom);
+      out.push(o);
+    });
+    return out;
+  }
+  /* Simpan: nama sama (tanpa membedakan huruf besar/kecil) memperbarui preset lama. */
+  function upsertPreset(list, preset) {
+    var name = cleanPresetName(preset.name);
+    if (!name) return { list: list, status: "empty" };
+    var item = { id: preset.id || ("p" + Date.now().toString(36)), name: name, model: String(preset.model), threads: String(preset.threads), piece: String(preset.piece) };
+    if (item.piece === "custom") item.custom = String(preset.custom == null ? "3" : preset.custom);
+    var next = list.slice(), idx = -1;
+    next.forEach(function (x, i) { if (samePresetName(x.name, name)) idx = i; });
+    if (idx >= 0) { item.id = next[idx].id; next[idx] = item; return { list: next, status: "updated", item: item }; }
+    if (next.length >= PRESET_MAX) return { list: list, status: "full" };
+    next.push(item);
+    return { list: next, status: "added", item: item };
+  }
+  function removePreset(list, id) { return list.filter(function (x) { return x.id !== id; }); }
+  function presetMatch(list, sel) {
     var found = "";
-    Object.keys(PRESETS).forEach(function (k) {
-      var p = PRESETS[k];
-      if (p.model === sel.model && p.threads === String(sel.threads) && p.piece === String(sel.piece)) found = k;
+    (list || []).forEach(function (p) {
+      if (found) return;
+      if (p.model === sel.model && p.threads === String(sel.threads) && p.piece === String(sel.piece)
+        && (p.piece !== "custom" || String(p.custom) === String(sel.custom))) found = p.id;
     });
     return found;
   }
-  function presetText(key, modelLabel, pieceLabel) {
-    var p = PRESETS[key];
-    if (!p) return "Pilihan manual. Preset hanya memilih model, thread, dan panjang segmen yang sudah ada; tidak mengubah pemrosesan audio.";
-    return "Preset " + p.label + " memilih: " + modelLabel + ", " + p.threads + " thread, segmen " + pieceLabel
-      + ". Ini titik awal, bukan jaminan kecepatan atau kualitas; lihat perkiraan waktu setelah ada proses sebelumnya. Semua pilihan tetap bisa diubah manual.";
+  function presetText(preset, modelLabel, pieceLabel, count) {
+    if (!preset) {
+      return count
+        ? "Pilihan manual. Pilih preset di atas, atau atur model, thread, dan segmen lalu simpan sebagai preset baru."
+        : "Belum ada preset. Atur model, thread, dan segmen sesuai keinginan, lalu tekan Simpan sebagai preset.";
+    }
+    return "Preset " + preset.name + ": " + modelLabel + ", " + preset.threads + " thread, segmen " + pieceLabel
+      + ". Hanya memilih opsi yang sudah ada; tidak mengubah pemrosesan audio dan tetap bisa diubah manual.";
   }
 
   /* ---------- 3. Pemutar hasil: putar berurutan, ulang bagian ---------- */
@@ -120,7 +149,8 @@
 
   var api = {
     isAcceptedFile: isAcceptedFile, classifyFiles: classifyFiles, validUrl: validUrl, extractPaste: extractPaste,
-    PRESETS: PRESETS, presetMatch: presetMatch, presetText: presetText,
+    PRESET_MAX: PRESET_MAX, PRESET_NAME_MAX: PRESET_NAME_MAX, cleanPresetName: cleanPresetName, normalizePresets: normalizePresets,
+    upsertPreset: upsertPreset, removePreset: removePreset, presetMatch: presetMatch, presetText: presetText,
     nextPlayback: nextPlayback, RATES: RATES, cleanRate: cleanRate,
     absoluteTime: absoluteTime, locatePiece: locatePiece,
     moveItem: moveItem, summarizeBatch: summarizeBatch, friendlyHint: friendlyHint
