@@ -1,4 +1,4 @@
-/* Petik bridge for VideoPlayer v10.17.0.
+/* Petik bridge for VideoPlayer v10.23.1 (YouTube Cobalt fallback & custom endpoints).
  * Public-media import only. No account cookies, credentials or private-link bypass.
  */
 (function (root) {
@@ -15,6 +15,65 @@
     "https://rue-cobalt.xenon.zone",
     "https://cobaltapi.cjs.nz"
   ];
+  var CUSTOM_EP_KEY = "videoplayer-v10-petik-endpoints-v1";
+
+  function sanitizeEndpointUrl(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return "";
+    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+    try {
+      var u = new URL(s);
+      if (u.protocol !== "https:" || !u.hostname || u.username || u.password) return "";
+      return u.origin + u.pathname.replace(/\/+$/, "");
+    } catch (e) { return ""; }
+  }
+
+  function getCustomEndpoints() {
+    var out = { youtubeApi: "", cobaltApi: "" };
+    try {
+      var raw = localStorage.getItem(CUSTOM_EP_KEY);
+      if (!raw) return out;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        out.youtubeApi = sanitizeEndpointUrl(parsed.youtubeApi);
+        out.cobaltApi = sanitizeEndpointUrl(parsed.cobaltApi);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function setCustomEndpoints(cfg) {
+    cfg = cfg || {};
+    var next = {
+      youtubeApi: sanitizeEndpointUrl(cfg.youtubeApi),
+      cobaltApi: sanitizeEndpointUrl(cfg.cobaltApi)
+    };
+    try {
+      if (!next.youtubeApi && !next.cobaltApi) localStorage.removeItem(CUSTOM_EP_KEY);
+      else localStorage.setItem(CUSTOM_EP_KEY, JSON.stringify(next));
+    } catch (e) {}
+    clearHealthCache();
+    return next;
+  }
+
+  function getCobaltEndpoints() {
+    var custom = getCustomEndpoints().cobaltApi;
+    var list = [];
+    if (custom) list.push(custom);
+    COBALT_PREVIEW_APIS.forEach(function (u) {
+      if (list.indexOf(u) < 0) list.push(u);
+    });
+    return list;
+  }
+
+  function getApiBases(role) {
+    var baseList = (role === "youtube" ? API.youtube : API.social).slice();
+    if (role === "youtube") {
+      var custom = getCustomEndpoints().youtubeApi;
+      if (custom && baseList.indexOf(custom) < 0) baseList.unshift(custom);
+    }
+    return baseList;
+  }
 
   var HOSTS = {
     youtube: ["youtube.com", "youtu.be", "youtube-nocookie.com"],
@@ -112,7 +171,7 @@
   }
 
   async function resolveApi(route, signal) {
-    var bases = route.role === "youtube" ? API.youtube : API.social;
+    var bases = getApiBases(route.role);
     var failures = [];
     for (var i = 0; i < bases.length; i++) {
       try {
@@ -153,26 +212,107 @@
     return data;
   }
 
+  async function fetchYoutubeOembed(url, parentSignal) {
+    var timeout = timeoutController(parentSignal, 8000);
+    try {
+      var ep = "https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(url);
+      var r = await fetch(ep, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal });
+      if (!r.ok) return null;
+      var j = await r.json();
+      if (!j || typeof j !== "object") return null;
+      return { title: String(j.title || "").trim(), author: String(j.author_name || "").trim() };
+    } catch (e) { return null; }
+    finally { timeout.done(); }
+  }
+
+  async function inspectViaCobalt(route, options, primaryError) {
+    var endpoints = getCobaltEndpoints();
+    var cobaltFailures = [];
+    var chosenIndex = -1, chosenBase = "";
+    for (var i = 0; i < endpoints.length; i++) {
+      if (options.signal && options.signal.aborted) throw new Error("Pemeriksaan tautan dibatalkan.");
+      var base = endpoints[i];
+      var timeout = timeoutController(options.signal || null, 15000);
+      try {
+        var r = await fetch(base + "/", {
+          method: "GET", mode: "cors", credentials: "omit", cache: "no-store",
+          headers: { "Accept": "application/json" }, signal: timeout.signal
+        });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        var j = await r.json();
+        var services = j && j.cobalt && j.cobalt.services;
+        if (!j || (!j.cobalt && !Array.isArray(services))) throw new Error("Bukan endpoint Cobalt");
+        if (Array.isArray(services) && !services.some(function (s) { return String(s).toLowerCase() === cobaltServiceName(route.platform); })) {
+          throw new Error("Tidak mendukung " + route.platform);
+        }
+        chosenIndex = i;
+        chosenBase = base;
+        break;
+      } catch (ce) {
+        cobaltFailures.push("Cobalt " + (i + 1) + ": " + String((ce && ce.message) || ce).slice(0, 100));
+      } finally { timeout.done(); }
+    }
+    if (chosenIndex < 0) {
+      throw new Error(String((primaryError && primaryError.message) || primaryError || "API Petik gagal")
+        + " | Fallback Cobalt juga tidak tersedia (" + cobaltFailures.join("; ") + ").");
+    }
+    var meta = route.platform === "youtube" ? await fetchYoutubeOembed(route.url, options.signal) : null;
+    var title = (meta && meta.title) || ("Video " + route.platform.toUpperCase());
+    var author = (meta && meta.author) || "";
+    return {
+      route: route,
+      fallbackMode: "cobalt",
+      cobaltServerIndex: chosenIndex,
+      primaryError: String((primaryError && primaryError.message) || primaryError || ""),
+      api: { base: chosenBase, health: { version: "Cobalt Fallback", role: route.role } },
+      data: {
+        success: true,
+        status: "ready",
+        service: route.platform,
+        title: title,
+        author: author,
+        videoOptions: [
+          { quality: "max", label: "Terbaik tersedia (Cobalt)" },
+          { quality: "1080", label: "1080p" },
+          { quality: "720", label: "720p" },
+          { quality: "480", label: "480p" }
+        ]
+      },
+      inspectedAt: Date.now()
+    };
+  }
+
   async function inspect(raw, options) {
     options = options || {};
     var route = normaliseUrl(raw);
     if (MUSIC_ONLY[route.platform]) throw new Error("Spotify dan Apple Music bukan sumber video yang dapat diimpor.");
-    var api = await resolveApi(route, options.signal);
-    var timeout = timeoutController(options.signal, REQUEST_TIMEOUT);
     try {
-      var response = await fetch(api.base + "/api/inspect", {
-        method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
-        headers: { "Accept": "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ url: route.url })
-      });
-      var data = await readJsonResponse(response);
-      validateVideoInspection(data);
-      var durationLimit = (api.health.downloadLimits && api.health.downloadLimits.maxDurationSeconds) || api.health.durationLimit;
-      if (durationLimit && Number(data.duration) > durationLimit) {
-        throw new Error("Durasi video melebihi batas API Petik (" + Math.round(durationLimit / 60) + " menit).");
+      var api = await resolveApi(route, options.signal);
+      var timeout = timeoutController(options.signal, REQUEST_TIMEOUT);
+      try {
+        var response = await fetch(api.base + "/api/inspect", {
+          method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
+          headers: { "Accept": "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({ url: route.url })
+        });
+        var data = await readJsonResponse(response);
+        validateVideoInspection(data);
+        var durationLimit = (api.health.downloadLimits && api.health.downloadLimits.maxDurationSeconds) || api.health.durationLimit;
+        if (durationLimit && Number(data.duration) > durationLimit) {
+          throw new Error("Durasi video melebihi batas API Petik (" + Math.round(durationLimit / 60) + " menit).");
+        }
+        return { route: route, api: api, data: data, inspectedAt: Date.now() };
+      } finally { timeout.done(); }
+    } catch (primaryError) {
+      if (options.signal && options.signal.aborted) throw primaryError;
+      var msg = String((primaryError && primaryError.message) || primaryError || "");
+      /* Jangan fallback jika video memang bukan video tunggal / terlalu panjang / hanya foto. */
+      if (/carousel|bukan video tunggal|hanya berisi foto|melebihi batas API Petik/i.test(msg)) throw primaryError;
+      if (typeof options.onFallback === "function") {
+        try { options.onFallback(msg); } catch (e) {}
       }
-      return { route: route, api: api, data: data, inspectedAt: Date.now() };
-    } finally { timeout.done(); }
+      return await inspectViaCobalt(route, options, primaryError);
+    }
   }
 
   async function responseError(response) {
@@ -386,11 +526,12 @@
     if (route.platform === "spotify" || route.platform === "apple" || route.platform === "soundcloud") {
       throw new Error("Tautan audio/katalog bukan sumber preview video.");
     }
+    var endpoints = getCobaltEndpoints();
     var index = Number(serverIndex);
-    if (!Number.isInteger(index) || index < 0 || index >= COBALT_PREVIEW_APIS.length) {
+    if (!Number.isInteger(index) || index < 0 || index >= endpoints.length) {
       throw new Error("Server Cobalt preview tidak valid.");
     }
-    var base = COBALT_PREVIEW_APIS[index];
+    var base = endpoints[index];
     var parentSignal = options.signal || null;
     var timeout = timeoutController(parentSignal, 65000);
     try {
@@ -450,9 +591,10 @@
     options = options || {};
     var route = normaliseUrl(raw);
     if (MUSIC_ONLY[route.platform]) throw new Error("Tautan musik bukan video yang dapat diekstrak di sini.");
+    var endpoints = getCobaltEndpoints();
     var index = Number(serverIndex);
-    if (!Number.isInteger(index) || index < 0 || index >= COBALT_PREVIEW_APIS.length) throw new Error("Server Cobalt tidak valid.");
-    var base = COBALT_PREVIEW_APIS[index];
+    if (!Number.isInteger(index) || index < 0 || index >= endpoints.length) throw new Error("Server Cobalt tidak valid.");
+    var base = endpoints[index];
     var mode = options.mode === "video" ? "auto" : "audio";
     var quality = String(options.quality || "max");
     if (["max", "4320", "2160", "1440", "1080", "720", "480", "360", "240", "144"].indexOf(quality) < 0) quality = "max";
@@ -656,7 +798,10 @@
     safePreviewMediaUrl: safePreviewMediaUrl,
     clearHealthCache: clearHealthCache,
     endpoints: API,
-    cobaltPreviewEndpoints: COBALT_PREVIEW_APIS.slice()
+    cobaltPreviewEndpoints: COBALT_PREVIEW_APIS.slice(),
+    getCobaltEndpoints: getCobaltEndpoints,
+    getCustomEndpoints: getCustomEndpoints,
+    setCustomEndpoints: setCustomEndpoints
   };
   root.PetikBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

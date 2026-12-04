@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.23.0 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.23.1 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1046";
+var ASSET_V = "1047";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -824,7 +824,7 @@ dialog.guide{max-height:86vh;max-height:86dvh;overflow-y:auto;overscroll-behavio
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.23.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.23.1</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -866,7 +866,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.23.0.</p>
+<p id="guideVersion">VideoPlayer versi 10.23.1.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -896,6 +896,18 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <div class="row"><button id="clearYes" type="button">Ya, hapus</button><button id="clearNo" type="button" class="ghost">Batal</button></div>
 </div>
 <p id="storageMsg" class="sub" role="status"></p>
+</section>
+<section class="set-group" aria-labelledby="setServer">
+<h3 id="setServer">Server Tautan (YouTube &amp; Cobalt)</h3>
+<p class="sub">Opsional: isi URL HTTPS server backend pribadi jika server publik sedang kena anti-bot YouTube. Kosongkan untuk memakai bawaan.</p>
+<label for="customYtApi">URL API YouTube Petik (opsional)
+<input id="customYtApi" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://server-kamu.onrender.com">
+</label>
+<label for="customCobaltApi">URL Server Cobalt pribadi (opsional)
+<input id="customCobaltApi" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://cobalt-kamu.domain.com">
+</label>
+<div class="set-actions"><button id="saveCustomEndpoints" type="button" class="ghost">Simpan server</button><button id="clearCustomEndpoints" type="button" class="ghost">Pakai bawaan</button></div>
+<p id="customEpMsg" class="sub" role="status" aria-live="polite"></p>
 </section>
 <section class="set-group" aria-labelledby="setReset">
 <h3 id="setReset">Reset</h3>
@@ -993,12 +1005,12 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="mp4mux.js?v=1023"></script>
 <script src="zip.js?v=1023"></script>
 <script src="vp9webm.js?v=1023"></script>
-<script src="petik.js?v=1023"></script>
+<script src="petik.js?v=1047"></script>
 <script src="mobile.js?v=1023"></script>
 <script src="convenience.js?v=1043"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1046"></script>
+<script src="firstproc.js?v=1047"></script>
 
 <script>
 (function () {
@@ -2421,7 +2433,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.23.0 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.23.1 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2459,7 +2471,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.23.0",
+        version: "10.23.1",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -3294,13 +3306,15 @@ async function tryPetikCobaltPreview(isCurrent) {
   if (linkPreviewController) { try { linkPreviewController.abort(); } catch (e) {} }
   linkPreviewController = new AbortController();
   var video = $("petikPreviewVideo"), audio = $("petikPreviewAudio");
-  while (linkCobaltIndex < 2 && isCurrent()) {
+  var cbList = typeof PetikBridge.getCobaltEndpoints === "function" ? PetikBridge.getCobaltEndpoints() : PetikBridge.cobaltPreviewEndpoints;
+  var proxyBase = (linkInspection.fallbackMode === "cobalt") ? "" : (linkInspection.api && linkInspection.api.base);
+  while (linkCobaltIndex < cbList.length && isCurrent()) {
     var index = linkCobaltIndex++;
-    $("petikPreviewNote").textContent = "Preview Petik/CDN gagal. Mencoba Cobalt " + (index + 1) + "…";
+    $("petikPreviewNote").textContent = (linkInspection.fallbackMode === "cobalt" ? "Mengambil preview melalui Cobalt " : "Preview Petik/CDN gagal. Mencoba Cobalt ") + (index + 1) + "…";
     try {
       var candidate = await PetikBridge.cobaltPreview(linkInspection.route.url, linkInspection.route.platform, index, { signal: linkPreviewController.signal, alwaysProxy: false });
       if (!isCurrent() || linkPreviewController.signal.aborted) return false;
-      if (candidate && candidate.url && await playRemoteCandidate(video, audio, candidate, "Cobalt " + (index + 1), isCurrent, linkInspection.api && linkInspection.api.base)) return true;
+      if (candidate && candidate.url && await playRemoteCandidate(video, audio, candidate, "Cobalt " + (index + 1), isCurrent, proxyBase)) return true;
       var host = "";
       try { host = new URL(candidate.url).host; } catch (e) {}
       var baseHost = "";
@@ -3309,7 +3323,7 @@ async function tryPetikCobaltPreview(isCurrent) {
         $("petikPreviewNote").textContent = "URL Cobalt " + (index + 1) + " tidak dapat diputar. Mencoba proxy Cobalt…";
         var tunneled = await PetikBridge.cobaltPreview(linkInspection.route.url, linkInspection.route.platform, index, { signal: linkPreviewController.signal, alwaysProxy: true });
         if (!isCurrent() || linkPreviewController.signal.aborted) return false;
-        if (tunneled && tunneled.url && tunneled.url !== candidate.url && await playRemoteCandidate(video, audio, tunneled, "Cobalt " + (index + 1) + " proxy", isCurrent, linkInspection.api && linkInspection.api.base)) return true;
+        if (tunneled && tunneled.url && tunneled.url !== candidate.url && await playRemoteCandidate(video, audio, tunneled, "Cobalt " + (index + 1) + " proxy", isCurrent, proxyBase)) return true;
       }
     } catch (e) {
       if (!isCurrent() || (linkPreviewController && linkPreviewController.signal.aborted)) return false;
@@ -3339,24 +3353,28 @@ async function runPetikPreviewChain(result, isCurrent) {
   var data = result.data || {};
   linkPreviewController = new AbortController();
   try {
-    var previewEndpoint = new URL("/api/preview", result.api.base);
-    previewEndpoint.searchParams.set("url", result.route.url);
-    linkPreviewUrl = previewEndpoint.href;
-    $("petikPreviewNote").textContent = "Membuka preview melalui stream bertahap; tidak membuat unduhan video penuh…";
-    if (await waitForRemoteVideo(video, linkPreviewUrl, isCurrent, 20000)) {
-      $("petikPreviewNote").textContent = "Preview siap · stream Petik. Video penuh hanya diambil setelah tombol Unduh Video ditekan.";
-      return;
-    }
-    if (!isCurrent()) return;
-    var direct = previewCandidateUrl(data.previewDirectUrl || data.previewUrl || "");
-    if (direct) {
-      $("petikPreviewNote").textContent = "Stream preview Petik gagal. Mencoba URL CDN secara langsung…";
-      if (await waitForRemoteVideo(video, direct, isCurrent, 16000)) {
-        $("petikPreviewNote").textContent = "Preview siap · CDN langsung (stream bertahap). Video penuh hanya diambil setelah tombol Unduh Video ditekan.";
+    if (result.fallbackMode !== "cobalt") {
+      var previewEndpoint = new URL("/api/preview", result.api.base);
+      previewEndpoint.searchParams.set("url", result.route.url);
+      linkPreviewUrl = previewEndpoint.href;
+      $("petikPreviewNote").textContent = "Membuka preview melalui stream bertahap; tidak membuat unduhan video penuh…";
+      if (await waitForRemoteVideo(video, linkPreviewUrl, isCurrent, 20000)) {
+        $("petikPreviewNote").textContent = "Preview siap · stream Petik. Video penuh hanya diambil setelah tombol Unduh Video ditekan.";
         return;
       }
+      if (!isCurrent()) return;
+      var direct = previewCandidateUrl(data.previewDirectUrl || data.previewUrl || "");
+      if (direct) {
+        $("petikPreviewNote").textContent = "Stream preview Petik gagal. Mencoba URL CDN secara langsung…";
+        if (await waitForRemoteVideo(video, direct, isCurrent, 16000)) {
+          $("petikPreviewNote").textContent = "Preview siap · CDN langsung (stream bertahap). Video penuh hanya diambil setelah tombol Unduh Video ditekan.";
+          return;
+        }
+      }
+      if (!isCurrent()) return;
+    } else if (typeof result.cobaltServerIndex === "number" && result.cobaltServerIndex >= 0) {
+      linkCobaltIndex = result.cobaltServerIndex;
     }
-    if (!isCurrent()) return;
     if (await tryPetikCobaltPreview(isCurrent)) return;
     if (!isCurrent()) return;
     unbindPreviewAudio(video);
@@ -3746,12 +3764,19 @@ async function inspectPetikLink() {
   $("petikStatus").textContent = "Memeriksa API Petik dan metadata video…";
   updatePetikUi();
   try {
-    linkInspection = await PetikBridge.inspect(value, { signal: linkController.signal });
+    linkInspection = await PetikBridge.inspect(value, {
+      signal: linkController.signal,
+      onFallback: function () {
+        $("petikStatus").textContent = "API Petik ditolak/tidak merespons. Otomatis beralih ke server cadangan Cobalt…";
+      }
+    });
     source = null; modelUsed = "";
     try { await clearStore(); } catch (clearError) {}
     clearVideo();
     paintPetikInspection(linkInspection);
-    $("petikStatus").textContent = "Preview siap. Tekan Ekstrak Audio untuk mengambil trek audio saja; video penuh baru diambil setelah tombol Unduh Video ditekan.";
+    $("petikStatus").textContent = linkInspection.fallbackMode === "cobalt"
+      ? "API Petik sedang ditolak YouTube; otomatis memakai jalur cadangan Cobalt. Tekan Ekstrak Audio untuk mengambil trek audio saja."
+      : "Preview siap. Tekan Ekstrak Audio untuk mengambil trek audio saja; video penuh baru diambil setelah tombol Unduh Video ditekan.";
   } catch (e) {
     if (linkController && linkController.signal.aborted) $("petikStatus").textContent = "Pemeriksaan tautan dibatalkan.";
     else { $("petikStatus").textContent = "Tautan belum dapat diimpor."; $("petikError").textContent = e.message || String(e); }
@@ -3770,24 +3795,33 @@ async function extractPetikAudio() {
   try {
     var extracted = null;
     var failures = [];
-    try {
-      $("petikStatus").textContent = "Meminta audio saja melalui API Petik… video penuh tidak diunduh.";
-      extracted = await PetikBridge.downloadAudio(linkInspection, {
-        format: "original", audioQuality: "best", maxBytes: 96 * 1024 * 1024, signal: linkController.signal,
-        onProgress: function (p) {
-          var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
-          $("petikStatus").textContent = p.stage === "request" ? "Petik sedang menyiapkan audio saja…" : "Mengambil audio saja dari Petik… " + mb(p.loaded) + pct;
-        }
-      });
-    } catch (petikAudioError) {
-      if (linkController.signal.aborted) throw petikAudioError;
-      failures.push("Petik: " + (petikAudioError.message || petikAudioError));
+    if (linkInspection.fallbackMode !== "cobalt") {
+      try {
+        $("petikStatus").textContent = "Meminta audio saja melalui API Petik… video penuh tidak diunduh.";
+        extracted = await PetikBridge.downloadAudio(linkInspection, {
+          format: "original", audioQuality: "best", maxBytes: 96 * 1024 * 1024, signal: linkController.signal,
+          onProgress: function (p) {
+            var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
+            $("petikStatus").textContent = p.stage === "request" ? "Petik sedang menyiapkan audio saja…" : "Mengambil audio saja dari Petik… " + mb(p.loaded) + pct;
+          }
+        });
+      } catch (petikAudioError) {
+        if (linkController.signal.aborted) throw petikAudioError;
+        failures.push("Petik: " + (petikAudioError.message || petikAudioError));
+      }
     }
     if (!extracted) {
-      for (var i = 0; i < PetikBridge.cobaltPreviewEndpoints.length; i++) {
+      var cbEndpoints = typeof PetikBridge.getCobaltEndpoints === "function" ? PetikBridge.getCobaltEndpoints() : PetikBridge.cobaltPreviewEndpoints;
+      var cbOrder = [];
+      if (typeof linkInspection.cobaltServerIndex === "number" && linkInspection.cobaltServerIndex >= 0 && linkInspection.cobaltServerIndex < cbEndpoints.length) {
+        cbOrder.push(linkInspection.cobaltServerIndex);
+      }
+      for (var ci = 0; ci < cbEndpoints.length; ci++) { if (cbOrder.indexOf(ci) < 0) cbOrder.push(ci); }
+      for (var k = 0; k < cbOrder.length; k++) {
+        var i = cbOrder[k];
         if (linkController.signal.aborted) throw new Error("Ekstraksi dibatalkan.");
         try {
-          $("petikStatus").textContent = "Petik audio-only gagal. Mencoba Cobalt " + (i + 1) + "…";
+          $("petikStatus").textContent = (linkInspection.fallbackMode === "cobalt" ? "Mengambil audio via Cobalt " : "Petik audio-only gagal. Mencoba Cobalt ") + (i + 1) + "…";
           var task = await PetikBridge.cobaltDownload(linkInspection.route.url, i, {
             mode: "audio", audioFormat: "best", audioBitrate: "128", signal: linkController.signal
           });
@@ -5162,20 +5196,56 @@ async function downloadRemoteLinkExport() {
   remoteLinkResultPendingDownload = false;
   videoResult = null;
   try {
-    $("vst").textContent = "Meminta video penuh dari Petik. Pengambilan baru dimulai karena tombol Unduh ditekan…";
-    imported = await PetikBridge.downloadVideo(linkInspection, {
-      quality: $("vquality").value || "max",
-      signal: signal,
-      timeoutMs: 60 * 60 * 1000,
-      useTemporaryStorage: true,
-      maxMemoryFallbackBytes: (IS_MOBILE ? 96 : 256) * 1024 * 1024,
-      onProgress: function (p) {
-        var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
-        if (p.stage === "request") $("vst").textContent = "Petik sedang menyiapkan video sumber…";
-        else if (p.stage === "storage") $("vst").textContent = "Menyimpan sumber ke penyimpanan sementara privat browser… " + mb(p.loaded) + (p.total ? " / " + mb(p.total) : "") + pct;
-        else $("vst").textContent = "Mengambil video sumber melalui Petik… " + mb(p.loaded) + (p.total ? " / " + mb(p.total) : "") + pct;
+    var vidFailures = [];
+    if (linkInspection.fallbackMode !== "cobalt") {
+      try {
+        $("vst").textContent = "Meminta video penuh dari Petik. Pengambilan baru dimulai karena tombol Unduh ditekan…";
+        imported = await PetikBridge.downloadVideo(linkInspection, {
+          quality: $("vquality").value || "max",
+          signal: signal,
+          timeoutMs: 60 * 60 * 1000,
+          useTemporaryStorage: true,
+          maxMemoryFallbackBytes: (IS_MOBILE ? 96 : 256) * 1024 * 1024,
+          onProgress: function (p) {
+            var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
+            if (p.stage === "request") $("vst").textContent = "Petik sedang menyiapkan video sumber…";
+            else if (p.stage === "storage") $("vst").textContent = "Menyimpan sumber ke penyimpanan sementara privat browser… " + mb(p.loaded) + (p.total ? " / " + mb(p.total) : "") + pct;
+            else $("vst").textContent = "Mengambil video sumber melalui Petik… " + mb(p.loaded) + (p.total ? " / " + mb(p.total) : "") + pct;
+          }
+        });
+      } catch (petikVidErr) {
+        if (signal.aborted) throw petikVidErr;
+        vidFailures.push("Petik: " + (petikVidErr.message || petikVidErr));
       }
-    });
+    }
+    if (!imported) {
+      var cbEps = typeof PetikBridge.getCobaltEndpoints === "function" ? PetikBridge.getCobaltEndpoints() : PetikBridge.cobaltPreviewEndpoints;
+      var cbOrd = [];
+      if (typeof linkInspection.cobaltServerIndex === "number" && linkInspection.cobaltServerIndex >= 0 && linkInspection.cobaltServerIndex < cbEps.length) cbOrd.push(linkInspection.cobaltServerIndex);
+      for (var cvi = 0; cvi < cbEps.length; cvi++) { if (cbOrd.indexOf(cvi) < 0) cbOrd.push(cvi); }
+      for (var cvk = 0; cvk < cbOrd.length; cvk++) {
+        var cidx = cbOrd[cvk];
+        if (signal.aborted) throw new Error("Pengambilan video dibatalkan.");
+        try {
+          $("vst").textContent = "Mengambil video sumber via Cobalt " + (cidx + 1) + "…";
+          var vtask = await PetikBridge.cobaltDownload(linkInspection.route.url, cidx, {
+            mode: "video", quality: $("vquality").value || "max", signal: signal
+          });
+          imported = await PetikBridge.fetchCobaltMedia(vtask, {
+            mode: "video", maxBytes: (IS_MOBILE ? 140 : 256) * 1024 * 1024, signal: signal,
+            onProgress: function (p) {
+              var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
+              $("vst").textContent = "Mengambil video sumber dari Cobalt… " + mb(p.loaded) + pct;
+            }
+          });
+          break;
+        } catch (cbVidErr) {
+          if (signal.aborted) throw cbVidErr;
+          vidFailures.push("Cobalt " + (cidx + 1) + ": " + (cbVidErr.message || cbVidErr));
+        }
+      }
+    }
+    if (!imported) throw new Error("Pengambilan video penuh gagal melalui Petik maupun Cobalt. " + vidFailures.join(" | ").slice(0, 420));
     if (signal.aborted) throw new Error("Pengambilan video dibatalkan.");
     if (!imported || !imported.file || !isVideoFile(imported.file)) throw new Error("Petik tidak menghasilkan file video yang dapat diproses.");
     var importedTempStorage = imported.tempStorage || null;
@@ -5583,9 +5653,17 @@ function initFlowUi() {
     $("storagePersist").disabled = !(st && typeof st.persist === "function") || persisted;
     $("storageClear").disabled = !n;
   }
+  function paintCustomEndpoints() {
+    if (!window.PetikBridge || typeof PetikBridge.getCustomEndpoints !== "function") return;
+    var ep = PetikBridge.getCustomEndpoints();
+    if ($("customYtApi")) $("customYtApi").value = ep.youtubeApi || "";
+    if ($("customCobaltApi")) $("customCobaltApi").value = ep.cobaltApi || "";
+  }
   function openSettings() {
     $("resetBox").hidden = true; $("resetMsg").textContent = "";
     $("clearBox").hidden = true; $("storageMsg").textContent = "";
+    if ($("customEpMsg")) $("customEpMsg").textContent = "";
+    paintCustomEndpoints();
     paintStorage();
     document.body.classList.add("dlg-open");
     if (typeof settings.showModal === "function") { try { settings.showModal(); } catch (e) { settings.setAttribute("open", ""); } }
@@ -5598,6 +5676,25 @@ function initFlowUi() {
   }
   $("navSettings").onclick = openSettings;
   $("settingsClose").onclick = closeSettings;
+  if ($("saveCustomEndpoints")) $("saveCustomEndpoints").onclick = function () {
+    if (!window.PetikBridge || typeof PetikBridge.setCustomEndpoints !== "function") return;
+    var rawYt = ($("customYtApi") ? $("customYtApi").value : "").trim();
+    var rawCb = ($("customCobaltApi") ? $("customCobaltApi").value : "").trim();
+    var saved = PetikBridge.setCustomEndpoints({ youtubeApi: rawYt, cobaltApi: rawCb });
+    paintCustomEndpoints();
+    var msgs = [];
+    if (rawYt && !saved.youtubeApi) msgs.push("URL API YouTube harus HTTPS yang valid.");
+    if (rawCb && !saved.cobaltApi) msgs.push("URL Cobalt harus HTTPS yang valid.");
+    $("customEpMsg").textContent = msgs.length
+      ? msgs.join(" ")
+      : ((saved.youtubeApi || saved.cobaltApi) ? "Server kustom disimpan dan diprioritaskan." : "Kembali memakai server bawaan.");
+  };
+  if ($("clearCustomEndpoints")) $("clearCustomEndpoints").onclick = function () {
+    if (!window.PetikBridge || typeof PetikBridge.setCustomEndpoints !== "function") return;
+    PetikBridge.setCustomEndpoints({ youtubeApi: "", cobaltApi: "" });
+    paintCustomEndpoints();
+    $("customEpMsg").textContent = "Server dikembalikan ke bawaan.";
+  };
   settings.addEventListener("close", function () { document.body.classList.remove("dlg-open"); });
   settings.addEventListener("cancel", function () { document.body.classList.remove("dlg-open"); });
   settings.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeSettings(); });
