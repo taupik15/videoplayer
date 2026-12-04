@@ -1,4 +1,4 @@
-/* pipeline.js (prototipe, 10.19.5-pipe1)
+/* pipeline.js (10.20.0)
    Driver pipeline per bagian untuk Spleeter + WebGPU: STFT jendela s+1 dan ISTFT jendela s-1 berjalan di worker DSP
    saat jendela s diinferensi di worker model. Urutan tulis tetap menaik, hasil tiap jendela tidak berubah.
    Ketergantungan disuntik lewat o supaya bisa diuji di Node tanpa DOM:

@@ -1,8 +1,8 @@
-/* dsp-worker.js (prototipe pipeline, 10.19.5-pipe1)
+/* dsp-worker.js (pipeline DSP-GPU, 10.20.0)
    Worker khusus kerja CPU Spleeter (STFT dan masker+ISTFT), tanpa ONNX Runtime.
    Tanpa keadaan: tiap pesan membawa semua yang dibutuhkan, buffer besar dipindah (transfer), bukan disalin.
    Dipakai hanya bila saklar "Tumpang tindih DSP-GPU" nyala. Setiap balasan membawa id pesan. */
-importScripts("dsp.js?v=1028", "spleeter-stages.js?v=1028");
+importScripts("dsp.js?v=1029", "spleeter-stages.js?v=1029");
 self.onmessage = function (ev) {
   var m = ev.data;
   if (!m) return;

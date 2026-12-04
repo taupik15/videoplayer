@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.19.5-pipe1 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.20.0 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1028";
+var ASSET_V = "1029";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -489,9 +489,9 @@ label>*{min-width:0}
 <p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
 </div>
 <div class="gpu-row">
-<div class="gpu-head"><label for="spPipe">Tumpang tindih DSP–GPU (prototipe, hanya Spleeter + WebGPU)</label>
-<input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote"></div>
-<p id="spPipeNote" class="sub">Mati bawaan. Menjalankan STFT dan ISTFT di dua Worker terpisah saat GPU menginferensi jendela berikutnya. Memakai memori lebih besar; hasil audio tidak berubah.</p>
+<div class="gpu-head"><label for="spPipe">Tumpang tindih DSP–GPU (hanya Spleeter + WebGPU)</label>
+<input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
+<p id="spPipeNote" class="sub">Nyala bawaan; matikan bila tab sering mati. Menjalankan STFT dan ISTFT di dua Worker terpisah saat GPU menginferensi jendela berikutnya. Memakai memori lebih besar; hasil audio tidak berubah.</p>
 </div>
 <label style="margin-top:8px">Panjang segmen pemrosesan (hasil vokal disimpan per bagian)
 <select id="pcsel">
@@ -692,7 +692,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.19.5-pipe1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.20.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -734,7 +734,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.19.5-pipe1.</p>
+<p id="guideVersion">VideoPlayer versi 10.20.0.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -783,7 +783,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="petik.js?v=1023"></script>
 <script src="mobile.js?v=1023"></script>
 <script src="convenience.js?v=1023"></script>
-<script src="pipeline.js?v=1028"></script>
+<script src="pipeline.js?v=1029"></script>
 
 <script>
 (function () {
@@ -836,7 +836,7 @@ function restoreProcessSettings() {
     if (saved.custom != null) $("pccustom").value = saved.custom;
     if (["1", "2", "3"].indexOf(String(saved.threads)) >= 0) threadEl.value = String(saved.threads);
     gpuEl.checked = String(saved.webgpu) === "1";
-    spPipeEl.checked = String(saved.spPipe) === "1";
+    spPipeEl.checked = String(saved.spPipe) !== "0";
   } else if (IS_MOBILE) {
     $("pcsel").value = "1";
   }
@@ -1960,7 +1960,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.19.5-pipe1 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.20.0 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -3401,7 +3401,7 @@ async function checkStorageCapacity(samples) {
   return note;
 }
 
-/* ---------- Prototipe pipeline DSP-GPU (10.19.5-pipe1): hanya Spleeter + WebGPU, saklar mati bawaan ---------- */
+/* ---------- Pipeline DSP-GPU (10.20.0): hanya Spleeter + WebGPU, saklar nyala bawaan ---------- */
 function makeDspRpc() {
   var w = new Worker("dsp-worker.js?v=" + ASSET_V), seq = 0, waits = {};
   function failAll(err) {
@@ -3551,7 +3551,7 @@ async function runGo(resume) {
   modelUsed = model.id;
   var runBackend = prepInfo ? backendLabel(prepInfo) : "WASM";
   var pipeOn = spPipeEl.checked && model.kind === "spleeter" && !!prepInfo && prepInfo.backend === "webgpu";
-  if (spPipeEl.checked && !pipeOn) appendWarn("Tumpang tindih DSP–GPU diabaikan: hanya berlaku untuk Spleeter dengan WebGPU aktif penuh.");
+  if (spPipeEl.checked && !pipeOn && model.kind === "spleeter") appendWarn("Tumpang tindih DSP–GPU diabaikan: hanya berlaku untuk Spleeter dengan WebGPU aktif penuh.");
   if (pipeOn) runBackend += " + pipeline DSP-GPU";
   var startP = 0, runAudio = 0, runMs = 0, errored = false;
   var runBd = { wall: 0, stft: 0, vocal: 0, guide: 0, istft: 0, read: 0, write: 0, chunks: 0 };
