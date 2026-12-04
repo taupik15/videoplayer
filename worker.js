@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1035");
+importScripts("dsp.js?v=1036");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -319,36 +319,83 @@ async function onInferSp(m) {
   }, [vOut.buffer, gOut.buffer]);
 }
 
-/* Pipeline DSP-GPU UVR/MDX-Net (10.21.1): hanya inferensi 1 chunk MDX-Net [1, 4, F, T].
-   mdxStft dan mdxIstft dikerjakan di dsp-worker.js agar tumpang tindih dengan GPU. */
+/* Pipeline DSP-GPU UVR/MDX-Net (10.21.2): mendukung batch 1 (bawaan) dan batch 2 (eksperimental) [B, 4, F, T].
+   Jika batch > 1 ditolak model/WebGPU (mis. dimensi batch statis=1), otomatis fallback ke batch=1 per chunk tanpa gagal. */
 async function onInferMdx(m) {
   currentStage = "inferensi UVR (pipeline)";
   if (!sessions.length || kind !== "mdx" || !cfg) throw new Error("Model UVR belum dimuat di Worker");
   cancelFlag = false;
+  var batch = (m.batch | 0) > 1 ? (m.batch | 0) : 1;
+  var stride = 4 * cfg.F * cfg.T;
   var inp = m.inp instanceof Float32Array ? m.inp : new Float32Array(m.inp);
-  var expectLen = 4 * cfg.F * cfg.T;
-  if (inp.length !== expectLen) throw new Error("Bentuk masukan UVR tidak sah");
+  if (inp.length !== batch * stride) throw new Error("Bentuk masukan UVR tidak sah");
   var session = sessions[0].session;
-  var tensor = null, res = null, ot = null, out = null, vocalMs = 0, t0;
-  try {
-    checkCancel();
-    self.postMessage({
-      op: "progress",
-      msg: "Bagian " + ((m.piece | 0) + 1) + " · chunk " + ((m.chunk | 0) + 1) + "/" + (m.chunks | 0) + " (pipeline UVR)"
-    });
-    t0 = performance.now();
-    tensor = new ort.Tensor("float32", inp, [1, 4, cfg.F, cfg.T]);
-    res = await session.run({ [session.inputNames[0]]: tensor });
-    vocalMs = performance.now() - t0;
-    ot = res[session.outputNames[0]];
-    out = ot.data.slice();
-  } finally {
-    try { if (ot) ot.dispose(); } catch (e1) {}
-    try { if (tensor) tensor.dispose(); } catch (e2) {}
-    ot = null; tensor = null; res = null;
+  var inName = session.inputNames[0], outName = session.outputNames[0];
+  var out = null, vocalMs = 0, fallbackBatch1 = false, fallbackNote = "";
+
+  async function runSingle(buf) {
+    var tensor = null, res = null, ot = null;
+    try {
+      checkCancel();
+      var t0 = performance.now();
+      tensor = new ort.Tensor("float32", buf, [1, 4, cfg.F, cfg.T]);
+      res = await session.run({ [inName]: tensor });
+      vocalMs += performance.now() - t0;
+      ot = res[outName];
+      return ot.data.slice();
+    } finally {
+      try { if (ot) ot.dispose(); } catch (e1) {}
+      try { if (tensor) tensor.dispose(); } catch (e2) {}
+    }
   }
+
+  checkCancel();
   self.postMessage({
-    op: "inferredMdx", vocalMs: vocalMs,
+    op: "progress",
+    msg: "Bagian " + ((m.piece | 0) + 1) + " · grup " + ((m.chunk | 0) + 1) + "/" + (m.chunks | 0)
+      + " (pipeline UVR" + (batch > 1 && !m.forceBatch1 ? ", batch " + batch : "") + ")"
+  });
+
+  if (batch > 1 && !m.forceBatch1) {
+    var tensorB = null, resB = null, otB = null;
+    try {
+      var tB = performance.now();
+      tensorB = new ort.Tensor("float32", inp, [batch, 4, cfg.F, cfg.T]);
+      resB = await session.run({ [inName]: tensorB });
+      vocalMs = performance.now() - tB;
+      otB = resB[outName];
+      out = otB.data.slice();
+      if (out.length !== batch * stride) throw new Error("Ukuran keluaran batch UVR tidak cocok");
+    } catch (be) {
+      if (be && be.cancel) throw be;
+      /* Model atau WebGPU menolak batch > 1: fallback aman ke batch = 1 untuk setiap chunk di grup ini. */
+      fallbackBatch1 = true;
+      fallbackNote = (be && be.message) ? String(be.message) : String(be);
+      vocalMs = 0;
+      out = new Float32Array(batch * stride);
+      for (var k = 0; k < batch; k++) {
+        var subIn = inp.slice(k * stride, (k + 1) * stride);
+        var subOut = await runSingle(subIn);
+        out.set(subOut, k * stride);
+      }
+    } finally {
+      try { if (otB) otB.dispose(); } catch (e3) {}
+      try { if (tensorB) tensorB.dispose(); } catch (e4) {}
+    }
+  } else if (batch > 1) {
+    out = new Float32Array(batch * stride);
+    for (var k2 = 0; k2 < batch; k2++) {
+      var subIn2 = inp.slice(k2 * stride, (k2 + 1) * stride);
+      var subOut2 = await runSingle(subIn2);
+      out.set(subOut2, k2 * stride);
+    }
+  } else {
+    out = await runSingle(inp);
+  }
+
+  self.postMessage({
+    op: "inferredMdx", vocalMs: vocalMs, batch: batch,
+    fallbackBatch1: fallbackBatch1, fallbackNote: fallbackNote,
     peakBytes: modelBytes + inp.byteLength + out.byteLength,
     backend: currentBackend, spec: out
   }, [out.buffer]);
