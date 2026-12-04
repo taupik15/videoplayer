@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1027");
+importScripts("dsp.js?v=1028");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -77,6 +77,7 @@ self.onmessage = function (ev) {
   if (m.op === "init") job = onInit(m);
   else if (m.op === "load") job = onLoad(m);
   else if (m.op === "runRange") job = onRunRange(m);
+  else if (m.op === "inferSp") job = onInferSp(m);
   else if (m.op === "release") job = onRelease();
   else return;
   Promise.resolve(job).catch(fail);
@@ -262,6 +263,58 @@ async function onRunRange(m) {
     l: out.l,
     r: out.r,
   }, [out.l.buffer, out.r.buffer]);
+}
+
+/* Prototipe pipeline (10.19.5-pipe1): hanya inferensi Spleeter (vokal lalu pembanding, urutan dan masukan sama seperti runSpleeterInner).
+   STFT dan masker+ISTFT dikerjakan di dsp-worker.js. Keluaran model disalin (slice) sebelum dipindah ke halaman:
+   buffer ORT tidak boleh ditransfer karena pada backend WASM ia bisa berupa memori heap WASM. */
+async function onInferSp(m) {
+  currentStage = "inferensi Spleeter (pipeline)";
+  if (!sessions.length || kind !== "spleeter") throw new Error("Model Spleeter belum dimuat di Worker");
+  cancelFlag = false;
+  var mag = m.mag instanceof Float32Array ? m.mag : new Float32Array(m.mag);
+  var splits = m.splits | 0;
+  if (!(splits > 0) || mag.length !== 2 * splits * 512 * 1024) throw new Error("Bentuk masukan Spleeter tidak sah");
+  var vSess = null, guideSess = null;
+  for (var i = 0; i < sessions.length; i++) {
+    if (sessions[i].role === "vocals") vSess = sessions[i].session;
+    if (sessions[i].role === "guide") guideSess = sessions[i].session;
+  }
+  if (!vSess || !guideSess) throw new Error("Model Spleeter tidak lengkap (vokal dan model pembanding internal)");
+  var shape = [2, splits, 512, 1024];
+  var vInput = null, vRes = null, vT = null, gInput = null, gRes = null, gT = null;
+  var vOut = null, gOut = null, vocalMs = 0, guideMs = 0, t0;
+  try {
+    checkCancel();
+    self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · inferensi vokal (" + splits + " split)" });
+    t0 = performance.now();
+    vInput = new ort.Tensor("float32", mag, shape);
+    vRes = await vSess.run({ [vSess.inputNames[0]]: vInput });
+    vocalMs = performance.now() - t0;
+    vT = vRes[vSess.outputNames[0]];
+    vOut = vT.data.slice();
+    try { vT.dispose(); } catch (e1) {}
+    vT = null; vRes = null;
+    checkCancel();
+    self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · pembanding mask vokal" });
+    t0 = performance.now();
+    gInput = new ort.Tensor("float32", mag, shape);
+    gRes = await guideSess.run({ [guideSess.inputNames[0]]: gInput });
+    guideMs = performance.now() - t0;
+    gT = gRes[guideSess.outputNames[0]];
+    gOut = gT.data.slice();
+    try { gT.dispose(); } catch (e2) {}
+    gT = null; gRes = null;
+  } finally {
+    try { if (vT) vT.dispose(); } catch (e3) {}
+    try { if (gT) gT.dispose(); } catch (e4) {}
+  }
+  if (vOut.length !== gOut.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
+  self.postMessage({
+    op: "inferred", vocalMs: vocalMs, guideMs: guideMs, splits: splits,
+    peakBytes: modelBytes + mag.byteLength + vOut.byteLength + gOut.byteLength,
+    backend: currentBackend, v: vOut, g: gOut
+  }, [vOut.buffer, gOut.buffer]);
 }
 
 async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {

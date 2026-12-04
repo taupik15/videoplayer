@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.19.5 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.19.5-pipe1 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1027";
+var ASSET_V = "1028";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -488,6 +488,11 @@ label>*{min-width:0}
 <input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
 <p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
 </div>
+<div class="gpu-row">
+<div class="gpu-head"><label for="spPipe">Tumpang tindih DSP–GPU (prototipe, hanya Spleeter + WebGPU)</label>
+<input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote"></div>
+<p id="spPipeNote" class="sub">Mati bawaan. Menjalankan STFT dan ISTFT di dua Worker terpisah saat GPU menginferensi jendela berikutnya. Memakai memori lebih besar; hasil audio tidak berubah.</p>
+</div>
 <label style="margin-top:8px">Panjang segmen pemrosesan (hasil vokal disimpan per bagian)
 <select id="pcsel">
 <option value="0.5">30 detik</option>
@@ -687,7 +692,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.19.5</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.19.5-pipe1</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -729,7 +734,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.19.5.</p>
+<p id="guideVersion">VideoPlayer versi 10.19.5-pipe1.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -778,6 +783,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="petik.js?v=1023"></script>
 <script src="mobile.js?v=1023"></script>
 <script src="convenience.js?v=1023"></script>
+<script src="pipeline.js?v=1028"></script>
 
 <script>
 (function () {
@@ -817,7 +823,8 @@ function saveProcessSettings() {
   try {
     localStorage.setItem(PROCESS_SETTINGS_KEY, JSON.stringify({
       piece: $("pcsel").value, custom: $("pccustom").value, threads: threadEl.value,
-      webgpu: gpuEl.checked ? "1" : "0"
+      webgpu: gpuEl.checked ? "1" : "0",
+      spPipe: spPipeEl.checked ? "1" : "0"
     }));
   } catch (e) {}
 }
@@ -829,6 +836,7 @@ function restoreProcessSettings() {
     if (saved.custom != null) $("pccustom").value = saved.custom;
     if (["1", "2", "3"].indexOf(String(saved.threads)) >= 0) threadEl.value = String(saved.threads);
     gpuEl.checked = String(saved.webgpu) === "1";
+    spPipeEl.checked = String(saved.spPipe) === "1";
   } else if (IS_MOBILE) {
     $("pcsel").value = "1";
   }
@@ -910,6 +918,7 @@ var MODELS = [
 ];
 
 var modelEl = $("model"), threadEl = $("threads");
+var spPipeEl = $("spPipe");
 var gpuEl = $("webgpu"), gpuSupport = { state: "checking", reason: "", limits: null };
 var worker = null, pending = null, loadedKey = "", prepInfo = null;
 var source = null, pieces = [], busy = false, stopFlag = false, audioUrl = "";
@@ -1038,6 +1047,11 @@ async function detectWebGPU() {
   paintDiag();
 }
 function setupGpuSwitch() {
+  spPipeEl.onchange = function () {
+    if (anyBusy()) { spPipeEl.checked = !spPipeEl.checked; return; }
+    saveProcessSettings();
+    paintDiag();
+  };
   gpuEl.onchange = function () {
     if (anyBusy()) { gpuEl.checked = !gpuEl.checked; paintGpu(); return; }
     saveProcessSettings();
@@ -1923,12 +1937,18 @@ function bdParts(t) {
 function bdText(t) {
   var wall = t.wall || 0;
   if (!(wall > 0)) return "";
-  return bdParts(t).map(function (p) {
+  var txt = bdParts(t).map(function (p) {
     return p[0] + " " + num(p[1] / 1000, 1) + " dtk (" + num(p[1] / wall * 100, 0) + "%)";
   }).join(" · ");
+  if (t.pipe > 0) {
+    var inf = (t.vocal || 0) + (t.guide || 0);
+    var known = (t.stft || 0) + inf + (t.istft || 0) + (t.read || 0) + (t.write || 0);
+    txt += " · PIPELINE: tumpang tindih " + num(Math.max(0, known - wall) / 1000, 1) + " dtk, GPU menunggu " + num((t.gpuIdle || 0) / 1000, 1) + " dtk";
+  }
+  return txt;
 }
 function bdAdd(a, b) {
-  ["wall", "stft", "vocal", "guide", "istft", "read", "write", "chunks", "reused", "splits", "frames"].forEach(function (k) { a[k] = (a[k] || 0) + (b[k] || 0); });
+  ["wall", "stft", "vocal", "guide", "istft", "read", "write", "chunks", "reused", "splits", "frames", "gpuIdle", "pipe"].forEach(function (k) { a[k] = (a[k] || 0) + (b[k] || 0); });
   return a;
 }
 function medianOf(a) {
@@ -1940,7 +1960,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.19.5 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.19.5-pipe1 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -3352,7 +3372,7 @@ $("stop").onclick = function () {
   setStatus("Menghentikan… Bagian yang sedang berjalan tidak disimpan.");
   if (modelFetchController) { try { modelFetchController.abort(); } catch (e) {} }
   try { if (worker) worker.postMessage({ op: "cancel" }); } catch (e) {}
-  if (worker && pending && (pending.op === "result" || pending.op === "loaded" || pending.op === "inited")) {
+  if (worker && pending && (pending.op === "result" || pending.op === "inferred" || pending.op === "loaded" || pending.op === "inited")) {
     if (hardCancelTimer) clearTimeout(hardCancelTimer);
     hardCancelTarget = pending;
     hardCancelTimer = setTimeout(hardCancelNow, HARD_CANCEL_MS);
@@ -3379,6 +3399,121 @@ async function checkStorageCapacity(samples) {
     }
   } catch (e) {}
   return note;
+}
+
+/* ---------- Prototipe pipeline DSP-GPU (10.19.5-pipe1): hanya Spleeter + WebGPU, saklar mati bawaan ---------- */
+function makeDspRpc() {
+  var w = new Worker("dsp-worker.js?v=" + ASSET_V), seq = 0, waits = {};
+  function failAll(err) {
+    Object.keys(waits).forEach(function (k) { var h = waits[k]; delete waits[k]; h.reject(err); });
+  }
+  w.onmessage = function (ev) {
+    var m = ev.data;
+    if (!m) return;
+    var h = waits[m.id];
+    if (!h) return;
+    delete waits[m.id];
+    if (m.op === "error") {
+      var e = new Error(m.message || "Worker DSP gagal");
+      e.dsp = true;
+      if (m.stack) e.stack = m.stack;
+      h.reject(e);
+    } else h.resolve(m);
+  };
+  w.onerror = function (ev) {
+    var e = new Error((ev && ev.message) || "Worker DSP gagal dimuat");
+    e.dsp = true;
+    failAll(e);
+  };
+  return {
+    call: function (msg, xfer) {
+      return new Promise(function (resolve, reject) {
+        var id = ++seq;
+        msg.id = id;
+        waits[id] = { resolve: resolve, reject: reject };
+        w.postMessage(msg, xfer || []);
+      });
+    },
+    kill: function () {
+      w.onmessage = null; w.onerror = null;
+      try { w.terminate(); } catch (e) {}
+      var e2 = new Error("Worker DSP dihentikan.");
+      e2.cancel = true;
+      failAll(e2);
+    }
+  };
+}
+/* o: { p, nPiece, start, len, SUBm, total, model, sink, times }. Hasil: "ok" | "stop" | "unavailable". */
+async function runSpleeterPiecePipelined(o) {
+  var A = null, B = null;
+  try { A = makeDspRpc(); B = makeDspRpc(); }
+  catch (e) { try { if (A) A.kill(); } catch (e2) {} return "unavailable"; }
+  var times = o.times, subCount = Math.ceil(o.len / o.SUBm), lastInferEnd = 0;
+  var modelBytes = (prepInfo && prepInfo.modelBytes) || 0, meta = {};
+  times.pipe = 1;
+  try {
+    var r = await SpPipeline.run({
+      subCount: subCount,
+      beforeWindow: function () { return waitIfBatchPaused(); },
+      shouldStop: function () { return !!(stopFlag || batchStop); },
+      launchStft: function (s) {
+        var ss = o.start + s * o.SUBm, sl = Math.min(o.SUBm, o.start + o.len - ss);
+        var w = meta[s] = { ss: ss, sl: sl, span: spanFor(o.model, ss, sl, o.total) };
+        return (async function () {
+          var tRead = performance.now();
+          var pcm = await source.read(w.span.bufStart, w.span.bufEnd - w.span.bufStart);
+          times.read += performance.now() - tRead;
+          if (stopFlag || batchStop) return null;
+          return await A.call({ op: "stft", l: pcm.l, r: pcm.r }, [pcm.l.buffer, pcm.r.buffer]);
+        })();
+      },
+      infer: async function (s, a) {
+        setStatus("Bagian " + (o.p + 1) + "/" + o.nPiece + " · jendela " + (s + 1) + "/" + subCount + " (pipeline) · " + clock(meta[s].ss / SR));
+        setBar((o.p + s / subCount) / o.nPiece);
+        times.stft += a.stftMs; times.splits += a.splits; times.frames += a.frames;
+        /* Perkiraan: tiga jendela hidup bersamaan (spektrum 4 bidang + magnitudo + dua keluaran model). */
+        var est = modelBytes + 3 * (a.lRe.byteLength * 4 + a.mag.byteLength * 3);
+        if (est > lastPeakEst) lastPeakEst = est;
+        var t = performance.now();
+        if (lastInferEnd) times.gpuIdle += t - lastInferEnd;
+        var wait = waitOp("inferred");
+        worker.postMessage({ op: "inferSp", piece: o.p, mag: a.mag, splits: a.splits }, [a.mag.buffer]);
+        var inf;
+        try { inf = await wait; }
+        catch (e) { if (e.cancel || stopFlag) return null; throw e; }
+        lastInferEnd = performance.now();
+        a.mag = null;
+        times.vocal += inf.vocalMs; times.guide += inf.guideMs;
+        return inf;
+      },
+      istft: function (s, a, inf) {
+        return B.call({
+          op: "istft", frames: a.frames, splits: a.splits, bins: a.bins, n: a.n,
+          lRe: a.lRe, lIm: a.lIm, rRe: a.rRe, rIm: a.rIm, v: inf.v, g: inf.g
+        }, [a.lRe.buffer, a.lIm.buffer, a.rRe.buffer, a.rIm.buffer, inf.v.buffer, inf.g.buffer]);
+      },
+      write: async function (s, jr) {
+        var w = meta[s]; delete meta[s];
+        var src0 = w.ss - w.span.bufStart;
+        var n = Math.min(w.sl, jr.l.length - src0, jr.r.length - src0);
+        if (src0 < 0 || n <= 0) throw new Error("Jendela Spleeter tidak menutup bagian ini (awal " + src0 + ").");
+        var outL = new Float32Array(w.sl), outR = new Float32Array(w.sl);
+        outL.set(jr.l.subarray(src0, src0 + n));
+        outR.set(jr.r.subarray(src0, src0 + n));
+        times.istft += jr.istftMs;
+        var tWrite = performance.now();
+        var i16s = new Int16Array(w.sl * 2);
+        var wrote = writeStereo(i16s, 0, outL, outR);
+        await sinkWrite(o.sink, i16s);
+        i16s = null;
+        times.write += performance.now() - tWrite;
+        if (wrote < w.sl - 2048) setWarn("Bagian " + (o.p + 1) + " jendela " + (s + 1) + " hanya menulis " + wrote + " dari " + w.sl + " sampel.");
+      }
+    });
+    return r.finished ? "ok" : "stop";
+  } finally {
+    A.kill(); B.kill();
+  }
 }
 
 async function runGo(resume) {
@@ -3415,6 +3550,9 @@ async function runGo(resume) {
   setBusy(true); setErr(null); stopFlag = false;
   modelUsed = model.id;
   var runBackend = prepInfo ? backendLabel(prepInfo) : "WASM";
+  var pipeOn = spPipeEl.checked && model.kind === "spleeter" && !!prepInfo && prepInfo.backend === "webgpu";
+  if (spPipeEl.checked && !pipeOn) appendWarn("Tumpang tindih DSP–GPU diabaikan: hanya berlaku untuk Spleeter dengan WebGPU aktif penuh.");
+  if (pipeOn) runBackend += " + pipeline DSP-GPU";
   var startP = 0, runAudio = 0, runMs = 0, errored = false;
   var runBd = { wall: 0, stft: 0, vocal: 0, guide: 0, istft: 0, read: 0, write: 0, chunks: 0 };
   if (resume) startP = pieces.length;
@@ -3439,10 +3577,16 @@ async function runGo(resume) {
       activeSink = sink;
       var SUBm = subFor(model);
       var subCount = Math.ceil(len / SUBm);
-      var times = { stft: 0, vocal: 0, guide: 0, istft: 0, wall: 0, read: 0, write: 0, chunks: 0, reused: 0, splits: 0, frames: 0 };
+      var times = { stft: 0, vocal: 0, guide: 0, istft: 0, wall: 0, read: 0, write: 0, chunks: 0, reused: 0, splits: 0, frames: 0, gpuIdle: 0, pipe: 0 };
       var tPiece = performance.now();
       var finished = true;
-      for (var s = 0; s < subCount; s++) {
+      var pipeRes = "off";
+      if (pipeOn) {
+        pipeRes = await runSpleeterPiecePipelined({ p: p, nPiece: nPiece, start: start, len: len, SUBm: SUBm, total: total, model: model, sink: sink, times: times });
+        if (pipeRes === "unavailable") { pipeOn = false; pipeRes = "off"; appendWarn("Worker DSP tidak bisa dibuat; memakai jalur bawaan."); }
+        else if (pipeRes === "stop") finished = false;
+      }
+      if (pipeRes === "off") for (var s = 0; s < subCount; s++) {
         await waitIfBatchPaused();
         if (stopFlag || batchStop) { finished = false; break; }
         var ss = start + s * SUBm;
@@ -3517,7 +3661,7 @@ async function runGo(resume) {
     setErr(e);
     setStatus("Berhenti karena gagal. Bagian yang sudah selesai tidak dihapus; Worker dibersihkan dan model dimuat ulang saat dilanjutkan.");
     await abortSink(activeSink);
-    var gpuFailed = !!(prepInfo && prepInfo.backend !== "wasm" && !e.cancel && !stopFlag);
+    var gpuFailed = !!(prepInfo && prepInfo.backend !== "wasm" && !e.cancel && !e.dsp && !stopFlag);
     lastGpuFailed = gpuFailed;
     killWorker();
     if (gpuFailed) {
@@ -4286,7 +4430,7 @@ window.addEventListener("beforeunload", function (ev) {
 function selectedText(sel) { var o = sel && sel.options && sel.options[sel.selectedIndex]; return o ? o.text : ""; }
 function processSettingsSummary() {
   var m = currentModel();
-  var o = { model: m.id, modelLabel: m.label, threads: String(threadEl.value), piece: $("pcsel").value, pieceLabel: selectedText($("pcsel")), xfmt: $("xfmt").value, webgpu: gpuFlag() };
+  var o = { model: m.id, modelLabel: m.label, threads: String(threadEl.value), piece: $("pcsel").value, pieceLabel: selectedText($("pcsel")), xfmt: $("xfmt").value, webgpu: gpuFlag(), sppipe: spPipeEl.checked ? "1" : "0" };
   if (prepInfo) o.backend = backendLabel(prepInfo);
   if ($("pcsel").value === "custom") o.pccustom = String($("pccustom").value);
   return o;
