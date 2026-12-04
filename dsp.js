@@ -5,21 +5,64 @@
 (function (root) {
   "use strict";
 
+  /* FFT (10.19.5): N = 5^a * 3^b * 2^m.
+     Faktor 5 dan 3 dipecah rekursif seperti sebelumnya (jumlah panggilan kecil: paling banyak 15 daun).
+     Sisa 2^m dikerjakan iteratif radix-2 dengan tabel putar per tahap dan tabel pembalik bit,
+     tanpa rekursi di dalamnya. Tabel dan buffer kerja float64, hasil ditulis kembali ke float32. */
   function makeFFT(N) {
     const fa = [];
     let n = N;
-    for (const p of [5, 3, 2]) while (n % p === 0) { fa.push(p); n /= p; }
-    if (n !== 1) throw new Error("Ukuran FFT " + N + " bukan kelipatan 2, 3, dan 5");
-    const cs = new Float32Array(N), sn = new Float32Array(N);
+    for (const p of [5, 3]) while (n % p === 0) { fa.push(p); n /= p; }
+    const M = n;
+    if (M < 1 || (M & (M - 1)) !== 0) throw new Error("Ukuran FFT " + N + " bukan kelipatan 2, 3, dan 5");
+    const cs = new Float64Array(N), sn = new Float64Array(N);
     for (let i = 0; i < N; i++) {
       cs[i] = Math.cos((2 * Math.PI * i) / N);
       sn[i] = -Math.sin((2 * Math.PI * i) / N);
     }
-    const oR = new Float32Array(N), oI = new Float32Array(N);
-    const tr = new Float32Array(8), ti = new Float32Array(8);
+    /* Tabel putar daun, tahap dengan setengah-ukuran h memakai twr[h + j], j < h. */
+    const twr = new Float64Array(M), twi = new Float64Array(M);
+    for (let h = 1; h < M; h <<= 1) {
+      for (let j = 0; j < h; j++) {
+        twr[h + j] = Math.cos((Math.PI * j) / h);
+        twi[h + j] = -Math.sin((Math.PI * j) / h);
+      }
+    }
+    const br = new Int32Array(M);
+    {
+      let lg = 0;
+      while ((1 << lg) < M) lg++;
+      for (let i = 0; i < M; i++) {
+        let r = 0;
+        for (let b = 0; b < lg; b++) if (i & (1 << b)) r |= 1 << (lg - 1 - b);
+        br[i] = r;
+      }
+    }
+    const oR = new Float64Array(N), oI = new Float64Array(N);
+    const tr = new Float64Array(8), ti = new Float64Array(8);
     let xr, xi;
+    function leaf(io, st, oo) {
+      for (let j = 0; j < M; j++) {
+        const d = oo + br[j], q = io + j * st;
+        oR[d] = xr[q]; oI[d] = xi[q];
+      }
+      for (let h = 1; h < M; h <<= 1) {
+        const h2 = h << 1;
+        for (let s = oo; s < oo + M; s += h2) {
+          for (let j = 0; j < h; j++) {
+            const a = s + j, b = a + h;
+            const wr = twr[h + j], wi = twi[h + j];
+            const br_ = oR[b], bi_ = oI[b];
+            const yr = br_ * wr - bi_ * wi, yi = br_ * wi + bi_ * wr;
+            const ar = oR[a], ai = oI[a];
+            oR[b] = ar - yr; oI[b] = ai - yi;
+            oR[a] = ar + yr; oI[a] = ai + yi;
+          }
+        }
+      }
+    }
     function rec(io, st, oo, len, fi) {
-      if (len === 1) { oR[oo] = xr[io]; oI[oo] = xi[io]; return; }
+      if (fi === fa.length) { leaf(io, st, oo); return; }
       const p = fa[fi], m = len / p, s = N / len, sp = N / p;
       for (let r = 0; r < p; r++) rec(io + r * st, st * p, oo + r * m, m, fi + 1);
       for (let k = 0; k < m; k++) {
@@ -43,7 +86,7 @@
     return function fft(re, im) {
       xr = re; xi = im;
       rec(0, 1, 0, N, 0);
-      re.set(oR); im.set(oI);
+      for (let i = 0; i < N; i++) { re[i] = oR[i]; im[i] = oI[i]; }
     };
   }
 
