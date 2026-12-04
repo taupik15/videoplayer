@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1032");
+importScripts("dsp.js?v=1035");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -78,6 +78,7 @@ self.onmessage = function (ev) {
   else if (m.op === "load") job = onLoad(m);
   else if (m.op === "runRange") job = onRunRange(m);
   else if (m.op === "inferSp") job = onInferSp(m);
+  else if (m.op === "inferMdx") job = onInferMdx(m);
   else if (m.op === "warmSp") job = onWarmSp();
   else if (m.op === "release") job = onRelease();
   else return;
@@ -316,6 +317,41 @@ async function onInferSp(m) {
     peakBytes: modelBytes + mag.byteLength + vOut.byteLength + gOut.byteLength,
     backend: currentBackend, v: vOut, g: gOut
   }, [vOut.buffer, gOut.buffer]);
+}
+
+/* Pipeline DSP-GPU UVR/MDX-Net (10.21.1): hanya inferensi 1 chunk MDX-Net [1, 4, F, T].
+   mdxStft dan mdxIstft dikerjakan di dsp-worker.js agar tumpang tindih dengan GPU. */
+async function onInferMdx(m) {
+  currentStage = "inferensi UVR (pipeline)";
+  if (!sessions.length || kind !== "mdx" || !cfg) throw new Error("Model UVR belum dimuat di Worker");
+  cancelFlag = false;
+  var inp = m.inp instanceof Float32Array ? m.inp : new Float32Array(m.inp);
+  var expectLen = 4 * cfg.F * cfg.T;
+  if (inp.length !== expectLen) throw new Error("Bentuk masukan UVR tidak sah");
+  var session = sessions[0].session;
+  var tensor = null, res = null, ot = null, out = null, vocalMs = 0, t0;
+  try {
+    checkCancel();
+    self.postMessage({
+      op: "progress",
+      msg: "Bagian " + ((m.piece | 0) + 1) + " · chunk " + ((m.chunk | 0) + 1) + "/" + (m.chunks | 0) + " (pipeline UVR)"
+    });
+    t0 = performance.now();
+    tensor = new ort.Tensor("float32", inp, [1, 4, cfg.F, cfg.T]);
+    res = await session.run({ [session.inputNames[0]]: tensor });
+    vocalMs = performance.now() - t0;
+    ot = res[session.outputNames[0]];
+    out = ot.data.slice();
+  } finally {
+    try { if (ot) ot.dispose(); } catch (e1) {}
+    try { if (tensor) tensor.dispose(); } catch (e2) {}
+    ot = null; tensor = null; res = null;
+  }
+  self.postMessage({
+    op: "inferredMdx", vocalMs: vocalMs,
+    peakBytes: modelBytes + inp.byteLength + out.byteLength,
+    backend: currentBackend, spec: out
+  }, [out.buffer]);
 }
 
 /* Pemanasan WebGPU (10.20.1): satu inferensi masukan nol pada bentuk jendela penuh ([2, 2, 512, 1024]) untuk model vokal

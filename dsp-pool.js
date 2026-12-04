@@ -88,7 +88,7 @@
     }
 
     function makeRpcWorker(role, gen) {
-      var allowedOp = role === "A" ? "stft" : "istft";
+      var allowedOps = role === "A" ? ["stft", "mdxStft"] : ["istft", "mdxIstft"];
       var createAt = now();
       var createEpoch = epochNow();
       var w = makeWorker(getUrl(), role);
@@ -151,7 +151,7 @@
               reject(ed);
               return;
             }
-            if (!msg || (msg.op !== "ping" && msg.op !== allowedOp)) {
+            if (!msg || (msg.op !== "ping" && allowedOps.indexOf(msg.op) < 0)) {
               var eo = new Error("Perintah tidak sesuai peran Worker DSP " + role + ": " + (msg && msg.op));
               eo.dsp = true;
               reject(eo);
