@@ -37,9 +37,10 @@
 
   /* ---------- 2. Preset: hanya memilih opsi yang sudah ada ---------- */
   var PRESETS = {
-    cepat:    { label: "Cepat",    model: "sp16",  threads: "3", piece: "1" },
-    seimbang: { label: "Seimbang", model: "u9482", threads: "2", piece: "2" },
-    kualitas: { label: "Kualitas", model: "kim",   threads: "2", piece: "2" }
+    kilat:    { label: "Kilat (FP16)", model: "sp16",  threads: "2", piece: "2" },
+    cepat:    { label: "Cepat",        model: "sp16",  threads: "3", piece: "1" },
+    seimbang: { label: "Seimbang",     model: "u9482", threads: "2", piece: "2" },
+    kualitas: { label: "Kualitas",     model: "kim",   threads: "2", piece: "2" }
   };
   function presetMatch(sel) {
     var found = "";
