@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.22.0 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.22.1 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1039";
+var ASSET_V = "1042";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -463,6 +463,12 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
   .video-preview{max-height:62vh}
 }
 
+/* ===== v10.22.1: Ringkasan 1 baris, tips stabilitas, penanda kliping, konfirmasi hapus 2x ===== */
+.quick-cfg{margin-top:6px;padding:7px 10px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--line);font-size:.82rem;color:var(--ink)}
+.hint-warn{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(180,115,24,.10);border:1px solid rgba(180,115,24,.35);font-size:.82rem;color:var(--ink)}
+.clip-banner{margin-top:6px;padding:7px 10px;border-radius:10px;background:rgba(180,83,9,.10);border:1px solid rgba(180,83,9,.35);font-size:.82rem;color:var(--ink)}
+button.danger-armed{border-color:#b45309 !important;color:#b45309 !important;font-weight:700}
+
 </style>
 </head>
 <body>
@@ -585,7 +591,9 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 <label style="margin-top:12px">Model pemisah vokal
 <select id="model"></select>
 </label>
+<p id="quickConfigNote" class="quick-cfg" role="status" aria-live="polite"></p>
 <p id="etaNote" class="sub" role="status" aria-live="polite" style="margin-top:6px"></p>
+<p id="heavyHint" class="hint-warn" role="status" aria-live="polite" hidden></p>
 
 <div class="primary-actions">
 <button id="go" type="button" class="primary-cta" disabled>Mulai Pisahkan Vokal</button>
@@ -598,6 +606,7 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 <div class="status-inline status-panel" id="statusPanel" aria-label="Status proses">
 <div class="bar" id="barWrap" role="progressbar" aria-label="Kemajuan proses" aria-valuemin="0" aria-valuemax="100"><b id="bar"></b></div>
 <p id="st" class="sub" role="status" aria-live="polite">Pilih file audio atau video dulu.</p>
+<p id="clipQuickNote" class="clip-banner" role="status" aria-live="polite" hidden></p>
 <details class="adv" id="statusDetails"><summary>Detail waktu dan puncak audio</summary>
 <p id="processTime" class="sub timing" aria-live="polite">Waktu pemrosesan vokal akan ditampilkan setelah proses selesai.</p>
 <p id="peakNote" class="sub" aria-live="polite"></p>
@@ -825,7 +834,7 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.22.0</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.22.1</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -867,7 +876,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.22.0.</p>
+<p id="guideVersion">VideoPlayer versi 10.22.1.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -915,10 +924,10 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="vp9webm.js?v=1023"></script>
 <script src="petik.js?v=1023"></script>
 <script src="mobile.js?v=1023"></script>
-<script src="convenience.js?v=1039"></script>
+<script src="convenience.js?v=1042"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1038"></script>
+<script src="firstproc.js?v=1042"></script>
 
 <script>
 (function () {
@@ -1250,6 +1259,10 @@ function setupGpuSwitch() {
     saveProcessSettings();
     syncPipeUi();
     if (!spPipeEl.checked) disposeDspPool("pipeline-off");
+    if (typeof paintQuickSummary === "function") paintQuickSummary();
+    if (typeof paintHeavyHint === "function") paintHeavyHint();
+    if (typeof paintEta === "function") paintEta();
+    if (typeof paintPreset === "function") paintPreset();
     paintDiag();
   };
   uvrPipeEl.onchange = function () {
@@ -1258,17 +1271,29 @@ function setupGpuSwitch() {
     saveProcessSettings();
     syncPipeUi();
     if (!uvrPipeEl.checked) disposeDspPool("uvr-pipeline-off");
+    if (typeof paintQuickSummary === "function") paintQuickSummary();
+    if (typeof paintHeavyHint === "function") paintHeavyHint();
+    if (typeof paintEta === "function") paintEta();
+    if (typeof paintPreset === "function") paintPreset();
     paintDiag();
   };
   syncPipeUi();
   spDepthEl.onchange = function () {
     if (anyBusy()) { spDepthEl.value = spDepthEl.value === "2" ? "3" : "2"; return; }
     saveProcessSettings();
+    if (typeof paintQuickSummary === "function") paintQuickSummary();
+    if (typeof paintHeavyHint === "function") paintHeavyHint();
+    if (typeof paintEta === "function") paintEta();
+    if (typeof paintPreset === "function") paintPreset();
     paintDiag();
   };
   if (uvrDepthEl) uvrDepthEl.onchange = function () {
     if (anyBusy() || currentModel().kind !== "mdx") { syncPipeUi(); return; }
     saveProcessSettings();
+    if (typeof paintQuickSummary === "function") paintQuickSummary();
+    if (typeof paintHeavyHint === "function") paintHeavyHint();
+    if (typeof paintEta === "function") paintEta();
+    if (typeof paintPreset === "function") paintPreset();
     paintDiag();
   };
 
@@ -1285,6 +1310,10 @@ function setupGpuSwitch() {
       disposeDspPool("webgpu-change");
     }
     paintGpu();
+    if (typeof paintQuickSummary === "function") paintQuickSummary();
+    if (typeof paintHeavyHint === "function") paintHeavyHint();
+    if (typeof paintEta === "function") paintEta();
+    if (typeof paintPreset === "function") paintPreset();
     paintDiag();
   };
   /* Hemat memori: sesi GPU dilepas saat tab ke latar belakang dan tidak ada proses berjalan. */
@@ -1479,7 +1508,97 @@ function paintModelSession() {
   } else {
     el.textContent = "Tidak ada model aktif di RAM — dimuat otomatis saat proses dimulai (atau sudah dilepas otomatis saat pindah tab).";
   }
+  if (typeof paintQuickSummary === "function") paintQuickSummary();
 }
+/* ---------- v10.22.1: Ringkasan 1 baris, tips stabilitas mobile, & RTF tersimpan per model ---------- */
+var RTF_STORE_KEY = "videoplayer-v10-rtf-v1";
+var rtfStore = (function () {
+  try {
+    var o = JSON.parse(localStorage.getItem(RTF_STORE_KEY) || "{}");
+    return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+  } catch (e) { return {}; }
+})();
+function rtfBackendTag() {
+  var m = currentModel();
+  var gOn = !!(gpuEl && gpuEl.checked && gpuSupport.state === "ok");
+  if (!gOn) return "wasm";
+  if (m && m.kind === "spleeter") return spPipePref ? ("webgpu-sp" + (spDepthEl ? spDepthEl.value : "3")) : "webgpu-sp0";
+  if (m && m.kind === "mdx") return uvrPipePref ? ("webgpu-uvr" + (uvrDepthEl ? uvrDepthEl.value : "3")) : "webgpu-uvr0";
+  return "webgpu";
+}
+function rtfKey(modelId, threads, btag) {
+  return String(modelId) + "|" + String(threads) + "|" + String(btag);
+}
+function recordPersistedRtf(modelId, threads, btag, rtfVal) {
+  if (!(rtfVal > 0 && isFinite(rtfVal))) return;
+  var k = rtfKey(modelId, threads, btag);
+  var arr = Array.isArray(rtfStore[k]) ? rtfStore[k].slice() : [];
+  arr.push(Number(rtfVal.toFixed(4)));
+  if (arr.length > 8) arr = arr.slice(arr.length - 8);
+  rtfStore[k] = arr;
+  var keys = Object.keys(rtfStore);
+  if (keys.length > 30) { delete rtfStore[keys[0]]; }
+  try { localStorage.setItem(RTF_STORE_KEY, JSON.stringify(rtfStore)); } catch (e) {}
+}
+function lookupPersistedRtf(modelId, threads, btag) {
+  var exact = rtfStore[rtfKey(modelId, threads, btag)];
+  if (Array.isArray(exact) && exact.length) {
+    return { rtf: VPM.median(exact), runs: exact.length, exact: true };
+  }
+  var pooled = [];
+  Object.keys(rtfStore).forEach(function (k) {
+    if (k.indexOf(modelId + "|") === 0 && k.slice(-btag.length - 1) === "|" + btag && Array.isArray(rtfStore[k])) {
+      pooled = pooled.concat(rtfStore[k]);
+    }
+  });
+  if (pooled.length) return { rtf: VPM.median(pooled), runs: pooled.length, exact: false };
+  return null;
+}
+function activePerfSummaryText() {
+  var m = currentModel();
+  var gOn = !!(gpuEl && gpuEl.checked && gpuSupport.state === "ok");
+  var bTxt = gOn ? "WebGPU" : "WASM";
+  if (gOn && m && m.kind === "spleeter") {
+    bTxt += spPipePref ? (" · Pipeline " + (spDepthEl ? spDepthEl.value : "3") + " jendela") : " · Pipeline mati";
+  } else if (gOn && m && m.kind === "mdx") {
+    bTxt += uvrPipePref ? (" · Pipeline " + (uvrDepthEl ? uvrDepthEl.value : "3") + " chunk") : " · Pipeline mati";
+  }
+  return bTxt;
+}
+function paintQuickSummary() {
+  var el = $("quickConfigNote");
+  if (!el) return;
+  var m = currentModel();
+  var pcs = $("pcsel");
+  var segTxt = pcs && pcs.value === "custom" ? (($("pccustom").value || "3") + " mnt") : (pcs ? selectedText(pcs) : "2 menit");
+  var sessTxt = busy ? "Memproses…" : (worker && prepInfo ? ("Sesi siap (" + backendLabel(prepInfo) + ")") : "Sesi belum dimuat");
+  el.textContent = "Aktif: " + activePerfSummaryText() + " · " + threadEl.value + " thread · Segmen " + segTxt + " · " + sessTxt;
+}
+function paintHeavyHint() {
+  var el = $("heavyHint");
+  if (!el) return;
+  var m = currentModel();
+  var pcs = $("pcsel");
+  var pieceVal = pcs ? pcs.value : "2";
+  var durSec = (source && source.samples) ? (source.samples / SR) : 0;
+  var tips = [];
+  if (m && m.id === "kim") {
+    var d3 = !!(uvrPipePref && uvrDepthEl && uvrDepthEl.value === "3");
+    if (IS_MOBILE || d3 || pieceVal === "0" || Number(pieceVal) >= 5) {
+      tips.push("Tips stabilitas Kim Vocal 2: model ini memakai memori besar. Untuk mencegah Safari muat ulang sendiri, disarankan Buffer paralel UVR = 2 chunk dan segmen 1–2 menit.");
+    }
+  } else if (IS_MOBILE && pieceVal === "0" && (durSec === 0 || durSec >= 240)) {
+    tips.push("Tips stabilitas: 'Tanpa pecah' menahan seluruh hasil di memori sekaligus. Untuk audio panjang di iPhone, segmen 1–2 menit lebih aman.");
+  }
+  if (tips.length) {
+    el.textContent = tips.join(" ");
+    el.hidden = false;
+  } else {
+    el.textContent = "";
+    el.hidden = true;
+  }
+}
+
 function setBusy(on) {
   busy = on;
   $("prep").disabled = on || !source;
@@ -1545,6 +1664,9 @@ modelEl.onchange = function () {
     disposeDspPool("model-no-pipeline");
   }
   paintDetail();
+  if (typeof paintQuickSummary === "function") paintQuickSummary();
+  if (typeof paintHeavyHint === "function") paintHeavyHint();
+  if (typeof paintEta === "function") paintEta();
   paintDiag();
   updateResumeUi();
 };
@@ -1556,6 +1678,8 @@ threadEl.onchange = function () {
     loadedKey = "";
     $("go").disabled = busy || !source;
   }
+  if (typeof paintQuickSummary === "function") paintQuickSummary();
+  if (typeof paintEta === "function") paintEta();
   paintDiag();
   updateResumeUi();
 };
@@ -2223,7 +2347,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.22.0 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.22.1 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2261,7 +2385,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.22.0",
+        version: "10.22.1",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -4183,6 +4307,7 @@ async function runGo(resume) {
     try { await clearStore(); } catch (e) {}
     resetPeakStats();
     $("peakNote").textContent = "";
+  var cq0 = $("clipQuickNote"); if (cq0) { cq0.textContent = ""; cq0.hidden = true; }
   }
   var total = source.samples;
   var storageNote = "";
@@ -4311,7 +4436,21 @@ async function runGo(resume) {
   }
   runLog.push({ model: model.id, req: threadEl.value, act: prepInfo ? prepInfo.envThreads : "?", gpu: runBackend, audioSec: runAudio, wallMs: runMs, bd: runBd, ok: completed ? "ok" : (errored ? "gagal" : "stop") });
   if (runLog.length > 60) runLog.shift();
+  if (completed && runAudio > 0 && runMs > 0) {
+    recordPersistedRtf(model.id, threadEl.value, rtfBackendTag(), (runMs / 1000) / runAudio);
+  }
   $("peakNote").textContent = peakSummary();
+  var cq = $("clipQuickNote");
+  if (cq) {
+    if (peakStats.samples > 0 && peakStats.clipped > 0) {
+      var dbPk = peakStats.peak > 0 ? 20 * Math.log10(peakStats.peak) : 0;
+      cq.textContent = "Puncak vokal " + (dbPk >= 0 ? "+" : "") + num(dbPk, 2) + " dBFS (" + peakStats.clipped + " sampel melewati 0 dBFS). Bila ingin bebas kliping, turunkan gain di menu Ekspor.";
+      cq.hidden = false;
+    } else {
+      cq.textContent = "";
+      cq.hidden = true;
+    }
+  }
   if (!completed && pieces.length > 0 && pieces.length < nPiece && !batchBusy) {
     resumeInfo = { name: source.name, samples: source.samples, model: model.id, threads: threadEl.value, piece: PIECE, next: pieces.length };
     appendWarn("Bagian 1–" + pieces.length + " tersimpan. Tekan 'Lanjutkan dari bagian terakhir' untuk meneruskan dengan model dan pengaturan yang sama; hasilnya identik dengan proses tanpa henti.");
@@ -5319,10 +5458,23 @@ var notifier = VPM.createNotifier({
     o.start(); o.stop(ac.currentTime + 0.18);
   }
 });
-function anyActive() { return !!(busy || batchBusy || exportBusy || linkBusy); }
+function anyActive() { return !!(busy || batchBusy || exportBusy || linkBusy || videoExporting); }
 function paintEta() {
   var el = $("etaNote"); if (!el) return;
-  var est = (source && source.samples) ? VPM.estimateTime(runLog, currentModel().id, threadEl.value, source.samples / SR) : null;
+  if (!(source && source.samples)) { el.textContent = ""; return; }
+  var audioSec = source.samples / SR;
+  var m = currentModel();
+  var btag = rtfBackendTag();
+  var pEst = lookupPersistedRtf(m.id, threadEl.value, btag);
+  if (pEst) {
+    var sec = pEst.rtf * audioSec;
+    el.textContent = "Perkiraan waktu proses ±" + elapsedLabel(sec * 1000)
+      + " (median RTF " + pEst.rtf.toFixed(2).replace(".", ",") + " dari " + pEst.runs + " proses tersimpan · "
+      + m.label + " · " + (gpuEl && gpuEl.checked && gpuSupport.state === "ok" ? "WebGPU" : "WASM")
+      + "); ukuran hasil WAV sekitar " + mb(source.samples * 4) + ".";
+    return;
+  }
+  var est = VPM.estimateTime(runLog, m.id, threadEl.value, audioSec);
   el.textContent = est ? VPM.estimateText(est, function (s) { return elapsedLabel(s * 1000); }, mb(source.samples * 4)) : "";
 }
 var phaseDWasActive = false;
@@ -5335,6 +5487,8 @@ function phaseDTick() {
   }
   phaseDWasActive = a;
   paintEta();
+  if (typeof paintQuickSummary === "function") paintQuickSummary();
+  if (typeof paintHeavyHint === "function") paintHeavyHint();
   var w = $("wakeNote"); if (w) w.textContent = wake.note();
 }
 /* v10.21.0: phaseDTick digerakkan oleh perubahan status (scheduleUiSync) dan visibilitychange, tanpa polling 1 dtk saat idle. */
@@ -5439,7 +5593,23 @@ function savePresets() {
 function modelIndexById(id) { for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) return i; return -1; }
 function presetById(id) { for (var i = 0; i < userPresets.length; i++) if (userPresets[i].id === id) return userPresets[i]; return null; }
 function presetSelState() {
-  return { model: currentModel().id, threads: threadEl.value, piece: $("pcsel").value, custom: $("pccustom").value };
+  return {
+    model: currentModel().id,
+    threads: threadEl.value,
+    piece: $("pcsel").value,
+    custom: $("pccustom").value,
+    webgpu: (gpuEl && gpuEl.checked) ? "1" : "0",
+    spPipe: spPipePref ? "1" : "0",
+    spDepth: spDepthEl ? String(spDepthEl.value) : "3",
+    uvrPipe: uvrPipePref ? "1" : "0",
+    uvrDepth: uvrDepthEl ? String(uvrDepthEl.value) : "3"
+  };
+}
+var presetDelTimer = 0;
+function disarmPresetDelete() {
+  if (presetDelTimer) { clearTimeout(presetDelTimer); presetDelTimer = 0; }
+  var b = $("presetDelete");
+  if (b) { b.dataset.armed = "0"; b.textContent = "Hapus preset"; b.classList.remove("danger-armed"); }
 }
 function fillPresetSel(selectId) {
   var sel = $("presetSel");
@@ -5459,8 +5629,9 @@ function paintPreset() {
   sel.disabled = locked || !userPresets.length;
   $("presetSave").disabled = locked;
   $("presetDelete").disabled = locked || !active;
+  if (locked || !active) disarmPresetDelete();
   if ($("presetNote").dataset.hold === "1") { $("presetNote").dataset.hold = "0"; return; }
-  $("presetNote").textContent = VPC.presetText(active, currentModel().label, selectedText($("pcsel")), userPresets.length);
+  $("presetNote").textContent = VPC.presetText(active, currentModel().label, selectedText($("pcsel")), userPresets.length, activePerfSummaryText());
 }
 function presetMsg(text) { $("presetNote").textContent = text; $("presetNote").dataset.hold = "1"; }
 function applyPreset(id) {
@@ -5471,11 +5642,24 @@ function applyPreset(id) {
   var okPiece = Array.prototype.some.call($("pcsel").options, function (o) { return o.value === p.piece; });
   var okThread = Array.prototype.some.call(threadEl.options, function (o) { return o.value === p.threads; });
   if (mi < 0 || !okPiece) { presetMsg("Preset " + p.name + " memakai pilihan yang tidak tersedia lagi di perangkat ini."); paintPreset(); return; }
+  disarmPresetDelete();
   modelEl.selectedIndex = mi; modelEl.onchange();
   if (okThread) { threadEl.value = p.threads; threadEl.onchange(); }
   $("pcsel").value = p.piece; $("pcsel").onchange();
   if (p.piece === "custom" && p.custom != null) { $("pccustom").value = p.custom; $("pccustom").dispatchEvent(new Event("input", { bubbles: true })); }
+  if (p.webgpu != null && gpuEl && !gpuEl.disabled) {
+    var wantGpu = p.webgpu === "1";
+    if (gpuEl.checked !== wantGpu) { gpuEl.checked = wantGpu; gpuEl.onchange(); }
+  }
+  if (p.spPipe != null) spPipePref = p.spPipe === "1";
+  if (p.spDepth != null && ["2", "3"].indexOf(p.spDepth) >= 0 && spDepthEl) spDepthEl.value = p.spDepth;
+  if (p.uvrPipe != null) uvrPipePref = p.uvrPipe === "1";
+  if (p.uvrDepth != null && ["2", "3"].indexOf(p.uvrDepth) >= 0 && uvrDepthEl) uvrDepthEl.value = p.uvrDepth;
+  syncPipeUi();
   saveProcessSettings();
+  if (typeof paintQuickSummary === "function") paintQuickSummary();
+  if (typeof paintHeavyHint === "function") paintHeavyHint();
+  if (typeof paintEta === "function") paintEta();
   fillPresetSel(id);
   paintPreset();
 }
@@ -5492,7 +5676,10 @@ function commitPresetName() {
   var name = VPC.cleanPresetName($("presetName").value);
   if (!name) { presetMsg("Isi nama preset dulu."); $("presetName").focus(); return; }
   var st = presetSelState();
-  var r = VPC.upsertPreset(userPresets, { name: name, model: st.model, threads: st.threads, piece: st.piece, custom: st.custom });
+  var r = VPC.upsertPreset(userPresets, {
+    name: name, model: st.model, threads: st.threads, piece: st.piece, custom: st.custom,
+    webgpu: st.webgpu, spPipe: st.spPipe, spDepth: st.spDepth, uvrPipe: st.uvrPipe, uvrDepth: st.uvrDepth
+  });
   if (r.status === "full") { presetMsg("Preset sudah penuh (maksimal " + VPC.PRESET_MAX + "). Hapus salah satu dulu."); return; }
   userPresets = r.list;
   if (!savePresets()) { presetMsg("Preset dipakai untuk sesi ini, tetapi browser menolak menyimpannya (penyimpanan penuh atau mode privat)."); }
@@ -5510,7 +5697,18 @@ $("presetName").addEventListener("keydown", function (e) {
 $("presetDelete").onclick = function () {
   if (anyActive()) return;
   var p = presetById($("presetSel").value);
-  if (!p) return;
+  if (!p) { disarmPresetDelete(); return; }
+  var b = $("presetDelete");
+  if (b.dataset.armed !== "1") {
+    b.dataset.armed = "1";
+    b.textContent = "Yakin hapus?";
+    b.classList.add("danger-armed");
+    presetMsg("Ketuk 'Yakin hapus?' sekali lagi dalam 4 detik untuk menghapus preset " + p.name + ".");
+    if (presetDelTimer) clearTimeout(presetDelTimer);
+    presetDelTimer = setTimeout(function () { disarmPresetDelete(); paintPreset(); }, 4000);
+    return;
+  }
+  disarmPresetDelete();
   userPresets = VPC.removePreset(userPresets, p.id);
   savePresets();
   presetMsg("Preset " + p.name + " dihapus.");
@@ -5519,8 +5717,23 @@ $("presetDelete").onclick = function () {
 };
 loadPresets();
 fillPresetSel(VPC.presetMatch(userPresets, presetSelState()));
-[modelEl, threadEl, $("pcsel"), $("pccustom")].forEach(function (el) { el.addEventListener("change", paintPreset); });
-$("pccustom").addEventListener("input", paintPreset);
+paintPreset();
+if (typeof paintQuickSummary === "function") paintQuickSummary();
+if (typeof paintHeavyHint === "function") paintHeavyHint();
+[modelEl, threadEl, $("pcsel"), $("pccustom")].forEach(function (el) {
+  el.addEventListener("change", function () {
+    disarmPresetDelete();
+    paintPreset();
+    if (typeof paintQuickSummary === "function") paintQuickSummary();
+    if (typeof paintHeavyHint === "function") paintHeavyHint();
+    if (typeof paintEta === "function") paintEta();
+  });
+});
+$("pccustom").addEventListener("input", function () {
+  paintPreset();
+  if (typeof paintQuickSummary === "function") paintQuickSummary();
+  if (typeof paintHeavyHint === "function") paintHeavyHint();
+});
 
 /* Pemutar hasil: putar berurutan, ulang bagian, kecepatan. */
 var player = $("player"), curRecIdx = -1, abMode = "vocal", abOrigUrl = "", abOrigFile = null;

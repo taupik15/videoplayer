@@ -1,4 +1,4 @@
-/* VideoPlayer v10.22.0 — kenyamanan fitur.
+/* VideoPlayer v10.22.1 — kenyamanan fitur.
    Hanya logika murni (tanpa DOM, tanpa DSP). Jalur pemrosesan audio tidak disentuh;
    preset buatan pengguna hanya memilih opsi yang sudah ada di UI. */
 (function (root) {
@@ -35,10 +35,19 @@
     return { files: files, url: url };
   }
 
-  /* ---------- 2. Preset buatan pengguna: hanya menyimpan opsi yang sudah ada (model, thread, segmen) ---------- */
+  /* ---------- 2. Preset buatan pengguna: menyimpan model, thread, segmen, serta opsional WebGPU & pipeline ---------- */
   var PRESET_MAX = 20, PRESET_NAME_MAX = 24;
   function cleanPresetName(name) { return String(name == null ? "" : name).replace(/\s+/g, " ").trim().slice(0, PRESET_NAME_MAX); }
   function samePresetName(a, b) { return cleanPresetName(a).toLowerCase() === cleanPresetName(b).toLowerCase(); }
+  function copyOptPerf(dst, src) {
+    if (!src) return dst;
+    if (src.webgpu === "0" || src.webgpu === "1") dst.webgpu = src.webgpu;
+    if (src.spPipe === "0" || src.spPipe === "1") dst.spPipe = src.spPipe;
+    if (src.spDepth === "2" || src.spDepth === "3") dst.spDepth = src.spDepth;
+    if (src.uvrPipe === "0" || src.uvrPipe === "1") dst.uvrPipe = src.uvrPipe;
+    if (src.uvrDepth === "2" || src.uvrDepth === "3") dst.uvrDepth = src.uvrDepth;
+    return dst;
+  }
   function normalizePresets(raw) {
     var out = [];
     if (!Array.isArray(raw)) return out;
@@ -49,6 +58,7 @@
       if (out.some(function (x) { return samePresetName(x.name, name); })) return;
       var o = { id: String(r.id || ("p" + out.length + Date.now())), name: name, model: String(r.model), threads: String(r.threads), piece: String(r.piece) };
       if (o.piece === "custom") o.custom = String(r.custom == null ? "3" : r.custom);
+      copyOptPerf(o, r);
       out.push(o);
     });
     return out;
@@ -59,6 +69,7 @@
     if (!name) return { list: list, status: "empty" };
     var item = { id: preset.id || ("p" + Date.now().toString(36)), name: name, model: String(preset.model), threads: String(preset.threads), piece: String(preset.piece) };
     if (item.piece === "custom") item.custom = String(preset.custom == null ? "3" : preset.custom);
+    copyOptPerf(item, preset);
     var next = list.slice(), idx = -1;
     next.forEach(function (x, i) { if (samePresetName(x.name, name)) idx = i; });
     if (idx >= 0) { item.id = next[idx].id; next[idx] = item; return { list: next, status: "updated", item: item }; }
@@ -71,19 +82,25 @@
     var found = "";
     (list || []).forEach(function (p) {
       if (found) return;
-      if (p.model === sel.model && p.threads === String(sel.threads) && p.piece === String(sel.piece)
-        && (p.piece !== "custom" || String(p.custom) === String(sel.custom))) found = p.id;
+      if (p.model !== sel.model || p.threads !== String(sel.threads) || p.piece !== String(sel.piece)) return;
+      if (p.piece === "custom" && String(p.custom) !== String(sel.custom)) return;
+      if (p.webgpu != null && sel.webgpu != null && p.webgpu !== String(sel.webgpu)) return;
+      if (p.spPipe != null && sel.spPipe != null && p.spPipe !== String(sel.spPipe)) return;
+      if (p.spDepth != null && sel.spDepth != null && p.spDepth !== String(sel.spDepth)) return;
+      if (p.uvrPipe != null && sel.uvrPipe != null && p.uvrPipe !== String(sel.uvrPipe)) return;
+      if (p.uvrDepth != null && sel.uvrDepth != null && p.uvrDepth !== String(sel.uvrDepth)) return;
+      found = p.id;
     });
     return found;
   }
-  function presetText(preset, modelLabel, pieceLabel, count) {
+  function presetText(preset, modelLabel, pieceLabel, count, perfLabel) {
     if (!preset) {
       return count
-        ? "Pilihan manual. Pilih preset di atas, atau atur model, thread, dan segmen lalu simpan sebagai preset baru."
-        : "Belum ada preset. Atur model, thread, dan segmen sesuai keinginan, lalu tekan Simpan sebagai preset.";
+        ? "Pilihan manual. Pilih preset di atas, atau atur model, performa, dan segmen lalu simpan sebagai preset baru."
+        : "Belum ada preset. Atur model, performa (WebGPU/pipeline), dan segmen sesuai keinginan, lalu tekan Simpan sebagai preset.";
     }
-    return "Preset " + preset.name + ": " + modelLabel + ", " + preset.threads + " thread, segmen " + pieceLabel
-      + ". Hanya memilih opsi yang sudah ada; tidak mengubah pemrosesan audio dan tetap bisa diubah manual.";
+    return "Preset " + preset.name + ": " + modelLabel + (perfLabel ? " (" + perfLabel + ")" : "") + ", " + preset.threads + " thread, segmen " + pieceLabel
+      + ". Tetap bisa diubah manual kapan saja.";
   }
 
   /* ---------- 3. Pemutar hasil: putar berurutan, ulang bagian ---------- */
