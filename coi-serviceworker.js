@@ -24,7 +24,7 @@ var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 var PRECACHE = [
   "./", "index.html", "manifest.webmanifest",
   "theme.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
-  "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "firstproc.js", "encoder.js", "lib/lame.min.js",
+  "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js", "lib/lame.min.js",
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 

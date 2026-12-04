@@ -1,9 +1,9 @@
-/* dsp-worker.js (pipeline DSP-GPU, 10.20.2)
+/* dsp-worker.js (pipeline DSP-GPU, 10.20.3)
    Worker khusus kerja CPU Spleeter (STFT dan masker+ISTFT), tanpa ONNX Runtime.
-   Tanpa keadaan: tiap pesan membawa semua yang dibutuhkan, buffer besar dipindah (transfer), bukan disalin.
-   Dipakai hanya bila saklar "Tumpang tindih DSP-GPU" nyala. Setiap balasan membawa id pesan. */
-importScripts("dsp.js?v=1031", "spleeter-stages.js?v=1031");
-/* 10.20.2, diagnostik saja: jam epoch Worker (timeOrigin + now) untuk memisahkan biaya pesan dari biaya hitung.
+   Tanpa keadaan (stateless): aman dipakai ulang antar-PIECE dan antar-berkas audio dalam satu sesi model.
+   Buffer besar dipindah (transfer), bukan disalin. Setiap balasan membawa id pesan. */
+importScripts("dsp.js?v=1032", "spleeter-stages.js?v=1032");
+/* 10.20.2+, diagnostik saja: jam epoch Worker (timeOrigin + now) untuk memisahkan biaya pesan dari biaya hitung.
    null bila peramban tidak menyediakannya; hasil audio tidak dipengaruhi. */
 function epochNow() {
   try { if (self.performance && performance.timeOrigin) return performance.timeOrigin + performance.now(); } catch (e) {}
