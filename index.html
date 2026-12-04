@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.22.1 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.22.3 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1042";
+var ASSET_V = "1044";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -314,7 +314,7 @@ button.nav-tab.is-active{background:var(--accent-soft);border-color:var(--line-a
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 body{padding-bottom:calc(var(--ab-h,0px) + max(30px,env(safe-area-inset-bottom)))}
 .card,.status-panel{scroll-margin-top:76px}
-.app-nav{grid-template-columns:repeat(3,minmax(0,1fr)) 48px}
+.app-nav{grid-template-columns:repeat(3,minmax(0,1fr)) 44px 44px}
 .app-nav a.nav-tab,button.nav-tab{line-height:1.15;text-align:center;flex-wrap:wrap}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 6px;margin:0;padding:0}
 .steps li{overflow-wrap:anywhere;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;text-align:center;font-size:.76rem;font-weight:650;color:var(--muted)}
@@ -469,6 +469,39 @@ dialog.guide::backdrop{background:rgba(0,0,0,.62)}
 .clip-banner{margin-top:6px;padding:7px 10px;border-radius:10px;background:rgba(180,83,9,.10);border:1px solid rgba(180,83,9,.35);font-size:.82rem;color:var(--ink)}
 button.danger-armed{border-color:#b45309 !important;color:#b45309 !important;font-weight:700}
 
+/* ===== v10.22.2: Menu terpisah Performa, Detail Model, & Diagnostik ===== */
+.perf-launcher{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.perf-launcher button{min-height:40px;padding:7px 8px;font-size:.8rem;border-radius:10px;line-height:1.2;text-align:center}
+@media(max-width:360px){.perf-launcher{grid-template-columns:1fr}}
+.perf-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:11px;border:1px solid var(--line);background:var(--surface-soft);margin-bottom:12px}
+.perf-tab{min-height:38px;padding:6px 6px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:.82rem;font-weight:700;cursor:pointer}
+.perf-tab[aria-selected="true"]{background:var(--surface);border-color:var(--line-active);color:var(--ink);box-shadow:0 1px 3px var(--shadow-2)}
+.perf-panel[hidden]{display:none}
+.model-meta-box{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-soft);margin-bottom:10px}
+.model-meta-box strong{display:block;font-size:.92rem;color:var(--ink);margin-bottom:4px}
+
+/* ===== v10.22.3 (Fase 1): Polish dialog iOS scroll, layout iPhone 360-430px, & tab aksesibilitas ===== */
+body.dlg-open{overflow:hidden;overscroll-behavior:none}
+dialog.guide{max-height:86vh;max-height:86dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.guide-head{z-index:2}
+.perf-launcher button{display:flex;align-items:center;justify-content:center;min-width:0;overflow-wrap:break-word}
+@media(max-width:520px){
+  .app-nav a.nav-tab,button.nav-tab{min-height:43px;padding:7px 4px;font-size:.8rem;gap:5px}
+  .app-nav{grid-template-columns:repeat(3,minmax(0,1fr)) 42px 42px;gap:4px;padding:4px}
+}
+@media(max-width:400px){
+  .app-nav{grid-template-columns:repeat(3,minmax(0,1fr)) 38px 38px;gap:3px;padding:4px}
+  .app-nav a.nav-tab,button.nav-tab{min-height:40px;padding:6px 3px;font-size:.75rem;gap:4px}
+  .nav-tab svg{width:16px;height:16px}
+  .perf-launcher{gap:5px}
+  .perf-launcher button{padding:6px 5px;font-size:.76rem;min-height:38px}
+  .perf-tab{font-size:.76rem;padding:6px 4px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  dialog.guide{max-height:92vh;max-height:92dvh}
+  .app-nav{grid-template-columns:repeat(3,minmax(0,1fr)) 40px 40px;gap:4px}
+}
+
 </style>
 </head>
 <body>
@@ -486,6 +519,9 @@ button.danger-armed{border-color:#b45309 !important;color:#b45309 !important;fon
   <button class="nav-tab" id="navGuide" type="button" aria-haspopup="dialog" aria-controls="guideDialog">
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 17v.01M9.5 9a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg>
     <span>Panduan</span>
+  </button>
+  <button class="nav-tab nav-icon" id="navPerf" type="button" aria-haspopup="dialog" aria-controls="perfDialog" aria-label="Performa &amp; Diagnostik" title="Performa &amp; Diagnostik">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
   </button>
   <button class="nav-tab nav-icon" id="navSettings" type="button" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Pengaturan" title="Pengaturan">
     <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -518,8 +554,8 @@ button.danger-armed{border-color:#b45309 !important;color:#b45309 !important;fon
 <div id="srcPanelLocal" class="src-panel" role="tabpanel" aria-labelledby="srcTabLocal">
 <div class="file-drop-box">
 <label class="filebtn" for="file">Pilih file audio / video</label>
-<input id="file" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v">
-<p id="info" class="sub">Belum ada berkas dipilih. Mendukung MP4, MOV, M4A, MP3, WAV, dan AAC.</p>
+<input id="file" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v,.flac">
+<p id="info" class="sub">Belum ada berkas dipilih. Mendukung MP4, MOV, M4A, MP3, WAV, AAC, dan FLAC.</p>
 </div>
 </div>
 
@@ -553,7 +589,7 @@ button.danger-armed{border-color:#b45309 !important;color:#b45309 !important;fon
 <p class="sub">Proses banyak file sekaligus secara berurutan. Model cukup dimuat satu kali; hasil dikemas dalam satu file ZIP vokal.</p>
 <div class="row">
 <label class="filebtn" for="batchFiles">Tambah beberapa file</label>
-<input id="batchFiles" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v" multiple>
+<input id="batchFiles" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v,.flac" multiple>
 </div>
 <div id="batchList" class="sub"><p>Belum ada file dalam antrean.</p></div>
 <div class="row" style="margin-top:6px">
@@ -613,67 +649,11 @@ button.danger-armed{border-color:#b45309 !important;color:#b45309 !important;fon
 </details>
 </div>
 
-<details class="adv adv-panel" id="advProcess">
-<summary>Pengaturan lanjutan &amp; performa</summary>
-<div class="adv-body">
-<div class="gpu-row">
-<div class="gpu-head"><label for="webgpu">WebGPU (percepat dengan GPU)</label>
-<input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
-<p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
+<div class="perf-launcher" id="perfMenuBar" role="group" aria-label="Menu lanjutan dan diagnostik">
+<button id="openPerfTab" type="button" class="ghost" aria-haspopup="dialog" aria-controls="perfDialog">Performa &amp; Lanjutan</button>
+<button id="openModelTab" type="button" class="ghost" aria-haspopup="dialog" aria-controls="perfDialog">Detail Model</button>
+<button id="openDiagTab" type="button" class="ghost" aria-haspopup="dialog" aria-controls="perfDialog">Diagnostik</button>
 </div>
-<div class="gpu-row">
-<div class="gpu-head"><label for="spPipe">Mode cepat paralel DSP–GPU — Spleeter</label>
-<input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
-<p id="spPipeNote" class="sub">Khusus model Spleeter + WebGPU. Nyala bawaan; otomatis mati dan terkunci saat memilih model UVR.</p>
-<label for="spDepth" style="margin-top:6px">Buffer paralel Spleeter (kedalaman pipeline)
-<select id="spDepth"><option value="3" selected>3 jendela (cepat, bawaan)</option><option value="2">2 jendela (hemat memori)</option></select></label>
-<p id="spDepthNote" class="sub">Khusus pipeline Spleeter. Pilih 2 jendela bila tab mati di file sangat panjang. Hasil audio sama.</p>
-</div>
-<div class="gpu-row">
-<div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR (9482 / Kim)</label>
-<input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote" checked></div>
-<p id="uvrPipeNote" class="sub">Khusus model UVR + WebGPU. Menjalankan STFT dan ISTFT chunk di dua Worker persisten paralel dengan inferensi GPU. Otomatis mati dan terkunci saat memilih model Spleeter. Kualitas FP32 tetap identik.</p>
-<label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
-<select id="uvrDepth"><option value="3" selected>3 chunk (cepat, bawaan)</option><option value="2">2 chunk (hemat memori)</option></select></label>
-<p id="uvrDepthNote" class="sub">Khusus pipeline UVR. Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri atau saat memakai Kim Vocal 2. Hasil audio sama.</p>
-</div>
-<div class="adv-divider"></div>
-<label>Jumlah thread CPU (WASM)
-<select id="threads"></select>
-<p id="threadNote" class="sub" style="margin-top:4px"></p>
-</label>
-<label>Potong hasil per bagian
-<select id="pcsel">
-<option value="0.5">30 detik</option>
-<option value="1">1 menit</option>
-<option value="2" selected>2 menit</option>
-<option value="5">5 menit</option>
-<option value="10">10 menit</option>
-<option value="15">15 menit</option>
-<option value="custom">Custom</option>
-<option value="0">Tanpa pecah (satu hasil utuh)</option>
-</select>
-</label>
-<label id="pccustomWrap" hidden>Menit per bagian (0,5 sampai 15)
-<input id="pccustom" type="number" min="0.5" max="15" step="0.5" value="3" inputmode="decimal">
-</label>
-<p id="pcnote" class="sub"></p>
-<div class="adv-divider"></div>
-<p class="sub">Kontrol sesi model manual (opsional — model juga disiapkan otomatis saat menekan Mulai Pisahkan Vokal):</p>
-<div class="row">
-<button id="prep" type="button" class="ghost" disabled>Siapkan model</button>
-<button id="drop" type="button" class="ghost" disabled>Lepas model</button>
-</div>
-<p id="modelSessionNote" class="sub" role="status" aria-live="polite"></p>
-<details class="adv"><summary>Detail teknis model</summary><p id="detail" class="sub" style="margin-top:6px"></p></details>
-<details class="adv"><summary>Diagnostik runtime &amp; uji banding</summary><pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre>
-<button id="diagCopy" type="button" class="ghost" style="margin-top:8px">Salin laporan diagnostik</button>
-<div class="gpu-bench">
-<button id="gpuBench" type="button" class="ghost" disabled>Uji banding WASM dan WebGPU (15 detik)</button>
-<pre id="gpuBenchOut" class="diag" tabindex="0" aria-live="polite">Menjalankan 15 detik dari tengah berkas yang dipilih, dengan WASM lalu WebGPU, dan membandingkan waktu serta kemiripan hasil. Model dimuat ulang setelah uji.</pre>
-</div></details>
-</div>
-</details>
 </section>
 <p id="warn" role="status" aria-live="polite"></p>
 <p id="err" role="alert"></p>
@@ -834,7 +814,7 @@ button.danger-armed{border-color:#b45309 !important;color:#b45309 !important;fon
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.22.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.22.3</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -855,7 +835,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Cara pakai</h3>
 <ol>
 <li>Pilih sumber di tab <strong>File Lokal</strong>, <strong>Dari Tautan</strong>, atau <strong>Batch</strong>.</li>
-<li>Pilih preset buatanmu atau model pemisah vokal (pengaturan teknis WebGPU, pipeline, dan thread ada di <strong>Pengaturan lanjutan &amp; performa</strong>).</li>
+<li>Pilih preset buatanmu atau model pemisah vokal (pengaturan teknis WebGPU, pipeline, detail model, dan diagnostik ada di menu <strong>Performa &amp; Diagnostik</strong>).</li>
 <li>Tekan <strong>Mulai Pisahkan Vokal</strong>. Tombol aksi cepat juga tersedia di bar bawah layar.</li>
 <li>Putar hasil vokal, bandingkan dengan audio asli (A/B), lalu ekspor audio atau simpan vokal ke video.</li>
 </ol>
@@ -876,7 +856,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.22.1.</p>
+<p id="guideVersion">VideoPlayer versi 10.22.3.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -918,16 +898,97 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </section>
 </div>
 </dialog>
+<dialog id="perfDialog" class="guide" aria-labelledby="perfTitle">
+<div class="guide-head"><h2 id="perfTitle">Performa &amp; Diagnostik</h2><button id="perfClose" type="button" class="ghost">Tutup</button></div>
+<div class="guide-body">
+<div class="perf-tabs" role="tablist" aria-label="Menu performa dan diagnostik">
+<button id="perfTabBtnMain" class="perf-tab" type="button" role="tab" aria-selected="true" aria-controls="perfPanelMain" data-perf-tab="perf">Performa</button>
+<button id="perfTabBtnModel" class="perf-tab" type="button" role="tab" aria-selected="false" aria-controls="perfPanelModel" data-perf-tab="model">Detail Model</button>
+<button id="perfTabBtnDiag" class="perf-tab" type="button" role="tab" aria-selected="false" aria-controls="perfPanelDiag" data-perf-tab="diag">Diagnostik</button>
+</div>
+
+<div id="perfPanelMain" class="perf-panel" role="tabpanel" aria-labelledby="perfTabBtnMain">
+<div class="adv-body" style="padding-top:0">
+<div class="gpu-row">
+<div class="gpu-head"><label for="webgpu">WebGPU (percepat dengan GPU)</label>
+<input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
+<p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
+</div>
+<div class="gpu-row">
+<div class="gpu-head"><label for="spPipe">Mode cepat paralel DSP–GPU — Spleeter</label>
+<input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
+<p id="spPipeNote" class="sub">Khusus model Spleeter + WebGPU. Nyala bawaan; otomatis mati dan terkunci saat memilih model UVR.</p>
+<label for="spDepth" style="margin-top:6px">Buffer paralel Spleeter (kedalaman pipeline)
+<select id="spDepth"><option value="3" selected>3 jendela (cepat, bawaan)</option><option value="2">2 jendela (hemat memori)</option></select></label>
+<p id="spDepthNote" class="sub">Khusus pipeline Spleeter. Pilih 2 jendela bila tab mati di file sangat panjang. Hasil audio sama.</p>
+</div>
+<div class="gpu-row">
+<div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR (9482 / Kim)</label>
+<input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote" checked></div>
+<p id="uvrPipeNote" class="sub">Khusus model UVR + WebGPU. Menjalankan STFT dan ISTFT chunk di dua Worker persisten paralel dengan inferensi GPU. Otomatis mati dan terkunci saat memilih model Spleeter. Kualitas FP32 tetap identik.</p>
+<label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
+<select id="uvrDepth"><option value="3" selected>3 chunk (cepat, bawaan)</option><option value="2">2 chunk (hemat memori)</option></select></label>
+<p id="uvrDepthNote" class="sub">Khusus pipeline UVR. Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri atau saat memakai Kim Vocal 2. Hasil audio sama.</p>
+</div>
+<div class="adv-divider"></div>
+<label>Jumlah thread CPU (WASM)
+<select id="threads"></select>
+<p id="threadNote" class="sub" style="margin-top:4px"></p>
+</label>
+<label>Potong hasil per bagian
+<select id="pcsel">
+<option value="0.5">30 detik</option>
+<option value="1">1 menit</option>
+<option value="2" selected>2 menit</option>
+<option value="5">5 menit</option>
+<option value="10">10 menit</option>
+<option value="15">15 menit</option>
+<option value="custom">Custom</option>
+<option value="0">Tanpa pecah (satu hasil utuh)</option>
+</select>
+</label>
+<label id="pccustomWrap" hidden>Menit per bagian (0,5 sampai 15)
+<input id="pccustom" type="number" min="0.5" max="15" step="0.5" value="3" inputmode="decimal">
+</label>
+<p id="pcnote" class="sub"></p>
+<div class="adv-divider"></div>
+<p class="sub">Kontrol sesi model manual (opsional — model juga disiapkan otomatis saat menekan Mulai Pisahkan Vokal):</p>
+<div class="row">
+<button id="prep" type="button" class="ghost" disabled>Siapkan model</button>
+<button id="drop" type="button" class="ghost" disabled>Lepas model</button>
+</div>
+<p id="modelSessionNote" class="sub" role="status" aria-live="polite"></p>
+</div>
+</div>
+
+<div id="perfPanelModel" class="perf-panel" role="tabpanel" aria-labelledby="perfTabBtnModel" hidden>
+<div class="model-meta-box">
+<strong id="detailModelName">Model aktif</strong>
+<p id="detail" class="sub" style="margin:0"></p>
+</div>
+<p class="sub">Ganti pilihan model pemisah vokal di kartu <strong>2. Pisahkan vokal</strong> untuk melihat detail teknis model lainnya.</p>
+</div>
+
+<div id="perfPanelDiag" class="perf-panel" role="tabpanel" aria-labelledby="perfTabBtnDiag" hidden>
+<pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre>
+<button id="diagCopy" type="button" class="ghost" style="margin-top:8px">Salin laporan diagnostik</button>
+<div class="gpu-bench">
+<button id="gpuBench" type="button" class="ghost" disabled>Uji banding WASM dan WebGPU (15 detik)</button>
+<pre id="gpuBenchOut" class="diag" tabindex="0" aria-live="polite">Menjalankan 15 detik dari tengah berkas yang dipilih, dengan WASM lalu WebGPU, dan membandingkan waktu serta kemiripan hasil. Model dimuat ulang setelah uji.</pre>
+</div>
+</div>
+</div>
+</dialog>
 <script src="exporter.js?v=1023"></script>
 <script src="mp4mux.js?v=1023"></script>
 <script src="zip.js?v=1023"></script>
 <script src="vp9webm.js?v=1023"></script>
 <script src="petik.js?v=1023"></script>
 <script src="mobile.js?v=1023"></script>
-<script src="convenience.js?v=1042"></script>
+<script src="convenience.js?v=1043"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1042"></script>
+<script src="firstproc.js?v=1044"></script>
 
 <script>
 (function () {
@@ -1160,7 +1221,7 @@ function paintIso() {
   if (!self.isSecureContext) t = "Bukan https. Unggah ke GitHub Pages, jangan dibuka sebagai berkas lokal.";
   $("iso").textContent = t;
 }
-function paintDetail() { $("detail").textContent = currentModel().note; }
+function paintDetail() { var m = currentModel(); $("detail").textContent = m.note; var mn = $("detailModelName"); if (mn) mn.textContent = m.label + " — " + m.bytesLabel; }
 /* ---------- WebGPU (opsional, bawaan mati) ---------- */
 function gpuFlag() { return gpuEl && gpuEl.checked ? "1" : "0"; }
 function backendLabel(info) {
@@ -1543,7 +1604,7 @@ function recordPersistedRtf(modelId, threads, btag, rtfVal) {
 function lookupPersistedRtf(modelId, threads, btag) {
   var exact = rtfStore[rtfKey(modelId, threads, btag)];
   if (Array.isArray(exact) && exact.length) {
-    return { rtf: VPM.median(exact), runs: exact.length, exact: true };
+    return { rtf: (typeof VPM !== "undefined" && VPM.median) ? VPM.median(exact) : exact[exact.length - 1], runs: exact.length, exact: true };
   }
   var pooled = [];
   Object.keys(rtfStore).forEach(function (k) {
@@ -1551,7 +1612,7 @@ function lookupPersistedRtf(modelId, threads, btag) {
       pooled = pooled.concat(rtfStore[k]);
     }
   });
-  if (pooled.length) return { rtf: VPM.median(pooled), runs: pooled.length, exact: false };
+  if (pooled.length) return { rtf: (typeof VPM !== "undefined" && VPM.median) ? VPM.median(pooled) : pooled[pooled.length - 1], runs: pooled.length, exact: false };
   return null;
 }
 function activePerfSummaryText() {
@@ -2347,7 +2408,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.22.1 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.22.3 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2385,7 +2446,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.22.1",
+        version: "10.22.3",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -5397,6 +5458,81 @@ function initFlowUi() {
   settings.addEventListener("cancel", function () { document.body.classList.remove("dlg-open"); });
   settings.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeSettings(); });
   settings.addEventListener("click", function (ev) { if (ev.target === settings) closeSettings(); });
+  /* ---------- Dialog Performa, Detail Model, & Diagnostik (v10.22.3) ---------- */
+  var perfDlg = $("perfDialog");
+  var perfReturnEl = null;
+  var perfTabs = [
+    { id: "perf",  btn: $("perfTabBtnMain"),  panel: $("perfPanelMain"),  title: "Pengaturan Lanjutan & Performa" },
+    { id: "model", btn: $("perfTabBtnModel"), panel: $("perfPanelModel"), title: "Detail Teknis Model" },
+    { id: "diag",  btn: $("perfTabBtnDiag"),  panel: $("perfPanelDiag"),  title: "Diagnostik Runtime & Uji Banding" }
+  ];
+  function selectPerfTab(tabId, focusBtn) {
+    var found = perfTabs[0];
+    perfTabs.forEach(function (t) {
+      var active = t.id === tabId;
+      if (active) found = t;
+      if (t.btn) {
+        t.btn.setAttribute("aria-selected", active ? "true" : "false");
+        t.btn.tabIndex = active ? 0 : -1;
+      }
+      if (t.panel) t.panel.hidden = !active;
+    });
+    var ttl = $("perfTitle");
+    if (ttl && found) ttl.textContent = found.title;
+    if (perfDlg) perfDlg.scrollTop = 0;
+    if (tabId === "diag") paintDiag();
+    if (tabId === "model") paintDetail();
+    if (tabId === "perf") { paintModelSession(); syncPipeUi(); }
+    if (focusBtn && found && found.btn) found.btn.focus();
+  }
+  function finishPerfClose() {
+    document.body.classList.remove("dlg-open");
+    var ret = perfReturnEl;
+    perfReturnEl = null;
+    if (ret && typeof ret.focus === "function") {
+      try { ret.focus(); } catch (e) {}
+    }
+  }
+  function openPerfDialog(tabId, triggerEl) {
+    if (!perfDlg) return;
+    perfReturnEl = triggerEl || document.activeElement;
+    selectPerfTab(tabId || "perf", false);
+    document.body.classList.add("dlg-open");
+    if (typeof perfDlg.showModal === "function") { try { perfDlg.showModal(); } catch (e) { perfDlg.setAttribute("open", ""); } }
+    else perfDlg.setAttribute("open", "");
+    perfDlg.scrollTop = 0;
+  }
+  function closePerfDialog() {
+    if (!perfDlg) return;
+    if (typeof perfDlg.close === "function" && perfDlg.open) {
+      perfDlg.close();
+    } else {
+      perfDlg.removeAttribute("open");
+      finishPerfClose();
+    }
+  }
+  if (perfDlg) {
+    perfTabs.forEach(function (t, idx) {
+      if (!t.btn) return;
+      t.btn.onclick = function () { selectPerfTab(t.id, false); };
+      t.btn.addEventListener("keydown", function (ev) {
+        if (ev.key === "ArrowRight") { ev.preventDefault(); selectPerfTab(perfTabs[(idx + 1) % perfTabs.length].id, true); }
+        else if (ev.key === "ArrowLeft") { ev.preventDefault(); selectPerfTab(perfTabs[(idx + perfTabs.length - 1) % perfTabs.length].id, true); }
+        else if (ev.key === "Home") { ev.preventDefault(); selectPerfTab(perfTabs[0].id, true); }
+        else if (ev.key === "End") { ev.preventDefault(); selectPerfTab(perfTabs[perfTabs.length - 1].id, true); }
+      });
+    });
+    if ($("navPerf")) $("navPerf").onclick = function () { openPerfDialog("perf", $("navPerf")); };
+    if ($("openPerfTab")) $("openPerfTab").onclick = function () { openPerfDialog("perf", $("openPerfTab")); };
+    if ($("openModelTab")) $("openModelTab").onclick = function () { openPerfDialog("model", $("openModelTab")); };
+    if ($("openDiagTab")) $("openDiagTab").onclick = function () { openPerfDialog("diag", $("openDiagTab")); };
+    if ($("perfClose")) $("perfClose").onclick = closePerfDialog;
+    perfDlg.addEventListener("close", finishPerfClose);
+    perfDlg.addEventListener("cancel", function (ev) { ev.preventDefault(); closePerfDialog(); });
+    perfDlg.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { ev.preventDefault(); closePerfDialog(); } });
+    perfDlg.addEventListener("click", function (ev) { if (ev.target === perfDlg) closePerfDialog(); });
+  }
+
   $("storagePersist").onclick = async function () {
     var m = $("storageMsg");
     try {
@@ -5753,7 +5889,15 @@ player.addEventListener("ended", function () {
 /* A/B asli vs vokal pada garis waktu berkas yang sama. */
 function abAvailable() { return !!(source && source.file && pieces.length); }
 function ensureOrigUrl() {
-  if (abOrigFile !== source.file) { if (abOrigUrl) URL.revokeObjectURL(abOrigUrl); abOrigFile = source.file; abOrigUrl = URL.createObjectURL(source.file); }
+  if (abOrigFile !== source.file) {
+    if (abOrigUrl) URL.revokeObjectURL(abOrigUrl);
+    abOrigFile = source.file;
+    var srcBlob = source.file;
+    if (srcBlob && !srcBlob.type && /\.flac$/i.test(String(srcBlob.name || ""))) {
+      srcBlob = new Blob([srcBlob], { type: "audio/flac" });
+    }
+    abOrigUrl = URL.createObjectURL(srcBlob);
+  }
   return abOrigUrl;
 }
 function currentAbs() { return abMode === "orig" ? player.currentTime : VPC.absoluteTime(pieces[curRecIdx], player.currentTime); }
@@ -5795,7 +5939,7 @@ async function abSwitch(to) {
     if (to === "orig") {
       abMode = "orig";
       player.src = ensureOrigUrl();
-      abOrigErrHandler = function () { setErr(new Error("Browser tidak bisa memutar berkas asli ini langsung. Coba format MP3, M4A, atau WAV.")); };
+      abOrigErrHandler = function () { setErr(new Error("Browser tidak bisa memutar berkas asli ini langsung. Coba format MP3, M4A, WAV, atau FLAC.")); };
       player.addEventListener("error", abOrigErrHandler, { once: true });
       player.load();
       seekWhenReady(abs, true);
