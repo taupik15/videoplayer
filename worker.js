@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1029");
+importScripts("dsp.js?v=1030");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -78,6 +78,7 @@ self.onmessage = function (ev) {
   else if (m.op === "load") job = onLoad(m);
   else if (m.op === "runRange") job = onRunRange(m);
   else if (m.op === "inferSp") job = onInferSp(m);
+  else if (m.op === "warmSp") job = onWarmSp();
   else if (m.op === "release") job = onRelease();
   else return;
   Promise.resolve(job).catch(fail);
@@ -265,7 +266,7 @@ async function onRunRange(m) {
   }, [out.l.buffer, out.r.buffer]);
 }
 
-/* Pipeline DSP-GPU (10.20.0): hanya inferensi Spleeter (vokal lalu pembanding, urutan dan masukan sama seperti runSpleeterInner).
+/* Pipeline DSP-GPU (10.20.1): hanya inferensi Spleeter (vokal lalu pembanding, urutan dan masukan sama seperti runSpleeterInner).
    STFT dan masker+ISTFT dikerjakan di dsp-worker.js. Keluaran model disalin (slice) sebelum dipindah ke halaman:
    buffer ORT tidak boleh ditransfer karena pada backend WASM ia bisa berupa memori heap WASM. */
 async function onInferSp(m) {
@@ -315,6 +316,34 @@ async function onInferSp(m) {
     peakBytes: modelBytes + mag.byteLength + vOut.byteLength + gOut.byteLength,
     backend: currentBackend, v: vOut, g: gOut
   }, [vOut.buffer, gOut.buffer]);
+}
+
+/* Pemanasan WebGPU (10.20.1): satu inferensi masukan nol pada bentuk jendela penuh ([2, 2, 512, 1024]) untuk model vokal
+   dan pembanding, supaya kompilasi shader terjadi saat persiapan, bukan di proses pertama. Hasil dibuang; tidak ada keadaan
+   yang berubah. Kegagalan tidak fatal: dilaporkan lewat note dan sesi tetap dipakai. */
+async function onWarmSp() {
+  var t0 = performance.now(), note = "";
+  if (kind !== "spleeter" || currentBackend !== "webgpu" || sessions.length < 2) {
+    self.postMessage({ op: "warmed", ms: 0, skipped: true, note: "" });
+    return;
+  }
+  currentStage = "pemanasan sesi WebGPU";
+  var shape = [2, 2, 512, 1024];
+  for (var i = 0; i < sessions.length; i++) {
+    var sess = sessions[i].session, input = null, res = null, outT = null;
+    try {
+      input = new ort.Tensor("float32", new Float32Array(2 * 2 * 512 * 1024), shape);
+      res = await sess.run({ [sess.inputNames[0]]: input });
+      outT = res[sess.outputNames[0]];
+      if (outT) { var warmData = outT.data; warmData = null; }
+    } catch (e) {
+      note = "Pemanasan gagal (" + ((e && e.message) || e) + "); sesi tetap dipakai.";
+    } finally {
+      try { if (outT) outT.dispose(); } catch (e5) {}
+      outT = null; res = null; input = null;
+    }
+  }
+  self.postMessage({ op: "warmed", ms: performance.now() - t0, skipped: false, note: note });
 }
 
 async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {

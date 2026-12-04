@@ -1,4 +1,4 @@
-/* spleeter-stages.js (pipeline DSP-GPU, 10.20.0)
+/* spleeter-stages.js (pipeline DSP-GPU, 10.20.1)
    Tahap CPU Spleeter yang dipisah dari runSpleeterInner di worker.js, rumusnya disalin apa adanya:
    analyze    = STFT kiri/kanan + magnitudo [2, splits, 512, 1024]
    synthesize = masker dari keluaran model vokal dan pembanding + ISTFT
