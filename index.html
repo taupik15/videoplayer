@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f8f5ed">
-<meta name="color-scheme" content="light dark">
-<script src="theme.js?v=1023"></script>
+<meta name="theme-color" content="#f7f3eb">
+<meta name="color-scheme" content="light">
+<script src="theme.js?v=1034"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.20.4 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.21.0 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1033";
+var ASSET_V = "1034";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -78,81 +78,81 @@ var ASSET_V = "1033";
 <style>
 :root{
   color-scheme:light;
-  --page:#f8f5ed;
-  --surface:#fffdf8;
-  --surface-soft:#f3eee4;
-  --ink:#302c25;
-  --muted:#6f685c;
-  --line:#e8e1d5;
-  --line-strong:#d9cdbb;
-  --line-active:#cbbba4;
-  --accent:#806b4d;
-  --accent-hover:#6e5b40;
-  --accent-soft:#eee6d9;
-  --on-accent:#fffdf8;
-  --danger:#963d36;
-  --warning:#88601d;
-  --success:#496b4e;
-  --ring:rgba(128,107,77,.24);
-  --focus:#6e5b40;
-  --nav-bg:rgba(255,253,248,.94);
-  --bar-bg:rgba(255,253,248,.96);
-  --shadow-1:rgba(62,51,35,.035);
-  --shadow-2:rgba(62,51,35,.07);
-  --shadow-3:rgba(62,51,35,.08);
+  --page:#f7f3eb;
+  --surface:#fffdf9;
+  --surface-soft:#f1ebe0;
+  --ink:#24201a;
+  --muted:#655e53;
+  --line:#e6dfd2;
+  --line-strong:#d3c7b4;
+  --line-active:#bda98d;
+  --accent:#7a6142;
+  --accent-hover:#654f34;
+  --accent-soft:#ede5d8;
+  --on-accent:#fffdf9;
+  --danger:#a2322b;
+  --warning:#875d15;
+  --success:#386641;
+  --ring:rgba(122,97,66,.22);
+  --focus:#654f34;
+  --nav-bg:rgba(255,253,249,.93);
+  --bar-bg:rgba(255,253,249,.96);
+  --shadow-1:rgba(52,41,26,.04);
+  --shadow-2:rgba(52,41,26,.08);
+  --shadow-3:rgba(52,41,26,.09);
 }
-/* Tema gelap (Fase F). Dua blok di bawah harus identik (diperiksa tes): satu untuk mode Otomatis, satu untuk pilihan manual. */
+/* Tema gelap AMOLED hitam pekat (v10.21.0). Dua blok di bawah identik: satu untuk mode Ikuti sistem, satu untuk pilihan manual. */
 @media(prefers-color-scheme:dark){
 :root:not([data-theme="light"]){
   color-scheme:dark;
-  --page:#1a1713;
-  --surface:#231f19;
-  --surface-soft:#2c2720;
-  --ink:#ece6da;
-  --muted:#aaa291;
-  --line:#3b352a;
-  --line-strong:#4a4235;
-  --line-active:#54493a;
-  --accent:#c9a877;
-  --accent-hover:#d8bb8c;
-  --accent-soft:#3a3225;
-  --on-accent:#1a1713;
-  --danger:#f0958c;
-  --warning:#e3b563;
-  --success:#98c79e;
-  --ring:rgba(201,168,119,.35);
-  --focus:#e0c08e;
-  --nav-bg:rgba(35,31,25,.94);
-  --bar-bg:rgba(35,31,25,.96);
-  --shadow-1:rgba(0,0,0,.25);
-  --shadow-2:rgba(0,0,0,.35);
-  --shadow-3:rgba(0,0,0,.4);
+  --page:#000000;
+  --surface:#0b0b0d;
+  --surface-soft:#141417;
+  --ink:#f4f1ea;
+  --muted:#9e9a92;
+  --line:#202024;
+  --line-strong:#323238;
+  --line-active:#5a4b35;
+  --accent:#d4b078;
+  --accent-hover:#e3c38f;
+  --accent-soft:#1f1a12;
+  --on-accent:#090806;
+  --danger:#ff7b72;
+  --warning:#f0b95b;
+  --success:#7ee08f;
+  --ring:rgba(212,176,120,.32);
+  --focus:#e6c690;
+  --nav-bg:rgba(0,0,0,.92);
+  --bar-bg:rgba(0,0,0,.95);
+  --shadow-1:rgba(0,0,0,.6);
+  --shadow-2:rgba(0,0,0,.78);
+  --shadow-3:rgba(0,0,0,.85);
 }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --page:#1a1713;
-  --surface:#231f19;
-  --surface-soft:#2c2720;
-  --ink:#ece6da;
-  --muted:#aaa291;
-  --line:#3b352a;
-  --line-strong:#4a4235;
-  --line-active:#54493a;
-  --accent:#c9a877;
-  --accent-hover:#d8bb8c;
-  --accent-soft:#3a3225;
-  --on-accent:#1a1713;
-  --danger:#f0958c;
-  --warning:#e3b563;
-  --success:#98c79e;
-  --ring:rgba(201,168,119,.35);
-  --focus:#e0c08e;
-  --nav-bg:rgba(35,31,25,.94);
-  --bar-bg:rgba(35,31,25,.96);
-  --shadow-1:rgba(0,0,0,.25);
-  --shadow-2:rgba(0,0,0,.35);
-  --shadow-3:rgba(0,0,0,.4);
+  --page:#000000;
+  --surface:#0b0b0d;
+  --surface-soft:#141417;
+  --ink:#f4f1ea;
+  --muted:#9e9a92;
+  --line:#202024;
+  --line-strong:#323238;
+  --line-active:#5a4b35;
+  --accent:#d4b078;
+  --accent-hover:#e3c38f;
+  --accent-soft:#1f1a12;
+  --on-accent:#090806;
+  --danger:#ff7b72;
+  --warning:#f0b95b;
+  --success:#7ee08f;
+  --ring:rgba(212,176,120,.32);
+  --focus:#e6c690;
+  --nav-bg:rgba(0,0,0,.92);
+  --bar-bg:rgba(0,0,0,.95);
+  --shadow-1:rgba(0,0,0,.6);
+  --shadow-2:rgba(0,0,0,.78);
+  --shadow-3:rgba(0,0,0,.85);
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -384,6 +384,86 @@ label>*{min-width:0}
 .rate-row select{width:auto;min-height:44px}
 .preset-row button[aria-pressed="true"]{font-weight:700;border-width:2px}
 #batchSummary{white-space:pre-line;overflow-wrap:anywhere}
+/* ===== v10.21.0: Desain minimalis, tab sumber, pengaturan lanjutan, & optimasi mobile/landscape ===== */
+.card{border-radius:16px;padding:18px}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-head h2{margin:0}
+.src-tabs{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+  padding:4px;margin-bottom:14px;border-radius:13px;
+  background:var(--surface-soft);border:1px solid var(--line);
+}
+button.src-tab{
+  min-width:0;min-height:42px;padding:8px 8px;border-radius:10px;
+  border:1px solid transparent;background:transparent;color:var(--muted);
+  font-size:.86rem;font-weight:680;line-height:1.15;box-shadow:none;
+}
+button.src-tab:hover:not(:disabled){background:var(--accent-soft);color:var(--ink)}
+button.src-tab[aria-selected="true"]{
+  background:var(--surface);color:var(--ink);border-color:var(--line-strong);
+  box-shadow:0 1px 4px var(--shadow-1);
+}
+.src-panel{display:grid;gap:8px;min-width:0}
+.src-panel[hidden]{display:none!important}
+.file-drop-box{
+  display:grid;gap:8px;padding:14px;border-radius:13px;
+  border:1.5px dashed var(--line-strong);background:var(--surface-soft);
+  text-align:center;justify-items:center;
+}
+.file-drop-box .filebtn{min-width:200px}
+.primary-actions{display:grid;gap:8px;margin-top:14px}
+button.primary-cta{
+  width:100%;min-height:50px;padding:12px 18px;border-radius:13px;
+  font-size:.96rem;font-weight:720;letter-spacing:-.01em;
+}
+.secondary-actions{display:flex;flex-wrap:wrap;gap:8px}
+.secondary-actions>button{flex:1 1 130px;min-width:0}
+.status-inline{
+  margin-top:14px;padding:12px 14px;border-radius:13px;
+  background:var(--surface-soft);border:1px solid var(--line);
+  display:grid;gap:7px;
+}
+.status-inline details{margin-top:4px;padding-top:6px}
+.adv-panel{
+  margin-top:14px;padding:2px 12px 4px;border-radius:13px;
+  border:1px solid var(--line);background:var(--surface-soft);
+}
+.adv-panel[open]{padding-bottom:14px}
+.adv-panel>summary{color:var(--ink);font-size:.88rem;font-weight:700;padding:10px 0}
+.adv-body{display:grid;gap:10px;padding-top:4px}
+.adv-divider{height:1px;background:var(--line);margin:4px 0}
+.section-sub{margin-top:-6px;margin-bottom:10px}
+#errHint:not(:empty){
+  padding:8px 12px;border-radius:10px;background:var(--surface-soft);
+  border:1px solid var(--line);color:var(--ink);font-size:.84rem;
+}
+dialog.guide{border-radius:18px}
+dialog.guide::backdrop{background:rgba(0,0,0,.62)}
+.guide-head{padding:14px 16px}
+.guide-body{padding:8px 16px 20px}
+.guide-body h3{color:var(--ink)}
+.history-row:first-child{border-top:0;padding-top:4px}
+.batch-item:first-child{border-top:0;padding-top:4px}
+@media(max-width:520px){
+  .card{padding:15px;border-radius:15px}
+  button.src-tab{font-size:.82rem;padding:8px 4px}
+  .file-drop-box .filebtn{width:100%;min-width:0}
+  .secondary-actions>button{flex:1 1 calc(50% - 4px)}
+}
+@media(max-width:360px){
+  button.src-tab{font-size:.77rem}
+  .secondary-actions>button{flex-basis:100%}
+}
+@media(max-height:500px) and (orientation:landscape){
+  body{padding-top:max(8px,env(safe-area-inset-top))}
+  .app-nav{top:4px;padding:3px;border-radius:12px}
+  .app-nav a.nav-tab,button.nav-tab{min-height:38px;padding:6px 8px;font-size:.82rem}
+  .action-bar{padding:6px 12px max(6px,env(safe-area-inset-bottom))}
+  button.ab-main{min-height:40px;padding:8px 14px;font-size:.85rem}
+  .ab-status{-webkit-line-clamp:1;margin-top:4px}
+  .video-preview{max-height:62vh}
+}
+
 </style>
 </head>
 <body>
@@ -408,9 +488,9 @@ label>*{min-width:0}
 </nav>
 <section id="vocalView" class="app-view" aria-labelledby="vocalHeading" tabindex="-1">
 <header class="hero">
-<p class="hero-kicker">Studio audio · VideoPlayer</p>
+<p class="hero-kicker">Studio Audio · VideoPlayer</p>
 <h1 id="vocalHeading">Vocal Remover</h1>
-<p class="sub">Pisahkan vokal dari audio atau video, dengarkan hasilnya, lalu simpan audio atau gantikan suara pada video sumber.</p>
+<p class="sub">Pisahkan vokal dari audio atau video langsung di perangkat Anda, lalu putar atau ekspor hasilnya.</p>
 </header>
 <ol class="steps" id="steps" aria-label="Alur kerja" role="list">
 <li data-step="source" data-state="current" aria-current="step"><span class="step-dot" aria-hidden="true">1</span><span>Sumber</span></li>
@@ -419,28 +499,39 @@ label>*{min-width:0}
 <li data-step="export" data-state="todo"><span class="step-dot" aria-hidden="true">4</span><span>Ekspor</span></li>
 </ol>
 <p id="iso" class="sub"></p>
-<div class="card">
-<h2>Audio sumber</h2>
-<div class="row">
-<label class="filebtn" for="file">Pilih audio / video</label>
+
+<section class="card" id="sourceCard" aria-labelledby="sourceHeading">
+<div class="card-head">
+<h2 id="sourceHeading">1. Pilih sumber audio</h2>
+</div>
+<div class="src-tabs" role="tablist" aria-label="Jenis sumber audio">
+<button id="srcTabLocal" class="src-tab" type="button" role="tab" aria-selected="true" aria-controls="srcPanelLocal" data-src-tab="local">File Lokal</button>
+<button id="srcTabLink" class="src-tab" type="button" role="tab" aria-selected="false" aria-controls="petikCard" data-src-tab="link">Dari Tautan</button>
+<button id="srcTabBatch" class="src-tab" type="button" role="tab" aria-selected="false" aria-controls="batchCard" data-src-tab="batch">Batch</button>
+</div>
+
+<div id="srcPanelLocal" class="src-panel" role="tabpanel" aria-labelledby="srcTabLocal">
+<div class="file-drop-box">
+<label class="filebtn" for="file">Pilih file audio / video</label>
 <input id="file" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v">
+<p id="info" class="sub">Belum ada berkas dipilih. Mendukung MP4, MOV, M4A, MP3, WAV, dan AAC.</p>
 </div>
-<p id="info" class="sub" style="margin-top:8px">Belum ada berkas. Audio dari MP4/MOV dibaca langsung; format lain mengikuti batas ukuran dan durasi perangkat.</p>
 </div>
-<section class="card" id="petikCard" aria-labelledby="petikHeading">
-<h2 id="petikHeading">Impor audio dari tautan</h2>
-<p class="sub">Tempel tautan video publik untuk melihat preview dan mengambil audio saja.</p>
-<details class="adv"><summary>Batasan tautan</summary><p class="sub" style="margin-top:6px">Video penuh baru diambil setelah tombol Unduh Video ditekan. Tautan privat atau yang memerlukan login tidak didukung.</p></details>
-<label for="petikUrl" style="margin-top:10px">Link video</label>
+
+<div id="petikCard" class="src-panel" role="tabpanel" aria-labelledby="srcTabLink" hidden>
+<h3 id="petikHeading" class="sr-only">Impor audio dari tautan</h3>
+<p class="sub">Tempel tautan video publik untuk melihat pratinjau dan mengambil audionya saja.</p>
+<label for="petikUrl">Tautan video publik</label>
 <input id="petikUrl" class="petik-url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://…">
-<div class="petik-actions" style="margin-top:9px">
+<div class="petik-actions">
 <button id="petikPaste" type="button" class="ghost">Tempel link</button>
 <button id="petikClear" type="button" class="ghost" disabled>Hapus</button>
 <button id="petikInspect" type="button">Periksa link</button>
 <button id="petikCancel" type="button" class="ghost" hidden>Batalkan</button>
 </div>
-<p id="petikStatus" class="sub" style="margin-top:9px" role="status" aria-live="polite">Mendukung tautan video publik dari platform yang tersedia di Petik.</p>
+<p id="petikStatus" class="sub" role="status" aria-live="polite">Mendukung tautan publik dari platform yang tersedia di Petik.</p>
 <p id="petikError" role="alert" aria-live="assertive"></p>
+<details class="adv"><summary>Catatan batasan tautan</summary><p class="sub" style="margin-top:6px">Video penuh baru diambil setelah tombol Unduh Video ditekan. Tautan privat atau yang memerlukan login tidak didukung.</p></details>
 <div id="petikPreview" class="petik-preview" hidden>
 <div>
 <strong id="petikTitle"></strong>
@@ -451,52 +542,79 @@ label>*{min-width:0}
 <p id="petikPreviewNote" class="sub"></p>
 <button id="petikImport" type="button" disabled>Ekstrak Audio</button>
 </div>
-</section>
-<details class="card disclosure-card" id="batchCard">
-<summary>Antrean batch <span class="sub">Proses beberapa file sekaligus</span></summary>
-<div class="disclosure-content">
-<p class="sub">Tambahkan beberapa berkas. Model dimuat satu kali dan file diproses berurutan; ZIP hanya berisi hasil vokal.</p>
-<label class="filebtn" for="batchFiles" style="margin-top:8px">Tambah beberapa file</label>
+</div>
+
+<div id="batchCard" class="src-panel" role="tabpanel" aria-labelledby="srcTabBatch" hidden>
+<p class="sub">Proses banyak file sekaligus secara berurutan. Model cukup dimuat satu kali; hasil dikemas dalam satu file ZIP vokal.</p>
+<div class="row">
+<label class="filebtn" for="batchFiles">Tambah beberapa file</label>
 <input id="batchFiles" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v" multiple>
+</div>
 <div id="batchList" class="sub"><p>Belum ada file dalam antrean.</p></div>
-<div class="row" style="margin-top:10px">
+<div class="row" style="margin-top:6px">
 <button id="batchStart" type="button" disabled>Proses antrean + ZIP</button>
 <button id="batchPause" type="button" class="ghost" disabled>Jeda setelah file ini</button>
 <button id="batchStop" type="button" class="ghost" disabled>Berhenti batch</button>
 <button id="batchClear" type="button" class="ghost" disabled>Hapus antrean</button>
 </div>
-<p id="batchStatus" class="sub" style="margin-top:8px"></p>
-<p id="batchEta" class="sub timing" style="margin-top:6px"></p>
-<p id="batchTiming" class="sub timing" style="margin-top:6px" aria-live="polite"></p>
-<p id="batchSummary" class="sub" style="margin-top:6px" role="status"></p>
-<div class="row" style="margin-top:6px"><button id="batchRedownload" type="button" class="ghost" disabled>Unduh ulang ZIP terakhir</button></div>
+<p id="batchStatus" class="sub"></p>
+<p id="batchEta" class="sub timing"></p>
+<p id="batchTiming" class="sub timing" aria-live="polite"></p>
+<p id="batchSummary" class="sub" role="status"></p>
+<div class="row"><button id="batchRedownload" type="button" class="ghost" disabled>Unduh ulang ZIP terakhir</button></div>
 </div>
-</details>
-<div class="card">
-<h2>Pengaturan proses</h2>
-<div id="presetRow" class="row preset-row" role="group" aria-label="Preset pengaturan"></div>
+</section>
+
+<section class="card" id="processCard" aria-labelledby="processHeading">
+<div class="card-head">
+<h2 id="processHeading">2. Pisahkan vokal</h2>
+</div>
+<div id="presetRow" class="row preset-row" role="group" aria-label="Preset pengaturan cepat"></div>
 <p id="presetNote" class="sub" role="status" aria-live="polite" style="margin-top:6px"></p>
-<label>Model
+<label style="margin-top:12px">Model pemisah vokal
 <select id="model"></select>
 </label>
-<label style="margin-top:8px">Thread WASM
-<select id="threads"></select>
-<p id="threadNote" class="sub" style="margin-top:4px"></p>
-</label>
+<p id="etaNote" class="sub" role="status" aria-live="polite" style="margin-top:6px"></p>
+
+<div class="primary-actions">
+<button id="go" type="button" class="primary-cta" disabled>Mulai Pisahkan Vokal</button>
+<div class="secondary-actions">
+<button id="resume" type="button" class="ghost" hidden>Lanjutkan dari bagian terakhir</button>
+<button id="stop" type="button" class="ghost" disabled>Berhenti</button>
+</div>
+</div>
+
+<div class="status-inline status-panel" id="statusPanel" aria-label="Status proses">
+<div class="bar" id="barWrap" role="progressbar" aria-label="Kemajuan proses" aria-valuemin="0" aria-valuemax="100"><b id="bar"></b></div>
+<p id="st" class="sub" role="status" aria-live="polite">Pilih file audio atau video dulu.</p>
+<details class="adv" id="statusDetails"><summary>Detail waktu dan puncak audio</summary>
+<p id="processTime" class="sub timing" aria-live="polite">Waktu pemrosesan vokal akan ditampilkan setelah proses selesai.</p>
+<p id="peakNote" class="sub" aria-live="polite"></p>
+</details>
+</div>
+
+<details class="adv adv-panel" id="advProcess">
+<summary>Pengaturan lanjutan &amp; performa</summary>
+<div class="adv-body">
 <div class="gpu-row">
-<div class="gpu-head"><label for="webgpu">WebGPU (percepat inferensi)</label>
+<div class="gpu-head"><label for="webgpu">WebGPU (percepat dengan GPU)</label>
 <input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
 <p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
 </div>
 <div class="gpu-row">
-<div class="gpu-head"><label for="spPipe">Tumpang tindih DSP–GPU (hanya Spleeter + WebGPU)</label>
+<div class="gpu-head"><label for="spPipe">Mode cepat paralel DSP–GPU (Spleeter + WebGPU)</label>
 <input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
-<p id="spPipeNote" class="sub">Nyala bawaan; matikan bila tab sering mati. Menjalankan STFT dan ISTFT di dua Worker terpisah saat GPU menginferensi jendela berikutnya. Memakai memori lebih besar; hasil audio tidak berubah.</p>
-<label for="spDepth" style="margin-top:6px">Kedalaman pipeline
+<p id="spPipeNote" class="sub">Nyala bawaan; matikan bila tab sering mati. Menjalankan STFT dan ISTFT di dua Worker persisten saat GPU memproses jendela berikutnya. Kualitas audio tetap sama.</p>
+<label for="spDepth" style="margin-top:6px">Buffer paralel (kedalaman pipeline)
 <select id="spDepth"><option value="3" selected>3 jendela (cepat, bawaan)</option><option value="2">2 jendela (hemat memori)</option></select></label>
-<p id="spDepthNote" class="sub">Pilih 2 jendela bila tab mati di lagu panjang. Hasil audio sama; sedikit lebih lambat.</p>
+<p id="spDepthNote" class="sub">Pilih 2 jendela bila tab mati di file sangat panjang. Hasil audio sama.</p>
 </div>
-<label style="margin-top:8px">Panjang segmen pemrosesan (hasil vokal disimpan per bagian)
+<div class="adv-divider"></div>
+<label>Jumlah thread CPU (WASM)
+<select id="threads"></select>
+<p id="threadNote" class="sub" style="margin-top:4px"></p>
+</label>
+<label>Potong hasil per bagian
 <select id="pcsel">
 <option value="0.5">30 detik</option>
 <option value="1">1 menit</option>
@@ -508,32 +626,24 @@ label>*{min-width:0}
 <option value="0">Tanpa pecah (satu hasil utuh)</option>
 </select>
 </label>
-<label id="pccustomWrap" style="margin-top:8px" hidden>Menit per segmen pemrosesan (0,5 sampai 15)
+<label id="pccustomWrap" hidden>Menit per bagian (0,5 sampai 15)
 <input id="pccustom" type="number" min="0.5" max="15" step="0.5" value="3" inputmode="decimal">
 </label>
-<p id="pcnote" class="sub" style="margin-top:6px"></p>
-<p id="etaNote" class="sub" role="status" aria-live="polite"></p>
-<details class="adv"><summary>Detail teknis model</summary><p id="detail" class="sub" style="margin-top:6px"></p></details>
-<div class="row" style="margin-top:10px">
-<button id="prep" type="button" disabled>Siapkan model</button>
-<button id="go" type="button" disabled>Proses semua</button>
-<button id="resume" type="button" class="ghost" hidden>Lanjutkan dari bagian terakhir</button>
-<button id="stop" type="button" class="ghost" disabled>Berhenti</button>
+<p id="pcnote" class="sub"></p>
+<div class="adv-divider"></div>
+<p class="sub">Kontrol sesi model manual (opsional — model juga disiapkan otomatis saat menekan Mulai Pisahkan Vokal):</p>
+<div class="row">
+<button id="prep" type="button" class="ghost" disabled>Siapkan model</button>
 <button id="drop" type="button" class="ghost" disabled>Lepas model</button>
 </div>
-<details class="adv"><summary>Diagnostik runtime (thread, memori, kecepatan)</summary><pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre>
-<button id="diagCopy" type="button" class="ghost">Salin laporan diagnostik</button>
+<details class="adv"><summary>Detail teknis model</summary><p id="detail" class="sub" style="margin-top:6px"></p></details>
+<details class="adv"><summary>Diagnostik runtime &amp; uji banding</summary><pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre>
+<button id="diagCopy" type="button" class="ghost" style="margin-top:8px">Salin laporan diagnostik</button>
 <div class="gpu-bench">
 <button id="gpuBench" type="button" class="ghost" disabled>Uji banding WASM dan WebGPU (15 detik)</button>
 <pre id="gpuBenchOut" class="diag" tabindex="0" aria-live="polite">Menjalankan 15 detik dari tengah berkas yang dipilih, dengan WASM lalu WebGPU, dan membandingkan waktu serta kemiripan hasil. Model dimuat ulang setelah uji.</pre>
 </div></details>
 </div>
-<section class="card status-panel" id="statusPanel" aria-label="Status proses">
-<div class="bar" id="barWrap" role="progressbar" aria-label="Kemajuan proses" aria-valuemin="0" aria-valuemax="100"><b id="bar"></b></div>
-<p id="st" class="sub" role="status" aria-live="polite">Pilih berkas dulu.</p>
-<details class="adv" id="statusDetails"><summary>Detail waktu dan puncak audio</summary>
-<p id="processTime" class="sub timing" aria-live="polite">Waktu pemrosesan vokal akan ditampilkan setelah proses selesai.</p>
-<p id="peakNote" class="sub" aria-live="polite"></p>
 </details>
 </section>
 <p id="warn" role="status" aria-live="polite"></p>
@@ -695,7 +805,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.20.4</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.21.0</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -715,10 +825,10 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <div class="guide-body">
 <h3>Cara pakai</h3>
 <ol>
-<li>Pilih berkas audio/video, atau tempel tautan video publik lalu Periksa link dan Ekstrak Audio.</li>
-<li>Atur model, thread, dan panjang segmen di Pengaturan proses bila perlu.</li>
-<li>Tekan Proses semua. Tombol yang sama ada di bar bawah layar.</li>
-<li>Dengarkan hasil vokal per bagian, gabungkan WAV, lalu ekspor audio atau simpan vokal ke video.</li>
+<li>Pilih sumber di tab <strong>File Lokal</strong>, <strong>Dari Tautan</strong>, atau <strong>Batch</strong>.</li>
+<li>Pilih preset atau model pemisah vokal (pengaturan teknis WebGPU, pipeline, dan thread ada di <strong>Pengaturan lanjutan &amp; performa</strong>).</li>
+<li>Tekan <strong>Mulai Pisahkan Vokal</strong>. Tombol aksi cepat juga tersedia di bar bawah layar.</li>
+<li>Putar hasil vokal, bandingkan dengan audio asli (A/B), lalu ekspor audio atau simpan vokal ke video.</li>
 </ol>
 <h3>Batas ukuran</h3>
 <p>Audio dari MP4/MOV dibaca langsung. Format lain mengikuti batas ukuran dan durasi perangkat. Hasil disimpan per bagian untuk membatasi pemakaian memori; "Tanpa pecah" memakai memori lebih besar.</p>
@@ -729,7 +839,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <li>Bila proses terhenti, gunakan Lanjutkan dari bagian terakhir.</li>
 </ul>
 <h3>Tampilan</h3>
-<p>Tema (Terang, Gelap, atau Otomatis), layar, notifikasi, penyimpanan, dan reset pengaturan ada di ikon roda gigi di bar atas. Halaman Petik Downloader tetap memakai tema terang.</p>
+<p>Tema (Terang Light Cream sebagai bawaan, Gelap AMOLED hitam pekat, atau Ikuti sistem), penahan layar, notifikasi, penyimpanan, dan reset pengaturan tersedia di ikon roda gigi di pojok kanan atas. Halaman Petik Downloader tetap memakai tema terang.</p>
 <h3>Offline</h3>
 <p>Setelah dibuka sekali dengan internet, aplikasi dan runtime ONNX (folder ort/) tersimpan di perangkat, dan model tersimpan setelah pertama diunduh. Berkas runtime WASM dan WebGPU yang besar tersimpan saat pertama kali dipakai, jadi jalankan tiap mode sekali dengan internet. Ekspor MP3 masih memuat lamejs dari internet kecuali berkas lib/lame.min.js ditambahkan. Di iPhone, Safari bisa menghapus data situs yang lama tidak dibuka; menambahkan ke Layar Utama membantu menjaganya.</p>
 <h3>WebGPU</h3>
@@ -737,7 +847,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.20.4.</p>
+<p id="guideVersion">VideoPlayer versi 10.21.0.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -746,7 +856,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <div class="guide-body set-body">
 <section class="set-group" aria-labelledby="setTampilan">
 <h3 id="setTampilan">Tampilan</h3>
-<div class="set-row"><label for="themePref">Tema</label><select id="themePref" aria-describedby="themeNote"><option value="auto">Otomatis (ikuti perangkat)</option><option value="light">Terang</option><option value="dark">Gelap</option></select></div>
+<div class="set-row"><label for="themePref">Tema</label><select id="themePref" aria-describedby="themeNote"><option value="light">Terang (Light Cream · bawaan)</option><option value="dark">Gelap (AMOLED)</option><option value="auto">Ikuti sistem perangkat</option></select></div>
 <p id="themeNote" class="sub" role="status" aria-live="polite"></p>
 </section>
 <section class="set-group" aria-labelledby="setLayar">
@@ -959,7 +1069,20 @@ function elapsedLabel(ms) {
   var whole = Math.round(sec), h = Math.floor(whole / 3600), m = Math.floor((whole % 3600) / 60), r = whole % 60;
   return (h ? h + " jam " : "") + (m ? m + " menit " : "") + r + " detik";
 }
-function setStatus(t) { $("st").textContent = t; }
+var uiSyncQueued = false;
+function scheduleUiSync() {
+  if (uiSyncQueued) return;
+  uiSyncQueued = true;
+  var run = function () {
+    uiSyncQueued = false;
+    if (typeof updateFlowUi === "function") updateFlowUi();
+    if (typeof phaseDTick === "function") phaseDTick();
+    if (typeof syncAuxUi === "function") syncAuxUi();
+  };
+  if (typeof requestAnimationFrame === "function" && !document.hidden) requestAnimationFrame(run);
+  else setTimeout(run, 0);
+}
+function setStatus(t) { $("st").textContent = t; scheduleUiSync(); }
 function setBar(p) {
   $("bar").style.width = (p == null ? "0" : Math.max(0, Math.min(1, p)) * 100) + "%";
   var wrap = $("barWrap");
@@ -971,11 +1094,13 @@ function setBar(p) {
       wrap.setAttribute("aria-valuetext", pct + " persen");
     }
   }
+  scheduleUiSync();
 }
 function setErr(e) {
   $("err").textContent = e ? ("Gagal: " + (e.message || e)) : "";
   var hint = $("errHint");
   if (hint) { var fh = e ? window.VPConvenience.friendlyHint(e.message || e) : null; hint.textContent = fh ? "Saran: " + fh.text : ""; }
+  scheduleUiSync();
 }
 function setWarn(t) { $("warn").textContent = t || ""; }
 function appendWarn(t) {
@@ -1996,7 +2121,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.20.4 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.21.0 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2307,6 +2432,8 @@ function updateBatchUi() {
   $("batchPause").textContent = batchPaused ? "Lanjut batch" : "Jeda setelah file ini";
   $("batchClear").disabled = batchBusy || !batchQueue.length;
   $("batchFiles").disabled = batchBusy || busy || linkBusy || exportBusy;
+  if (typeof syncBatchEtaTimer === "function") syncBatchEtaTimer();
+  scheduleUiSync();
 }
 
 async function makeVocalWavBlob() {
@@ -2374,8 +2501,17 @@ function batchEtaText() {
   rem = Math.max(0, rem - (e.fileStartedAt ? now - e.fileStartedAt : 0));
   return line + " · perkiraan sisa sekitar " + elapsedLabel(rem) + " (kasar, dari ukuran file).";
 }
+var batchEtaTimer = 0;
 function paintBatchEta() { if (batchBusy && batchEta) $("batchEta").textContent = batchEtaText(); }
-setInterval(paintBatchEta, 1000);
+function syncBatchEtaTimer() {
+  if (batchBusy && !batchEtaTimer) {
+    paintBatchEta();
+    batchEtaTimer = setInterval(paintBatchEta, 1000);
+  } else if (!batchBusy && batchEtaTimer) {
+    clearInterval(batchEtaTimer);
+    batchEtaTimer = 0;
+  }
+}
 $("batchStart").onclick = async function () {
   if (batchBusy || busy || linkBusy || exportBusy || !batchQueue.length) return;
   batchBusy = true; batchStop = false; batchPaused = false; updateBatchUi();
@@ -2563,6 +2699,7 @@ function updatePetikUi() {
       if ($(id)) $(id).disabled = true;
     });
   }
+  scheduleUiSync();
 }
 
 function revokePreviewUrl(url) {
@@ -4023,6 +4160,7 @@ function updateExportUi() {
   ["xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut", "xname"].forEach(function (id) { $(id).disabled = exportBusy || busy; });
   updateVideoUi();
   updatePetikUi();
+  scheduleUiSync();
 }
 function initExport() {
   var fx = $("xfmt");
@@ -4720,7 +4858,7 @@ function updateActionBar() {
   else if (!$("resume").hidden && !$("go").disabled) { mode = "resume"; label = "Lanjutkan"; }
   else if (!source) { mode = "pick"; label = "Pilih berkas"; }
   else if (isComplete()) { mode = "export"; label = "Ke Ekspor"; }
-  else { mode = "go"; label = "Proses semua"; disabled = $("go").disabled; }
+  else { mode = "go"; label = "Mulai Pisahkan Vokal"; disabled = $("go").disabled; }
   if (main.getAttribute("data-mode") !== mode) main.setAttribute("data-mode", mode);
   setIfChanged(main, "textContent", label);
   setIfChanged(main, "disabled", disabled);
@@ -4741,7 +4879,7 @@ function updateFlowUi() {
 function initFlowUi() {
   $("abMain").onclick = function () {
     var mode = this.getAttribute("data-mode");
-    if (mode === "pick") { $("file").click(); return; }
+    if (mode === "pick") { if (typeof selectSourceTab === "function") selectSourceTab("local"); $("file").click(); return; }
     if (mode === "export") { var ec = $("exportCard"); if (!ec.hidden) ec.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     var target = AB_TARGET[mode] && $(AB_TARGET[mode]);
     if (target && !target.disabled) target.click();
@@ -4844,7 +4982,8 @@ function initFlowUi() {
   };
   flowReady = true;
   updateFlowUi();
-  setInterval(function () { if (!document.hidden) updateFlowUi(); }, 400);
+  /* v10.21.0: updateFlowUi digerakkan oleh event (scheduleUiSync) tanpa polling setInterval 400 md. */
+  window.addEventListener("resize", scheduleUiSync, { passive: true });
 }
 applyPiece();
 initExport();
@@ -4886,9 +5025,9 @@ function phaseDTick() {
   paintEta();
   var w = $("wakeNote"); if (w) w.textContent = wake.note();
 }
-setInterval(phaseDTick, 1000);
+/* v10.21.0: phaseDTick digerakkan oleh perubahan status (scheduleUiSync) dan visibilitychange, tanpa polling 1 dtk saat idle. */
 document.addEventListener("visibilitychange", function () {
-  if (!document.hidden) { notifier.restoreTitle(); wake.onVisible(anyActive()); }
+  if (!document.hidden) { notifier.restoreTitle(); wake.onVisible(anyActive()); scheduleUiSync(); }
 });
 (function () {
   var cb = $("notifyDone"); if (!cb) return;
@@ -4931,12 +5070,35 @@ function sourceFilesIn(files) {
   };
   Promise.resolve(isVideoFile(f) ? prepareLocalVideo(f) : importSourceFile(f, "perangkat")).then(after, after);
 }
+var activeSrcTab = "local";
+function selectSourceTab(name) {
+  var map = { local: ["srcTabLocal", "srcPanelLocal"], link: ["srcTabLink", "petikCard"], batch: ["srcTabBatch", "batchCard"] };
+  if (!map[name]) name = "local";
+  activeSrcTab = name;
+  Object.keys(map).forEach(function (k) {
+    var tab = $(map[k][0]), panel = $(map[k][1]), on = k === name;
+    if (tab) { tab.setAttribute("aria-selected", on ? "true" : "false"); tab.tabIndex = on ? 0 : -1; }
+    if (panel) panel.hidden = !on;
+  });
+}
+["srcTabLocal", "srcTabLink", "srcTabBatch"].forEach(function (id) {
+  var btn = $(id);
+  if (!btn) return;
+  btn.onclick = function () { selectSourceTab(btn.getAttribute("data-src-tab")); };
+  btn.addEventListener("keydown", function (ev) {
+    var order = ["local", "link", "batch"], idx = order.indexOf(btn.getAttribute("data-src-tab"));
+    if (ev.key === "ArrowRight") { ev.preventDefault(); var n = order[(idx + 1) % 3]; selectSourceTab(n); $(n === "local" ? "srcTabLocal" : (n === "link" ? "srcTabLink" : "srcTabBatch")).focus(); }
+    else if (ev.key === "ArrowLeft") { ev.preventDefault(); var p = order[(idx + 2) % 3]; selectSourceTab(p); $(p === "local" ? "srcTabLocal" : (p === "link" ? "srcTabLink" : "srcTabBatch")).focus(); }
+  });
+});
+selectSourceTab("local");
+
 function batchFilesIn(files) {
   var c = VPC.classifyFiles(files);
   if (c.rejected.length) $("batchStatus").textContent = "Dilewati (bukan audio/video): " + dropNames(c.rejected);
-  if (c.accepted.length) { var b = $("batchCard"); if (b && b.tagName === "DETAILS") b.open = true; $("batchFiles").onchange({ target: { files: c.accepted, value: "" } }); }
+  if (c.accepted.length) { selectSourceTab("batch"); $("batchFiles").onchange({ target: { files: c.accepted, value: "" } }); }
 }
-wireDrop($("file").closest(".card"), sourceFilesIn);
+wireDrop($("srcPanelLocal"), sourceFilesIn);
 wireDrop($("batchCard"), batchFilesIn);
 document.addEventListener("dragover", function (e) { if (hasFiles(e)) e.preventDefault(); });
 document.addEventListener("drop", function (e) { if (hasFiles(e)) e.preventDefault(); });
@@ -4947,8 +5109,9 @@ document.addEventListener("paste", function (e) {
   if (r.files.length) { e.preventDefault(); sourceFilesIn(r.files); }
   else if (r.url && $("petikUrl") && !$("petikUrl").disabled) {
     e.preventDefault();
+    selectSourceTab("link");
     $("petikUrl").value = r.url; $("petikUrl").dispatchEvent(new Event("input", { bubbles: true })); updatePetikUi();
-    setStatus("Tautan ditempel ke kolom link. Tekan Periksa untuk melanjutkan.");
+    setStatus("Tautan ditempel ke tab Dari Tautan. Tekan Periksa link untuk melanjutkan.");
   }
 });
 
@@ -5069,13 +5232,18 @@ $("abVocal").onclick = function () { abSwitch("vocal"); };
 /* Antrean batch: unduh ulang ZIP terakhir (hanya selama halaman belum dimuat ulang). */
 var lastBatchZip = null, baseDownloadBlob = downloadBlob;
 downloadBlob = function (blob, name) {
-  if (/^VideoPlayer-Batch-/.test(String(name))) lastBatchZip = { blob: blob, name: name };
+  if (/^VideoPlayer-Batch-/.test(String(name))) { lastBatchZip = { blob: blob, name: name }; if (typeof syncAuxUi === "function") syncAuxUi(); }
   return baseDownloadBlob(blob, name);
 };
 $("batchRedownload").onclick = function () { if (lastBatchZip && !batchBusy) baseDownloadBlob(lastBatchZip.blob, lastBatchZip.name); };
-$("batchStart").addEventListener("click", function () { lastBatchZip = null; $("batchSummary").textContent = ""; });
-setInterval(function () { $("batchRedownload").disabled = batchBusy || !lastBatchZip; paintPreset(); paintAb(); }, 1000);
-paintPreset(); paintAb();
+function syncAuxUi() {
+  var br = $("batchRedownload");
+  if (br) br.disabled = batchBusy || !lastBatchZip;
+  paintPreset();
+  paintAb();
+}
+$("batchStart").addEventListener("click", function () { lastBatchZip = null; $("batchSummary").textContent = ""; syncAuxUi(); });
+syncAuxUi();
 
 /* ===== Fase F: tema dan aksesibilitas (v10.17.0). Hanya lapisan tampilan; jalur pemrosesan audio tidak diubah. ===== */
 (function () {
