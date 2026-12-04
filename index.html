@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.21.6 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.21.7 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1040";
+var ASSET_V = "1041";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -840,7 +840,7 @@ button.preset-add-btn{min-height:36px;padding:6px 11px;font-size:.8rem;border-ra
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.21.6</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.21.7</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -882,7 +882,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.21.6.</p>
+<p id="guideVersion">VideoPlayer versi 10.21.7.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -930,10 +930,10 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <script src="vp9webm.js?v=1023"></script>
 <script src="petik.js?v=1023"></script>
 <script src="mobile.js?v=1023"></script>
-<script src="convenience.js?v=1040"></script>
+<script src="convenience.js?v=1041"></script>
 <script src="pipeline.js?v=1032"></script>
 <script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1040"></script>
+<script src="firstproc.js?v=1041"></script>
 
 <script>
 (function () {
@@ -1529,7 +1529,7 @@ function findMatchingPresetId() {
 function paintPreset() {
   var row = $("presetRow"), note = $("presetNote"), prev = $("presetSpecPreview"), delBtn = $("presetDeleteBtn");
   if (!row || !note) return;
-  var locked = anyActive();
+  var locked = (typeof anyActive === "function") ? anyActive() : false;
   var matched = findMatchingPresetId();
   if (matched) activePresetId = matched;
   row.replaceChildren();
@@ -1561,7 +1561,7 @@ function paintPreset() {
   if (tBtn) tBtn.disabled = locked;
 }
 function applyCustomPreset(id) {
-  if (anyActive()) return;
+  if (typeof anyActive === "function" && anyActive()) return;
   var pr = null;
   for (var i = 0; i < customPresets.length; i++) if (customPresets[i].id === id) { pr = customPresets[i]; break; }
   if (!pr) return;
@@ -1602,7 +1602,7 @@ customPresets = readCustomPresets();
   var tBtn = $("presetToggleBtn"), box = $("presetCreator"), nameInp = $("presetName"), saveBtn = $("presetSaveBtn"), delBtn = $("presetDeleteBtn"), msg = $("presetMsg");
   if (!tBtn || !box || !saveBtn) return;
   tBtn.onclick = function () {
-    if (anyActive()) return;
+    if (typeof anyActive === "function" && anyActive()) return;
     var nextOpen = !!box.hidden;
     box.hidden = !nextOpen;
     tBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
@@ -1614,7 +1614,7 @@ customPresets = readCustomPresets();
     }
   };
   saveBtn.onclick = function () {
-    if (anyActive()) return;
+    if (typeof anyActive === "function" && anyActive()) return;
     var snap = currentConfigSnapshot();
     var nm = (nameInp && nameInp.value ? nameInp.value.trim() : "") || describeConfig(snap).slice(0, 28);
     var existingIdx = -1;
@@ -1634,7 +1634,7 @@ customPresets = readCustomPresets();
     paintPreset();
   };
   if (delBtn) delBtn.onclick = function () {
-    if (anyActive() || !activePresetId) return;
+    if ((typeof anyActive === "function" && anyActive()) || !activePresetId) return;
     var kept = [], removed = null;
     for (var i = 0; i < customPresets.length; i++) {
       if (customPresets[i].id === activePresetId) removed = customPresets[i];
@@ -1648,7 +1648,7 @@ customPresets = readCustomPresets();
   };
 })();
 
-paintPreset();
+try { paintPreset(); } catch (e) {}
 paintIso();
 paintDetail();
 renderList();
@@ -2416,7 +2416,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.21.6 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.21.7 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
