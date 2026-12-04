@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.20.3 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.20.4 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1032";
+var ASSET_V = "1033";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -85,7 +85,7 @@ var ASSET_V = "1032";
   --muted:#6f685c;
   --line:#e8e1d5;
   --line-strong:#d9cdbb;
-  --line-active:var(--line-active);
+  --line-active:#cbbba4;
   --accent:#806b4d;
   --accent-hover:#6e5b40;
   --accent-soft:#eee6d9;
@@ -543,7 +543,7 @@ label>*{min-width:0}
 <h2 id="resultHeading">Hasil vokal</h2>
 <p class="sub">Hasil vokal disimpan per bagian untuk membatasi penggunaan memori. Pemrosesan menggunakan jendela pendek agar lebih aman untuk perangkat mobile.</p>
 <ul id="list" role="list" aria-labelledby="resultHeading"></ul>
-<audio id="player" controls preload="none"></audio>
+<audio id="player" controls preload="metadata"></audio>
 <div class="rate-row">
 <label><input id="playNext" type="checkbox"> <span>Putar berurutan</span></label>
 <label><input id="playLoop" type="checkbox"> <span>Ulang bagian</span></label>
@@ -695,7 +695,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.20.3</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.20.4</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -737,7 +737,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.20.3.</p>
+<p id="guideVersion">VideoPlayer versi 10.20.4.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1996,7 +1996,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.20.3 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.20.4 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -2100,16 +2100,43 @@ function downloadBlob(blob, name) {
   a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 10 * 60 * 1000);
 }
+async function playableBlob(rec) {
+  var blob = await blobOf(rec);
+  /* 10.20.4: Safari iOS kadang memicu AbortError saat memutar File handle OPFS langsung
+     atau Blob tanpa tipe MIME eksplisit. Bungkus ulang sebagai audio/wav untuk pemutaran. */
+  if (rec && rec.opfs) {
+    try {
+      var ab = await blob.arrayBuffer();
+      return new Blob([ab], { type: "audio/wav" });
+    } catch (e) {}
+  }
+  if (!blob.type) return new Blob([blob], { type: "audio/wav" });
+  return blob;
+}
+function isPlayGestureErr(e) {
+  var n = e && e.name ? String(e.name) : "";
+  var m = e && e.message ? String(e.message) : "";
+  return n === "AbortError" || n === "NotAllowedError" || /operation was aborted|not allowed|user gesture|autoplay/i.test(m);
+}
 async function playRec(rec) {
+  var a = $("player");
   try {
-    var blob = await blobOf(rec);
+    a.pause();
+    var blob = await playableBlob(rec);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     audioUrl = URL.createObjectURL(blob);
-    var a = $("player");
     a.src = audioUrl;
+    a.load();
     await a.play();
     setErr(null);
-  } catch (e) { setErr(e); }
+  } catch (e) {
+    if (isPlayGestureErr(e)) {
+      setErr(null);
+      setStatus("Audio vokal siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis.");
+    } else {
+      setErr(e);
+    }
+  }
 }
 async function downloadRec(rec, prefix) {
   try { downloadBlob(await blobOf(rec), audioBaseName() + "-bagian-" + pad2(rec.n) + ".wav"); }
@@ -3714,7 +3741,7 @@ async function runGo(resume) {
   }
   var total = source.samples;
   var storageNote = "";
-  try { storageNote = await checkStorageCapacity(total); appendWarn(storageNote); } catch (e) {}
+  try { storageNote = await checkStorageCapacity(total); if (storageNote && /lebih kecil dari kebutuhan/i.test(storageNote)) appendWarn(storageNote); } catch (e) {}
   var nPiece = Math.ceil(total / PIECE);
   var doneAudio = 0, doneMs = 0;
   pieces.forEach(function (x) { doneAudio += x.samples / SR; doneMs += x.ms || 0; });
@@ -3805,8 +3832,12 @@ async function runGo(resume) {
     else if (pieces.length) {
       setStatus("Selesai. " + pieces.length + " bagian vokal, durasi " + clock(source.samples / SR) + ".");
     }
-    var finalWarnings = [storageNote, $("warn").textContent, source.resampled ? "Audio diubah ke 44.100 Hz sebelum diproses." : ""];
-    setWarn(finalWarnings.filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" "));
+    var curWarn = ($("warn").textContent || "").trim();
+    var finalWarnings = [];
+    if (curWarn) finalWarnings.push(curWarn);
+    if (storageNote && /lebih kecil dari kebutuhan/i.test(storageNote) && curWarn.indexOf(storageNote) < 0) finalWarnings.push(storageNote);
+    if (source.resampled && curWarn.indexOf("Audio diubah ke 44.100 Hz") < 0) finalWarnings.push("Audio diubah ke 44.100 Hz sebelum diproses.");
+    setWarn(finalWarnings.join(" "));
   } catch (e) {
     errored = true;
     setErr(e);
@@ -4503,12 +4534,18 @@ $("xpreview").onclick = async function () {
     });
     if (preview.stopped) $("xst").textContent = "Preview dihentikan.";
     else {
+      var pl = $("player");
+      pl.pause();
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       audioUrl = URL.createObjectURL(preview.blob);
-      $("player").src = audioUrl;
-      $("player").currentTime = 0;
-      try { await $("player").play(); } catch (playError) {}
-      $("xst").textContent = "Preview " + clock(preview.duration) + " diputar dengan setelan saat ini. Preview tidak diunduh.";
+      pl.src = audioUrl;
+      pl.load();
+      var prevAutoplayHeld = false;
+      try { await pl.play(); }
+      catch (playError) { prevAutoplayHeld = true; }
+      $("xst").textContent = prevAutoplayHeld
+        ? "Preview " + clock(preview.duration) + " siap di pemutar audio di atas. Ketuk tombol Play pada pemutar untuk mendengarkan (preview tidak diunduh)."
+        : "Preview " + clock(preview.duration) + " diputar dengan setelan saat ini. Preview tidak diunduh.";
     }
   } catch (e) { setErr(e); $("xst").textContent = "Preview gagal dibuat."; }
   setBar(null); exportBusy = false; updateExportUi();
@@ -4570,7 +4607,10 @@ document.addEventListener("visibilitychange", function () {
     appendWarn("Tab masuk background. Safari dapat menangguhkan tab; biarkan halaman tetap terbuka dan jangan kunci layar sampai proses selesai.");
     setStatus("Tab sedang di background. Proses tidak dijamin berjalan jika Safari menangguhkan halaman.");
   } else if (!document.hidden && !(busy || exportBusy || batchBusy)) {
-    setStatus("Halaman aktif kembali.");
+    var curSt = ($("st").textContent || "").trim();
+    if (!curSt || curSt.indexOf("Tab sedang di background") === 0) {
+      setStatus("Halaman aktif kembali.");
+    }
   }
 });
 window.addEventListener("beforeunload", function (ev) {
@@ -4958,27 +4998,63 @@ function ensureOrigUrl() {
   return abOrigUrl;
 }
 function currentAbs() { return abMode === "orig" ? player.currentTime : VPC.absoluteTime(pieces[curRecIdx], player.currentTime); }
+var abOrigErrHandler = null;
+function clearAbOrigErr() {
+  if (abOrigErrHandler) { player.removeEventListener("error", abOrigErrHandler); abOrigErrHandler = null; }
+}
 function seekWhenReady(t, play) {
-  var go = function () { try { player.currentTime = t; } catch (e) {} applyRate(); if (play) { var pr = player.play(); if (pr && pr.catch) pr.catch(function () {}); } };
+  var go = function () {
+    if (isFinite(t) && t > 0) { try { player.currentTime = t; } catch (e) {} }
+    applyRate();
+    if (play) {
+      var pr = player.play();
+      if (pr && pr.catch) pr.catch(function (e) {
+        if (isPlayGestureErr(e)) setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis.");
+      });
+    }
+  };
   if (player.readyState >= 1) go(); else player.addEventListener("loadedmetadata", go, { once: true });
 }
 async function abSwitch(to) {
-  if (!abAvailable() || (abMode === to && player.getAttribute("src"))) return;
+  if (!abAvailable()) return;
+  if (abMode === to && player.getAttribute("src")) {
+    if (player.paused) {
+      applyRate();
+      try { await player.play(); setErr(null); }
+      catch (e) {
+        if (isPlayGestureErr(e)) { setErr(null); setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis."); }
+        else setErr(e);
+      }
+    }
+    paintAb();
+    return;
+  }
   try {
-    var wasPlaying = !player.paused, abs = player.getAttribute("src") ? currentAbs() : 0;
+    var abs = player.getAttribute("src") ? currentAbs() : 0;
+    clearAbOrigErr();
+    player.pause();
     if (to === "orig") {
-      abMode = "orig"; player.src = ensureOrigUrl();
-      player.addEventListener("error", function () { setErr(new Error("Browser tidak bisa memutar berkas asli ini langsung. Coba format MP3, M4A, atau WAV.")); }, { once: true });
-      seekWhenReady(abs, wasPlaying);
+      abMode = "orig";
+      player.src = ensureOrigUrl();
+      abOrigErrHandler = function () { setErr(new Error("Browser tidak bisa memutar berkas asli ini langsung. Coba format MP3, M4A, atau WAV.")); };
+      player.addEventListener("error", abOrigErrHandler, { once: true });
+      player.load();
+      seekWhenReady(abs, true);
     } else {
       var loc = VPC.locatePiece(pieces, abs), rec = pieces[loc.index];
       curRecIdx = loc.index; abMode = "vocal";
-      var blob = await blobOf(rec);
+      var blob = await playableBlob(rec);
       if (audioUrl) URL.revokeObjectURL(audioUrl);
-      audioUrl = URL.createObjectURL(blob); player.src = audioUrl;
-      seekWhenReady(loc.offset, wasPlaying);
+      audioUrl = URL.createObjectURL(blob);
+      player.src = audioUrl;
+      player.load();
+      seekWhenReady(loc.offset, true);
     }
-  } catch (e) { setErr(e); }
+    setErr(null);
+  } catch (e) {
+    if (isPlayGestureErr(e)) { setErr(null); setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis."); }
+    else setErr(e);
+  }
   paintAb();
 }
 function paintAb() {
