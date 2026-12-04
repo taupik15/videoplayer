@@ -10,11 +10,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.19.3 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.19.4 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1025";
+var ASSET_V = "1026";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -687,7 +687,7 @@ label>*{min-width:0}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.19.3</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.19.4</p>
 Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -729,7 +729,7 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <h3>Model</h3>
 <p>Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Semua berjalan di perangkat lewat ONNX Runtime Web (WASM, atau WebGPU bila dinyalakan).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.19.3.</p>
+<p id="guideVersion">VideoPlayer versi 10.19.4.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -790,6 +790,16 @@ var PIECE = (IS_MOBILE ? 60 : 120) * SR;
 /* Jendela inferensi internal tetap 15 detik untuk mengendalikan puncak memori.
    Pilihan di UI mengatur ukuran hasil vokal yang disimpan, bukan mengubah model. */
 var SUB = 15 * SR;
+/* Spleeter (10.19.4): model selalu menghitung kelipatan 512 frame. Jendela 15 dtk menghasilkan sekitar 650 frame,
+   dibulatkan ke 1024, jadi sekitar 36% komputasi hanya nol. Jendela 1019 x 1024 sampel (sekitar 23,66 dtk), dengan konteks
+   N = 4096 di kedua sisi, menghasilkan tepat 1024 frame (2 split penuh). Bentuk tensor ONNX sama dengan sebelumnya.
+   Kelipatan hop (1024), jadi bufStart tiap jendela jatuh tepat di batas hop. MDX tetap 15 dtk (GEN tidak selaras). */
+var SUB_SPL = 1019 * 1024;
+function subFor(model) { return model && model.kind === "spleeter" ? SUB_SPL : SUB; }
+function subText(model) {
+  var sec = subFor(model) / SR;
+  return sec === 15 ? "15 detik" : (Math.round(sec * 100) / 100).toString().replace(".", ",") + " detik";
+}
 var PROCESS_SETTINGS_KEY = "videoplayer-v8-process-settings";
 var lastProcessingSummary = null;
 function readPiece() {
@@ -800,7 +810,8 @@ function readPiece() {
   if (!isFinite(min) || min <= 0) min = 2;
   if (min > 15) { min = 15; $("pccustom").value = "15"; }
   if (min < 0.5) { min = 0.5; $("pccustom").value = "0.5"; }
-  return Math.max(1, Math.round(min * 60 / 15)) * SUB;
+  var sub = subFor(currentModel());
+  return Math.max(1, Math.round(min * 60 / (sub / SR))) * sub;
 }
 function saveProcessSettings() {
   try {
@@ -828,9 +839,9 @@ function applyPiece() {
   var noSplit = $("pcsel").value === "0";
   var mins = noSplit ? 0 : PIECE / SR / 60;
   $("pcnote").textContent = noSplit
-    ? "Tanpa pecah: satu hasil WAV utuh untuk seluruh audio. Demi membatasi RAM dan menjaga kualitas, inferensi model tetap berjalan dalam jendela internal 15 detik; ini tidak mengubah presisi atau kualitas model. Satu file hasil yang sangat besar tetap dapat membebani penyimpanan dan memori."
+    ? "Tanpa pecah: satu hasil WAV utuh untuk seluruh audio. Demi membatasi RAM dan menjaga kualitas, inferensi model tetap berjalan dalam jendela internal " + subText(currentModel()) + "; ini tidak mengubah presisi atau kualitas model. Satu file hasil yang sangat besar tetap dapat membebani penyimpanan dan memori."
     : "Panjang hasil per bagian " + clock(PIECE / SR) + ". Perkiraan WAV sekitar " + Math.round(mins * 10.6)
-      + " MB. Hasil disimpan ke OPFS, lalu IndexedDB bila OPFS gagal; memori hanya fallback terakhir dengan batas. Jendela inferensi internal tetap 15 detik agar penggunaan RAM terkendali.";
+      + " MB. Hasil disimpan ke OPFS, lalu IndexedDB bila OPFS gagal; memori hanya fallback terakhir dengan batas. Jendela inferensi internal tetap " + subText(currentModel()) + " agar penggunaan RAM terkendali.";
   if (typeof source !== "undefined" && source) {
     source.pieces = Math.ceil(source.samples / PIECE);
     source.note = source.note.replace(/\d+ (?:pecahan|bagian)/, source.pieces + (source.pieces === 1 ? " bagian" : " bagian"));
@@ -1121,6 +1132,7 @@ function benchReport(rep) {
     if (r.bd) {
       L.push("   rincian jalan kedua: " + bdText(r.bd).replace(/ · baca audio [^·]*· tulis hasil [^·]*· /, " · "));
       if (r.bd.chunks) L.push("   " + r.bd.chunks + " chunk · " + num(r.bd.wall / r.bd.chunks, 0) + " md/chunk");
+      if (r.bd.splits) L.push("   " + r.bd.splits + " split · padding nol " + num((1 - r.bd.frames / (r.bd.splits * 512)) * 100, 1) + "%");
     }
   });
   var w = rep.rows[0], g = rep.rows[1];
@@ -1163,7 +1175,7 @@ async function runGpuBench() {
       out.textContent = tag + "jalan kedua…";
       var r2 = await benchRun(span, ss, sl);
       row.run1 = r1.ms; row.run2 = r2.ms;
-      row.bd = { wall: r2.ms, stft: r2.res.stftMs, vocal: r2.res.vocalMs, guide: r2.res.guideMs, istft: r2.res.istftMs, read: 0, write: 0, chunks: r2.res.chunks };
+      row.bd = { wall: r2.ms, stft: r2.res.stftMs, vocal: r2.res.vocalMs, guide: r2.res.guideMs, istft: r2.res.istftMs, read: 0, write: 0, chunks: r2.res.chunks, splits: r2.res.splits || 0, frames: r2.res.frames || 0 };
       row.mem = await benchMemory();
       outs.push({ l: r2.res.l, r: r2.res.r });
       rows.push(row);
@@ -1267,6 +1279,7 @@ function renderList() {
 }
 
 modelEl.onchange = function () {
+  applyPiece();
   paintDetail();
   paintDiag();
   updateResumeUi();
@@ -1915,7 +1928,7 @@ function bdText(t) {
   }).join(" · ");
 }
 function bdAdd(a, b) {
-  ["wall", "stft", "vocal", "guide", "istft", "read", "write", "chunks", "reused"].forEach(function (k) { a[k] = (a[k] || 0) + (b[k] || 0); });
+  ["wall", "stft", "vocal", "guide", "istft", "read", "write", "chunks", "reused", "splits", "frames"].forEach(function (k) { a[k] = (a[k] || 0) + (b[k] || 0); });
   return a;
 }
 function medianOf(a) {
@@ -1927,7 +1940,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.19.3 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.19.4 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -1952,6 +1965,7 @@ function paintDiag() {
       L.push("• " + k + ": " + g.rtf.length + " proses selesai" + (avg == null ? "" : ", rata-rata " + num(avg, 2) + ", median " + num(medianOf(g.rtf), 2)) + (g.bad ? ", " + g.bad + " dihentikan/gagal" : ""));
       if (g.bdN) {
         L.push("   rincian waktu (total " + g.bdN + " proses): " + bdText(g.bd));
+        if (g.bd.splits) L.push("   " + g.bd.splits + " split Spleeter dihitung · padding nol " + num((1 - g.bd.frames / (g.bd.splits * 512)) * 100, 1) + "% dari komputasi");
         if (g.chunks) L.push("   " + g.chunks + " chunk dihitung" + (g.bd.reused ? " + " + g.bd.reused + " dipakai ulang dari cache (tidak dihitung dua kali)" : "") + " · rata-rata " + num(g.bd.wall / g.chunks, 0) + " md/chunk (STFT " + num(g.bd.stft / g.chunks, 0) + " · inferensi " + num((g.bd.vocal + g.bd.guide) / g.chunks, 0) + " · ISTFT " + num(g.bd.istft / g.chunks, 0) + ")");
       }
     });
@@ -3389,7 +3403,7 @@ async function runGo(resume) {
   if ($("pcsel").value === "0") {
     var wholeWavBytes = source.samples * 4;
     var warningLimit = (IS_MOBILE ? 64 : 256) * 1048576;
-    var noSplitText = "Mode Tanpa pecah akan menyimpan satu WAV utuh (perkiraan " + mb(wholeWavBytes) + "). Inferensi model tetap dilakukan dalam jendela internal 15 detik. Bila OPFS tersedia, hasil ditulis bertahap per jendela; bila tidak, buffer hasil utuh memerlukan RAM tambahan.";
+    var noSplitText = "Mode Tanpa pecah akan menyimpan satu WAV utuh (perkiraan " + mb(wholeWavBytes) + "). Inferensi model tetap dilakukan dalam jendela internal " + subText(model) + ". Bila OPFS tersedia, hasil ditulis bertahap per jendela; bila tidak, buffer hasil utuh memerlukan RAM tambahan.";
     if (wholeWavBytes > warningLimit && !confirm(noSplitText + " Risiko kehabisan memori lebih tinggi pada perangkat ini. Tetap lanjut dengan pilihan Tanpa pecah?")) {
       $("processTime").textContent = "Pemrosesan belum dimulai; pilihan Tanpa pecah tetap tersimpan.";
       return;
@@ -3423,15 +3437,16 @@ async function runGo(resume) {
       var len = Math.min(PIECE, total - start);
       var sink = await beginPiece(p + 1, len);
       activeSink = sink;
-      var subCount = Math.ceil(len / SUB);
-      var times = { stft: 0, vocal: 0, guide: 0, istft: 0, wall: 0, read: 0, write: 0, chunks: 0, reused: 0 };
+      var SUBm = subFor(model);
+      var subCount = Math.ceil(len / SUBm);
+      var times = { stft: 0, vocal: 0, guide: 0, istft: 0, wall: 0, read: 0, write: 0, chunks: 0, reused: 0, splits: 0, frames: 0 };
       var tPiece = performance.now();
       var finished = true;
       for (var s = 0; s < subCount; s++) {
         await waitIfBatchPaused();
         if (stopFlag || batchStop) { finished = false; break; }
-        var ss = start + s * SUB;
-        var sl = Math.min(SUB, start + len - ss);
+        var ss = start + s * SUBm;
+        var sl = Math.min(SUBm, start + len - ss);
         var span = spanFor(model, ss, sl, total);
         setStatus("Bagian " + (p + 1) + "/" + nPiece + " · mengambil audio " + clock(ss / SR) + "…");
         setBar((p + s / subCount) / nPiece);
@@ -3459,7 +3474,7 @@ async function runGo(resume) {
         times.write += performance.now() - tWrite;
         if (res.peakBytes > lastPeakEst) lastPeakEst = res.peakBytes;
         if (wrote < sl - 2048) setWarn("Bagian " + (p + 1) + " jendela " + (s + 1) + " hanya menulis " + wrote + " dari " + sl + " sampel.");
-        times.stft += res.stftMs; times.vocal += res.vocalMs; times.guide += res.guideMs || 0; times.istft += res.istftMs; times.chunks += res.chunks || 0; times.reused += res.reused || 0;
+        times.stft += res.stftMs; times.vocal += res.vocalMs; times.guide += res.guideMs || 0; times.istft += res.istftMs; times.chunks += res.chunks || 0; times.reused += res.reused || 0; times.splits += res.splits || 0; times.frames += res.frames || 0;
         res.l = null; res.r = null;
       }
       if (!finished) { await abortSink(sink); break; }

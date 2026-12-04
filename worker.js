@@ -254,6 +254,7 @@ async function onRunRange(m) {
     chunks: out.chunks || 0,
     reused: out.reused || 0,
     splits: out.splits || 0,
+    frames: out.frames || 0,
     outSamples: out.outSamples,
     peakBytes: peak,
     envThreads: ort.env.wasm.numThreads,
@@ -350,7 +351,7 @@ async function runSpleeterRange(L, R, bufStart, outStart, outLen, note, m) {
   full.r = null;
   return {
     l: outL, r: outR, stftMs: full.stftMs, vocalMs: full.vocalMs, guideMs: full.guideMs, istftMs: full.istftMs,
-    chunks: 0, splits: full.splits, outSamples: n
+    chunks: 0, splits: full.splits, frames: full.frames, outSamples: n
   };
 }
 
@@ -455,5 +456,5 @@ async function runSpleeterInner(L, R, note, m, hold) {
   var copyN = Math.min(n, yL.length, yR.length);
   outL.set(yL.subarray(0, copyN));
   outR.set(yR.subarray(0, copyN));
-  return { l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, guideMs: guideMs, istftMs: istftMs, splits: splits, outSamples: copyN };
+  return { l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, guideMs: guideMs, istftMs: istftMs, splits: splits, frames: frames, outSamples: copyN };
 }
