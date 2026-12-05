@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1069");
+importScripts("dsp.js?v=1070");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -428,8 +428,8 @@ async function onInferSp(m, mySeq) {
     vocalMs = performance.now() - t0;
     vT = vRes[vSess.outputNames[0]];
     vOut = takeTensorFloat32(vT);
+    if (!vOut || !vOut.buffer || vOut.buffer.byteLength === 0) { vOut = vT.data.slice(); }
     try { vT.dispose(); } catch (e1) {}
-    if (!vOut.buffer || vOut.buffer.byteLength === 0) { vOut = vRes[vSess.outputNames[0]].data.slice(); }
     vT = null; vRes = null;
     checkCancel();
     self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · pembanding mask vokal" });
@@ -438,8 +438,8 @@ async function onInferSp(m, mySeq) {
     guideMs = performance.now() - t0;
     gT = gRes[guideSess.outputNames[0]];
     gOut = takeTensorFloat32(gT);
+    if (!gOut || !gOut.buffer || gOut.buffer.byteLength === 0) { gOut = gT.data.slice(); }
     try { gT.dispose(); } catch (e2) {}
-    if (!gOut.buffer || gOut.buffer.byteLength === 0) { gOut = gRes[guideSess.outputNames[0]].data.slice(); }
     gT = null; gRes = null;
   } finally {
     try { if (vT) vT.dispose(); } catch (e3) {}

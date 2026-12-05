@@ -368,9 +368,15 @@ function aacSink(sr, kbps) {
   });
   enc.configure({ codec: "mp4a.40.2", sampleRate: sr, numberOfChannels: 2, bitrate: kbps * 1000 });
   async function raw() {
-    await enc.flush();
-    enc.close();
+    var flushErr = null;
+    try {
+      if (enc.state !== "closed") await enc.flush();
+    } catch (e) { flushErr = e; }
+    try {
+      if (enc.state !== "closed") enc.close();
+    } catch (e) {}
     if (err) throw new Error("Encoder AAC gagal: " + (err.message || err));
+    if (flushErr) throw new Error("Encoder AAC gagal: " + (flushErr.message || flushErr));
     return normalizeAac(frames, desc, sr, 2);
   }
   return {

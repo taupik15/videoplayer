@@ -48,9 +48,20 @@
       var cleanName = sanitizeEntryName(entries[i].name, i + 1);
       var key = cleanName.toLowerCase();
       if (usedNames[key]) {
-        var dup = ++usedNames[key];
+        var slash = cleanName.lastIndexOf("/");
         var dot = cleanName.lastIndexOf(".");
-        cleanName = dot > 0 ? (cleanName.slice(0, dot) + "-" + dup + cleanName.slice(dot)) : (cleanName + "-" + dup);
+        var hasExt = dot > slash + 1;
+        var basePart = hasExt ? cleanName.slice(0, dot) : cleanName;
+        var extPart = hasExt ? cleanName.slice(dot) : "";
+        var dup = usedNames[key];
+        var candidate = cleanName;
+        do {
+          dup++;
+          candidate = basePart + "-" + dup + extPart;
+        } while (usedNames[candidate.toLowerCase()]);
+        usedNames[key] = dup;
+        cleanName = candidate;
+        usedNames[cleanName.toLowerCase()] = 1;
       } else {
         usedNames[key] = 1;
       }
