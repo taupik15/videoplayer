@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1068"></script>
+<script src="theme.js?v=1069"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1068";
+var ASSET_V = "1069";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1008,16 +1008,16 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1068"></script>
-<script src="mp4mux.js?v=1068"></script>
-<script src="zip.js?v=1068"></script>
-<script src="vp9webm.js?v=1068"></script>
-<script src="petik.js?v=1068"></script>
-<script src="mobile.js?v=1068"></script>
-<script src="convenience.js?v=1068"></script>
-<script src="pipeline.js?v=1068"></script>
-<script src="dsp-pool.js?v=1068"></script>
-<script src="firstproc.js?v=1068"></script>
+<script src="exporter.js?v=1069"></script>
+<script src="mp4mux.js?v=1069"></script>
+<script src="zip.js?v=1069"></script>
+<script src="vp9webm.js?v=1069"></script>
+<script src="petik.js?v=1069"></script>
+<script src="mobile.js?v=1069"></script>
+<script src="convenience.js?v=1069"></script>
+<script src="pipeline.js?v=1069"></script>
+<script src="dsp-pool.js?v=1069"></script>
+<script src="firstproc.js?v=1069"></script>
 
 <script>
 (function () {
@@ -1035,13 +1035,7 @@ var SUB = 15 * SR;
    N = 4096 di kedua sisi, menghasilkan tepat 1024 frame (2 split penuh). Bentuk tensor ONNX sama dengan sebelumnya.
    Kelipatan hop (1024), jadi bufStart tiap jendela jatuh tepat di batas hop. MDX tetap 15 dtk (GEN tidak selaras). */
 var SUB_SPL = 1019 * 1024;
-/* SCNet (10.24.5): segmen 11 dtk (485.100 sampel), langkah 5,5 dtk (242.550 sampel, 2x overlap). Jendela internal 16,5 dtk (3 langkah). */
-var SUB_SCNET = 242550 * 3;
-function subFor(model) {
-  if (model && model.kind === "spleeter") return SUB_SPL;
-  if (model && model.kind === "scnet") return SUB_SCNET;
-  return SUB;
-}
+function subFor(model) { return model && model.kind === "spleeter" ? SUB_SPL : SUB; }
 function subText(model) {
   var sec = subFor(model) / SR;
   return sec === 15 ? "15 detik" : (Math.round(sec * 100) / 100).toString().replace(".", ",") + " detik";
@@ -1140,9 +1134,6 @@ function mdxCfg(N, F, COMP) {
   var H = 1024, T = 256, CH = H * (T - 1), TR = N / 2;
   return { N: N, H: H, F: F, T: T, COMP: COMP, CH: CH, TR: TR, GEN: CH - 2 * TR };
 }
-function scnetCfg() {
-  return { N: 4096, H: 1024, F: 2049, T: 476, L: 485100, STEP: 242550, FADE: 48510, STEM: 3 };
-}
 var MODELS = [
   {
     id: "sp32", kind: "spleeter",
@@ -1165,15 +1156,6 @@ var MODELS = [
     ]
   },
   {
-    id: "scnet", kind: "scnet", cfg: scnetCfg(),
-    label: "SCNet (full-band)",
-    bytesLabel: "12,3 MB",
-    note: "SCNet (ICASSP 2024, lisensi MIT, 9,88 dB SDR vokal, full-band 22 kHz). Jauh lebih bersih dari Spleeter dengan ukuran unduhan hanya 12,3 MB (audiojs/scnet). Segmen 11 dtk, overlap 2x.",
-    parts: [
-      { role: "main", label: "scnet.int8.onnx", bytes: 12900277, sha256: "98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845", url: "https://huggingface.co/audiojs/scnet/resolve/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/scnet.int8.onnx" }
-    ]
-  },
-  {
     id: "u9482", kind: "mdx", cfg: mdxCfg(6144, 2048, 1.035),
     label: "UVR 9482",
     bytesLabel: "28,3 MB",
@@ -1189,6 +1171,15 @@ var MODELS = [
     note: "MDX-Net vokal bobot float16 (setengah ukuran, input/output tetap float32). Lebih ringan dan cepat di WebGPU (terutama iPhone/Safari) dengan kualitas audio yang hampir identik.",
     parts: [
       { role: "main", label: "UVR_MDXNET_9482.fp16.onnx", bytes: 14871124, sha256: "9589279000cfd99067dfe5e66057156f64201899306d89d866c9538735d50be0", url: "models/UVR_MDXNET_9482.fp16.onnx" }
+    ]
+  },
+  {
+    id: "u9703_16", kind: "mdx", cfg: mdxCfg(6144, 2048, 1.03),
+    label: "UVR 9703 fp16",
+    bytesLabel: "14,2 MB",
+    note: "UVR_MDXNET_1_9703 vokal bobot float16 (n_fft 6144, dim_f 2048, compensate 1,03, input/output float32). Sering lebih bersih untuk lagu pop/modern dengan kecepatan ~43 dtk di WebGPU iPhone.",
+    parts: [
+      { role: "main", label: "UVR_MDXNET_1_9703.fp16.onnx", bytes: 14871124, sha256: "21170482d5553916d6e409b46ef5d350fe98c390708f11c33ae6543f39f84e0a", url: "models/UVR_MDXNET_1_9703.fp16.onnx" }
     ]
   },
   {
@@ -2289,13 +2280,6 @@ function spanFor(model, outStart, outLen, total) {
     var i1 = Math.ceil((outStart + outLen) / cfg.GEN) - 1;
     if (i1 < i0) i1 = i0;
     return { bufStart: i0 * cfg.GEN - cfg.TR, bufEnd: i1 * cfg.GEN - cfg.TR + cfg.CH };
-  }
-  if (model.kind === "scnet") {
-    var sc = model.cfg;
-    var s0 = outStart > 0 ? Math.max(0, Math.floor(outStart / sc.STEP) - 1) : 0;
-    var s1 = Math.floor((outStart + outLen - 1) / sc.STEP);
-    if (s1 < s0) s1 = s0;
-    return { bufStart: s0 * sc.STEP, bufEnd: s1 * sc.STEP + sc.L };
   }
   var N = 4096, hop = 1024;
   var bufStart = outStart - N;
