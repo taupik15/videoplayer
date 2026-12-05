@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1060");
+importScripts("dsp.js?v=1062");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -202,10 +202,11 @@ function buildSessionOpts(gpu, optLevel) {
   }
   if (isMobile) {
     /* WASM di mobile/iOS Safari: hindari "all" (pre-packing NCHWc) dan enableMemPattern (pra-alokasi buffer besar)
-       yang memicu lonjakan ratusan MB & Safari muat ulang tab pada model besar seperti Kim Vocal 2 (66,7 MB). */
+       yang memicu lonjakan ratusan MB & Safari muat ulang tab pada model besar seperti Kim Vocal 2 (66,7 MB).
+       "extended" menggabungkan Conv+BN+aktivasi tanpa duplikasi bobot NCHWc (jatuh kembali aman ke "basic"). */
     return {
       executionProviders: ["wasm"],
-      graphOptimizationLevel: optLevel || "basic",
+      graphOptimizationLevel: optLevel || "extended",
       enableCpuMemArena: false,
       enableMemPattern: false
     };
@@ -223,7 +224,11 @@ async function createSessionWithFallback(bytes, gpu) {
     return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic"));
   }
   if (isMobile) {
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic"));
+    try {
+      return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "extended"));
+    } catch (eExt) {
+      return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic"));
+    }
   }
   try {
     return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "all"));
