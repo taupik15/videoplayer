@@ -84,8 +84,9 @@
   }
 
   function errorMessage(data, status) {
-    const msg = data?.error?.context?.message || data?.detail || '';
-    return String(msg || `Server menjawab HTTP ${status}.`).slice(0, 300);
+    const raw = String(data?.error?.context?.message || data?.detail || `Server menjawab HTTP ${status}.`).replace(/\s+/g, ' ').trim();
+    if (raw.length <= 280) return raw;
+    return raw.slice(0, 279).replace(/\s+\S*$/, '').trim() + '…';
   }
 
   async function waitForNewBoot(base, oldBoot) {
@@ -96,7 +97,7 @@
         const response = await fetch(`${base}/health`, { cache: 'no-store', headers: { Accept: 'application/json' }, signal: timeout(7000) });
         if (response.ok) {
           const data = await response.json().catch(() => null);
-          if (data && data.status === 'healthy' && data.bootId && data.bootId !== oldBoot) return true;
+          if (data && data.status === 'healthy' && (!oldBoot || !data.bootId || data.bootId !== oldBoot)) return true;
         }
       } catch (_) { /* server masih mati/bangun */ }
       await sleep(WAIT_POLL_MS);
@@ -123,14 +124,14 @@
       if (!response.ok || !data || data.status !== 'restarting') {
         const code = data?.error?.code || '';
         let extra = '';
-        if (code === 'restart.not_needed') extra = '\nUntuk restart paksa, isi "Kode restart" di Pengaturan (harus sama dengan YOUTUBE_RESTART_TOKEN di Render).';
+        if (code === 'restart.not_needed') extra = '\nUntuk restart manual, isi "Kode akses admin" di Pengaturan.';
         say(errorMessage(data, response.status) + extra);
         return false;
       }
-      say('Server YouTube sedang restart dan mengambil IP baru. Biasanya 1–2 menit. Jangan tutup halaman ini...');
+      say('Server YouTube sedang restart dan mengambil koneksi baru. Biasanya 1–2 menit. Jangan tutup halaman ini...');
       const ok = await waitForNewBoot(base, data.bootId);
       if (!ok) {
-        say('Server belum siap setelah menunggu. Tunggu sebentar lalu tekan Ambil lagi, atau cek dashboard Render.', [{ label: 'Coba Ambil lagi', onClick: retryAmbil }]);
+        say('Server belum siap setelah menunggu. Tunggu sebentar lalu tekan Ambil lagi.', [{ label: 'Coba Ambil lagi', onClick: retryAmbil }]);
         return false;
       }
       say(auto ? 'Server YouTube sudah siap. Mengulang Ambil...' : 'Server YouTube sudah siap. Tekan Ambil lagi.', auto ? [] : [{ label: 'Ambil lagi', onClick: retryAmbil }]);
@@ -170,7 +171,7 @@
     const why = getMode() === 'auto'
       ? 'Restart otomatis sudah dipakai kurang dari 10 menit lalu, jadi kali ini manual.'
       : 'Mode pemulihan: manual.';
-    say('YouTube menolak server Petik. ' + why + ' Restart server akan mengambil IP baru; butuh sekitar 1–2 menit.', manualButton);
+    say('YouTube menolak server Petik. ' + why + ' Restart server akan mengambil koneksi baru; butuh sekitar 1–2 menit.', manualButton);
   }
 
   function injectSettings() {
@@ -181,8 +182,8 @@
     wrap.innerHTML = [
       '<label for="petik-recovery-mode">Pemulihan server YouTube</label>',
       '<select id="petik-recovery-mode" class="settings-input"><option value="auto">Otomatis (restart sekali saat YouTube menolak)</option><option value="manual">Manual (tombol muncul saat gagal)</option></select>',
-      '<label for="petik-recovery-token">Kode restart (opsional)</label>',
-      '<input id="petik-recovery-token" class="settings-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Sama dengan YOUTUBE_RESTART_TOKEN di Render">',
+      '<label for="petik-recovery-token">Kode akses admin (opsional)</label>',
+      '<input id="petik-recovery-token" class="settings-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Token admin server (khusus pengelola)">',
       '<button id="petik-recovery-now" class="secondary-button" type="button" style="margin-top:10px">Restart server YouTube sekarang</button>',
       '<div id="petik-recovery-note" class="petik-recovery-note"></div>'
     ].join('');

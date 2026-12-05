@@ -253,7 +253,7 @@
     // Cobalt endpoints are identified only by their missing /api/inspect route.
     if (response.status !== 404 && response.status !== 405) {
       const detail = data?.error?.context?.message || data?.error?.message || data?.detail || '';
-      return detail ? { kind: 'failure', message: String(detail).slice(0, 280), base, index, platform } : null;
+      return detail ? { kind: 'failure', message: truncateText(detail, 280), base, index, platform } : null;
     }
     try {
       const rootResponse = await fetch(`${base}/`, { headers: { 'Accept': 'application/json' }, signal: requestSignal(9000, externalSignal) });
@@ -266,7 +266,7 @@
       // can still supply an inline preview, not only a disabled placeholder card.
       try {
         const legacy = await postJson(`${base}/`, {
-          url, videoQuality: 'max', downloadMode: 'auto', filenameStyle: 'pretty', alwaysProxy: false
+          url, videoQuality: 'max', downloadMode: 'auto', filenameStyle: 'pretty', alwaysProxy: true
         }, 90000, externalSignal);
         const payload = legacy.data || {};
         const picker = Array.isArray(payload.picker) ? payload.picker : [];
@@ -290,8 +290,8 @@
         };
       } catch (error) {
         if (externalSignal?.aborted) throw error;
+        return null;
       }
-      return { kind: 'legacy', base, index, platform, data: { title: '', author: '', thumbnail: '', videoOptions: [], audioOptions: [] } };
     } catch (error) {
       if (externalSignal?.aborted) throw error;
       return null;
@@ -1060,6 +1060,32 @@
     ui.confirmSave.disabled = false;
     ui.saveDialog.showModal();
   }
+  function truncateText(text, max) {
+    const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!max || s.length <= max) return s;
+    const cut = s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[.,;:\-–—(]+$/, '').trim();
+    return `${cut || s.slice(0, max - 1).trim()}…`;
+  }
+  function humanizePetikError(raw) {
+    const s = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (/error\.api\.youtube\.login|sign in to confirm|anti-bot|bot-check/i.test(s)) {
+      return 'YouTube membatasi unduhan otomatis lewat pemeriksaan login/anti-bot';
+    }
+    if (/error\.api\.youtube\.decipher/i.test(s)) {
+      return 'server cadangan belum bisa membaca stream YouTube ini';
+    }
+    if (/error\.api\.youtube\.restricted/i.test(s)) {
+      return 'video YouTube dibatasi (usia/login/privat)';
+    }
+    if (/error\.api\.rate\.limit|HTTP\s*429/i.test(s)) {
+      return 'batas laju server tercapai (HTTP 429)';
+    }
+    if (/error\.api\.content\.video\.unavailable/i.test(s)) {
+      return 'video tidak tersedia atau sudah dihapus';
+    }
+    return truncateText(s, 180);
+  }
   function cobaltRequestBody(url, mode, quality, outputFormat = 'original', audioQuality = 'best') {
     // Cobalt's current schema uses audioFormat/audioBitrate; `format` and
     // `audioQuality` are Petik-native names and cause HTTP 400 on strict instances.
@@ -1067,7 +1093,7 @@
       url,
       downloadMode: mode === 'audio' ? 'audio' : 'auto',
       filenameStyle: 'pretty',
-      alwaysProxy: false
+      alwaysProxy: true
     };
     if (mode === 'audio') {
       body.audioFormat = ['mp3', 'ogg', 'wav', 'opus'].includes(String(outputFormat).toLowerCase())
@@ -1085,18 +1111,18 @@
       error?.code,
       error?.context?.message,
       error?.message,
-      error?.context?.service ? `service=${error.context.service}` : '',
       typeof error === 'string' ? error : '',
       data?.message
     ].filter(Boolean);
-    return [...new Set(parts.map((part) => String(part).slice(0, 140)))].join(' · ');
+    const joined = [...new Set(parts.map((part) => truncateText(part, 140)))].join(' · ');
+    return humanizePetikError(joined);
   }
   function rememberDownloadError(label, detail) {
-    const item = `${label}: ${String(detail || 'tidak ada detail error').slice(0, 180)}`;
+    const item = `${label}: ${humanizePetikError(detail) || 'tidak ada detail error'}`;
     state.downloadErrors ||= [];
     if (!state.downloadErrors.includes(item)) state.downloadErrors.push(item);
     state.downloadErrors = state.downloadErrors.slice(-5);
-    state.lastTunnelError = state.downloadErrors.join(' | ').slice(0, 520);
+    state.lastTunnelError = truncateText(state.downloadErrors.join(' | '), 480);
   }
   async function getTunnelFromBase(base, url, mode, quality, outputFormat = 'original', audioQuality = 'best', allowLegacy = true, signal = null) {
     const downloadTimeout = platformOf(url) === 'youtube' ? 300000 : 180000;
@@ -1112,7 +1138,7 @@
       } catch (error) {
         if (signal?.aborted || error?.name === 'AbortError') throw error;
         if (attempt === 2) {
-          state.lastTunnelError = `Koneksi API gagal: ${String(error?.message || error).slice(0, 150)}`;
+          rememberDownloadError(`${new URL(base).hostname} API`, `Koneksi gagal: ${truncateText(error?.message || error, 140)}`);
           return null;
         }
         await waitForRetry(900 * attempt, signal);
@@ -1124,9 +1150,9 @@
     }
     const apiMessage = cobaltErrorDescription(result?.data);
     const nativeDetail = result
-      ? `HTTP ${result.response.status}${apiMessage ? `: ${apiMessage}` : ''}`
+      ? (apiMessage || `HTTP ${result.response.status}`)
       : 'API tidak mengembalikan respons.';
-    rememberDownloadError(`${new URL(base).hostname} /api/download`, nativeDetail);
+    rememberDownloadError(`${new URL(base).hostname}`, nativeDetail);
     // Only try the legacy Cobalt route when the native route is genuinely absent.
     if (!allowLegacy || !result || ![404, 405].includes(result.response.status)) return null;
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -1139,12 +1165,12 @@
         }
         const detail = cobaltErrorDescription(legacy.data)
           || (legacy.data?.status === 'local-processing' ? 'respons membutuhkan pemrosesan lokal yang belum didukung Petik' : 'respons tidak menyediakan URL unduhan');
-        rememberDownloadError(`${new URL(base).hostname} Cobalt`, `HTTP ${legacy.response.status}${detail ? `: ${detail}` : ''}`);
+        rememberDownloadError(`${new URL(base).hostname} Cobalt`, detail || `HTTP ${legacy.response.status}`);
         if (![408, 425, 429, 500, 502, 503, 504].includes(legacy.response.status) || attempt === 2) break;
         await waitForRetry(retryDelay(legacy.response, attempt), signal);
       } catch (error) {
         if (signal?.aborted || error?.name === 'AbortError') throw error;
-        state.lastTunnelError = `Koneksi Cobalt gagal: ${String(error?.message || error).slice(0, 150)}`;
+        rememberDownloadError(`${new URL(base).hostname} Cobalt`, `Koneksi gagal: ${truncateText(error?.message || error, 140)}`);
         if (attempt === 2) break;
         await waitForRetry(900 * attempt, signal);
       }
@@ -1227,7 +1253,9 @@
           break;
         }
         if (!downloaded && media.platform === 'youtube') {
-          const piped = await inspectPiped(media.url);
+          if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+          const piped = await inspectPiped(media.url, controller.signal);
+          if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
           if (piped) {
             const streams = state.mode === 'audio' ? piped.streams.audios : piped.streams.videos;
             const upper = Number(selectedId);
@@ -1249,19 +1277,19 @@
         }
         if (!downloaded) {
           const diagnostics = state.downloadErrors?.length ? state.downloadErrors.join(' | ') : state.lastTunnelError;
-          const detail = diagnostics ? ` Diagnostik: ${diagnostics}` : '';
-          throw new Error(`Semua API gagal memproses media. Coba lagi beberapa saat atau gunakan API lain di Pengaturan.${detail}`);
+          const detail = diagnostics ? ` (${truncateText(diagnostics, 260)})` : '';
+          throw new Error(`Semua server gagal memproses media saat ini${detail}. Coba lagi beberapa saat lagi.`);
         }
       }
       setStatus('Permintaan unduhan selesai. Periksa folder Unduhan atau aplikasi File.', 'success');
     } catch (error) {
       if (taskId !== state.currentTask) return;
       if (media.platform === 'youtube' && error?.name !== 'AbortError') {
-        const reason = state.lastTunnelError || error?.message || 'Kesalahan unduhan tidak diketahui.';
+        const reason = humanizePetikError(state.lastTunnelError || error?.message || 'Kesalahan unduhan tidak diketahui.');
         const isMissingFile = /HTTP\s*404|not found|berkas.*tidak ditemukan/i.test(reason);
         const message = isMissingFile
           ? 'Server YouTube tidak menemukan berkas unduhan yang baru disiapkan (HTTP 404). Preview tetap tersedia. Tekan Coba lagi untuk meminta berkas baru.'
-          : `Unduhan YouTube gagal disiapkan: ${reason}. Preview tetap tersedia; kamu bisa mencoba lagi.`;
+          : `Unduhan YouTube gagal disiapkan: ${reason}. Preview tetap tersedia; kamu bisa mencoba lagi beberapa saat lagi.`;
         state.lastTunnelError = '';
         ui.manager.hidden = false;
         ui.managerStatus.textContent = message;

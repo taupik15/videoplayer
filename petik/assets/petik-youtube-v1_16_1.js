@@ -148,7 +148,11 @@
 
   const observer = new MutationObserver(updateStatusText);
   const startObserver = () => {
-    if (document.documentElement) observer.observe(document.documentElement, { childList: true, characterData: true, subtree: true });
+    const ids = ['status-area', 'availability-note', 'manager-status'];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el, { childList: true, characterData: true, subtree: true });
+    }
     updateStatusText();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObserver, { once: true });
