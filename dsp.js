@@ -624,6 +624,119 @@
     return notes.join("; ");
   }
 
+  /* SCNet (ICASSP 2024, audiojs/scnet): STFT/iSTFT kompleks full-band (N=4096, hop=1024, window=ones,
+     centered reflect padding, skala 1/sqrt(4096)). Real-FFT packing stereo: 1 FFT per bingkai untuk L+R. */
+  function reflectIdx(i, len) {
+    if (len <= 1) return 0;
+    const p = 2 * (len - 1);
+    let k = i % p;
+    if (k < 0) k += p;
+    return k < len ? k : p - k;
+  }
+
+  function scnetStftStereo(xL, xR, cfg, dst) {
+    const N = cfg.N, H = cfg.H, F = cfg.F, T = cfg.T, L = cfg.L;
+    const h = N >> 1;
+    const padLen = Math.max(L, (T - 1) * H);
+    const scale = 1 / Math.sqrt(N);
+    const fft = fftOf(N);
+    const sc = getScratchF64(N);
+    const re = sc.re, im = sc.im, oR = fft.oR, oI = fft.oI;
+    const plane = F * T;
+    const bLRe = 0, bLIm = plane, bRRe = 2 * plane, bRIm = 3 * plane;
+    for (let t = 0; t < T; t++) {
+      const base = t * H - h;
+      for (let i = 0; i < N; i++) {
+        const idx = base + i;
+        const r = (idx >= 0 && idx < padLen) ? idx : reflectIdx(idx, padLen);
+        re[i] = r < L ? xL[r] : 0;
+        im[i] = r < L ? xR[r] : 0;
+      }
+      fft.runRaw(re, im);
+      dst[bLRe + t] = oR[0] * scale;
+      dst[bLIm + t] = 0;
+      dst[bRRe + t] = oI[0] * scale;
+      dst[bRIm + t] = 0;
+      for (let k = 1; k < h; k++) {
+        const nk = N - k;
+        const zr = oR[k], zi = oI[k], zcr = oR[nk], zci = oI[nk];
+        const pos = k * T + t;
+        dst[bLRe + pos] = 0.5 * (zr + zcr) * scale;
+        dst[bLIm + pos] = 0.5 * (zi - zci) * scale;
+        dst[bRRe + pos] = 0.5 * (zi + zci) * scale;
+        dst[bRIm + pos] = 0.5 * (zcr - zr) * scale;
+      }
+      if (F > h) {
+        const pos = h * T + t;
+        dst[bLRe + pos] = oR[h] * scale;
+        dst[bLIm + pos] = 0;
+        dst[bRRe + pos] = oI[h] * scale;
+        dst[bRIm + pos] = 0;
+      }
+    }
+  }
+
+  let scnetEnvCache = null;
+  function scnetEnvelope(T, N, H) {
+    const outLen = (T - 1) * H + N;
+    if (scnetEnvCache && scnetEnvCache.T === T && scnetEnvCache.N === N && scnetEnvCache.H === H) {
+      return scnetEnvCache.env;
+    }
+    const env = new Float64Array(outLen);
+    for (let t = 0; t < T; t++) {
+      const o = t * H;
+      for (let i = 0; i < N; i++) env[o + i] += 1;
+    }
+    scnetEnvCache = { T: T, N: N, H: H, env: env };
+    return env;
+  }
+
+  function scnetIstftStereo(spec, cfg, stemIdx) {
+    const N = cfg.N, H = cfg.H, F = cfg.F, T = cfg.T, L = cfg.L;
+    const h = N >> 1;
+    const invScaleDivN = Math.sqrt(N) / N; /* (1 / scale) / N = sqrt(N) / N = 1 / sqrt(N) */
+    const outLen = (T - 1) * H + N;
+    const ms = getMdxScratch(outLen);
+    const yL = ms.yL, yR = ms.yR;
+    yL.fill(0, 0, outLen);
+    yR.fill(0, 0, outLen);
+    const fft = fftOf(N);
+    const sc = getScratchF64(N);
+    const re = sc.re, im = sc.im, oR = fft.oR, oI = fft.oI;
+    const plane = F * T;
+    const sBase = (stemIdx | 0) * 4 * plane;
+    const bLRe = sBase, bLIm = sBase + plane, bRRe = sBase + 2 * plane, bRIm = sBase + 3 * plane;
+    for (let t = 0; t < T; t++) {
+      re[0] = spec[bLRe + t];
+      im[0] = -spec[bRRe + t];
+      for (let k = 1; k < h; k++) {
+        const idx = k * T + t;
+        const xr = spec[bLRe + idx], xi = spec[bLIm + idx];
+        const yr = spec[bRRe + idx], yi = spec[bRIm + idx];
+        re[k] = xr - yi; im[k] = -(xi + yr);
+        re[N - k] = xr + yi; im[N - k] = xi - yr;
+      }
+      re[h] = F > h ? spec[bLRe + h * T + t] : 0;
+      im[h] = F > h ? -spec[bRRe + h * T + t] : 0;
+      fft.runRaw(re, im);
+      const o = t * H;
+      for (let i = 0; i < N; i++) {
+        yL[o + i] += oR[i] * invScaleDivN;
+        yR[o + i] -= oI[i] * invScaleDivN;
+      }
+    }
+    const env = scnetEnvelope(T, N, H);
+    const outL = new Float32Array(L);
+    const outR = new Float32Array(L);
+    for (let i = 0; i < L; i++) {
+      const den = env[h + i];
+      const inv = den > 1e-8 ? 1 / den : 0;
+      outL[i] = yL[h + i] * inv;
+      outR[i] = yR[h + i] * inv;
+    }
+    return { l: outL, r: outR };
+  }
+
   const api = {
     fftOf: fftOf,
     hannPeriodic: hannPeriodic,
@@ -638,6 +751,8 @@
     mdxStftStereo: mdxStftStereo,
     mdxIstft: mdxIstft,
     mdxIstftStereo: mdxIstftStereo,
+    scnetStftStereo: scnetStftStereo,
+    scnetIstftStereo: scnetIstftStereo,
     selfTest: selfTest
   };
   root.Dsp = api;

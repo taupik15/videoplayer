@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1067");
+importScripts("dsp.js?v=1068");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -369,6 +369,7 @@ async function onRunRange(m, mySeq) {
   var out;
   if (kind === "spleeter") out = await runSpleeterRange(L, R, m.bufStart, m.outStart, outLen, note, m);
   else if (kind === "mdx") out = await runMdxRange(L, R, m.bufStart, m.outStart, outLen, note, m);
+  else if (kind === "scnet") out = await runScnetRange(L, R, m.bufStart, m.outStart, outLen, note, m);
   else throw new Error("Jenis model tidak dikenal");
   var totalMs = out.stftMs + out.vocalMs + out.guideMs + out.istftMs;
   self.postMessage({
@@ -617,6 +618,114 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
     }
     /* Simpan chunk terakhir jendela ini; jendela berikutnya sering dimulai dari chunk yang sama. */
     if (runId && i === i1) chunkCache = { runId: runId, idx: i, l: segL, r: segR };
+  }
+  return {
+    l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, guideMs: 0, istftMs: istftMs,
+    chunks: chunks - reused, reused: reused, splits: 0, outSamples: outLen
+  };
+}
+
+/* SCNet (ICASSP 2024, audiojs/scnet): segmen 11 dtk (485.100 sampel), langkah 5,5 dtk (2x overlap),
+   fade linear 10% (48.510 sampel), normalisasi per segmen, ambil stem vokal (indeks 3 dari 4 stem). */
+async function runScnetRange(L, R, bufStart, outStart, outLen, note, m) {
+  var STEP = cfg.STEP, SEGLEN = cfg.L, FADE = cfg.FADE, STEM = cfg.STEM;
+  var accL = new Float64Array(outLen), accR = new Float64Array(outLen), wsum = new Float64Array(outLen);
+  var i0 = outStart > 0 ? Math.max(0, Math.floor(outStart / STEP) - 1) : 0;
+  var i1 = Math.floor((outStart + outLen - 1) / STEP);
+  if (i1 < i0) i1 = i0;
+  var chunks = i1 - i0 + 1;
+  var stftMs = 0, vocalMs = 0, istftMs = 0, done = 0, reused = 0;
+  var session = sessions[0].session;
+  var runId = m.runId | 0;
+  var cacheBytes = chunkCache ? (chunkCache.l.byteLength + chunkCache.r.byteLength) : 0;
+  for (var i = i0; i <= i1; i++) {
+    checkCancel();
+    var segL, segR;
+    if (runId && chunkCache && chunkCache.runId === runId && chunkCache.idx === i) {
+      segL = chunkCache.l; segR = chunkCache.r;
+      reused++; done++;
+      self.postMessage({
+        op: "progress",
+        msg: "Bagian " + ((m.piece | 0) + 1) + ", jendela " + ((m.sub | 0) + 1) + "/" + m.subCount + ", segmen SCNet " + done + "/" + chunks + " (dipakai ulang)"
+      });
+    } else {
+      var local = i * STEP - bufStart;
+      var xL = Dsp.pcmWindow(L, local, SEGLEN);
+      var xR = Dsp.pcmWindow(R, local, SEGLEN);
+      var sum = 0, sumSq = 0, cnt = SEGLEN * 2;
+      for (var k = 0; k < SEGLEN; k++) {
+        var a = xL[k], b = xR[k];
+        sum += a + b;
+        sumSq += a * a + b * b;
+      }
+      var mean = sum / cnt;
+      var std = Math.sqrt(Math.max(0, sumSq / cnt - mean * mean));
+      var invStd = std > 1e-8 ? 1 / std : 1;
+      for (var k2 = 0; k2 < SEGLEN; k2++) {
+        xL[k2] = (xL[k2] - mean) * invStd;
+        xR[k2] = (xR[k2] - mean) * invStd;
+      }
+      var inp = new Float32Array(4 * cfg.F * cfg.T);
+      note(inp.byteLength + xL.byteLength + xR.byteLength + outLen * 24 + cacheBytes);
+      var t0 = performance.now();
+      Dsp.scnetStftStereo(xL, xR, cfg, inp);
+      stftMs += performance.now() - t0;
+      done++;
+      self.postMessage({
+        op: "progress",
+        msg: "Bagian " + ((m.piece | 0) + 1) + ", jendela " + ((m.sub | 0) + 1) + "/" + m.subCount + ", segmen SCNet " + done + "/" + chunks
+      });
+      t0 = performance.now();
+      var tensor = new ort.Tensor("float32", inp, [1, 4, cfg.F, cfg.T]);
+      var res = null, ot = null;
+      try {
+        res = await session.run({ [session.inputNames[0]]: tensor });
+        vocalMs += performance.now() - t0;
+        ot = res[session.outputNames[0]];
+        var spec = ot.data;
+        t0 = performance.now();
+        var ms = Dsp.scnetIstftStereo(spec, cfg, STEM);
+        segL = ms.l; segR = ms.r;
+        if (std > 1e-8) {
+          for (var k3 = 0; k3 < SEGLEN; k3++) { segL[k3] *= std; segR[k3] *= std; }
+        }
+        istftMs += performance.now() - t0;
+      } finally {
+        try { if (ot) ot.dispose(); } catch (e) {}
+        try { tensor.dispose(); } catch (e) {}
+        res = null; ot = null;
+      }
+      if (isMobile && currentBackend === "webgpu" && i < i1) {
+        await new Promise(function (resolve) { setTimeout(resolve, 20); });
+      }
+    }
+    var segAbs = i * STEP;
+    var abs0 = Math.max(segAbs, outStart);
+    var abs1 = Math.min(segAbs + SEGLEN, outStart + outLen);
+    if (abs1 > abs0) {
+      for (var p = abs0; p < abs1; p++) {
+        var si = p - segAbs;
+        var oi = p - outStart;
+        var w = 1;
+        if (i > 0 && si < FADE) w = si / (FADE - 1);
+        if (si >= SEGLEN - FADE) {
+          var wr = (SEGLEN - 1 - si) / (FADE - 1);
+          if (wr < w) w = wr;
+        }
+        wsum[oi] += w;
+        accL[oi] += segL[si] * w;
+        accR[oi] += segR[si] * w;
+      }
+    }
+    if (runId && i === i1) chunkCache = { runId: runId, idx: i, l: segL, r: segR };
+  }
+  var outL = new Float32Array(outLen), outR = new Float32Array(outLen);
+  for (var j = 0; j < outLen; j++) {
+    var den = wsum[j];
+    if (den > 1e-8) {
+      outL[j] = accL[j] / den;
+      outR[j] = accR[j] / den;
+    }
   }
   return {
     l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, guideMs: 0, istftMs: istftMs,
