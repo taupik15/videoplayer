@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1063"></script>
+<script src="theme.js?v=1064"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1063";
+var ASSET_V = "1064";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -935,21 +935,21 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
 <p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
 </div>
-<div class="gpu-row">
+<div class="gpu-row" id="spPipeRow">
 <div class="gpu-head"><label for="spPipe">Mode cepat paralel DSP–GPU — Spleeter</label>
 <input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
-<p id="spPipeNote" class="sub">Khusus model Spleeter + WebGPU. Nyala bawaan; otomatis mati dan terkunci saat memilih model UVR.</p>
+<p id="spPipeNote" class="sub">Khusus model Spleeter + WebGPU. Menjalankan STFT dan ISTFT di dua Worker persisten paralel dengan GPU. Kualitas audio sama.</p>
 <label for="spDepth" style="margin-top:6px">Buffer paralel Spleeter (kedalaman pipeline)
 <select id="spDepth"><option value="3" selected>3 jendela (cepat, bawaan)</option><option value="2">2 jendela (hemat memori)</option></select></label>
 <p id="spDepthNote" class="sub">Khusus pipeline Spleeter. Pilih 2 jendela bila tab mati di file sangat panjang. Hasil audio sama.</p>
 </div>
-<div class="gpu-row">
-<div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR (9482 / Kim)</label>
-<input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote" checked></div>
-<p id="uvrPipeNote" class="sub">Khusus model UVR + WebGPU. Menjalankan STFT dan ISTFT chunk di dua Worker persisten paralel dengan inferensi GPU. Otomatis mati dan terkunci saat memilih model Spleeter. Kualitas FP32 tetap identik.</p>
+<div class="gpu-row" id="uvrPipeRow">
+<div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR 9482</label>
+<input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote"></div>
+<p id="uvrPipeNote" class="sub">Opsional untuk UVR + WebGPU. Di iPhone/Safari disarankan mati (bawaan) agar GPU tidak macet di tengah lagu; selisih waktu &lt;3% karena 96% kerja di GPU.</p>
 <label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
-<select id="uvrDepth"><option value="3" selected>3 chunk (cepat, bawaan)</option><option value="2">2 chunk (hemat memori)</option></select></label>
-<p id="uvrDepthNote" class="sub">Khusus pipeline UVR. Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri atau saat memakai Kim Vocal 2. Hasil audio sama.</p>
+<select id="uvrDepth"><option value="3">3 chunk (cepat)</option><option value="2" selected>2 chunk (hemat memori, bawaan)</option></select></label>
+<p id="uvrDepthNote" class="sub">Khusus pipeline UVR bila dinyalakan. Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri. Hasil audio sama.</p>
 </div>
 <div class="gpu-row" id="kimMobileRow">
 <label for="kimMobileMode">Mode Kim Vocal 2 (khusus mobile/iPhone)
@@ -1008,16 +1008,16 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1063"></script>
-<script src="mp4mux.js?v=1063"></script>
-<script src="zip.js?v=1063"></script>
-<script src="vp9webm.js?v=1063"></script>
-<script src="petik.js?v=1063"></script>
-<script src="mobile.js?v=1063"></script>
-<script src="convenience.js?v=1063"></script>
-<script src="pipeline.js?v=1063"></script>
-<script src="dsp-pool.js?v=1063"></script>
-<script src="firstproc.js?v=1063"></script>
+<script src="exporter.js?v=1064"></script>
+<script src="mp4mux.js?v=1064"></script>
+<script src="zip.js?v=1064"></script>
+<script src="vp9webm.js?v=1064"></script>
+<script src="petik.js?v=1064"></script>
+<script src="mobile.js?v=1064"></script>
+<script src="convenience.js?v=1064"></script>
+<script src="pipeline.js?v=1064"></script>
+<script src="dsp-pool.js?v=1064"></script>
+<script src="firstproc.js?v=1064"></script>
 
 <script>
 (function () {
@@ -1080,7 +1080,7 @@ function restoreProcessSettings() {
       gpuEl.checked = String(saved.webgpu) === "1";
     }
     spPipePref = String(saved.spPipe) !== "0";
-    uvrPipePref = String(saved.uvrPipe) !== "0";
+    uvrPipePref = saved.uvrPipe != null ? String(saved.uvrPipe) !== "0" : !IS_MOBILE;
     spPipeEl.checked = spPipePref;
     if (uvrPipeEl) uvrPipeEl.checked = uvrPipePref;
     if (uvrDepthEl && ["2", "3"].indexOf(String(saved.uvrDepth)) >= 0) uvrDepthEl.value = String(saved.uvrDepth);
@@ -1092,10 +1092,14 @@ function restoreProcessSettings() {
     }
   } else if (IS_MOBILE) {
     $("pcsel").value = "1";
+    uvrPipePref = false;
+    if (uvrPipeEl) uvrPipeEl.checked = false;
     if (uvrDepthEl) uvrDepthEl.value = "2";
     if (kimModeEl) kimModeEl.value = defaultKimMode;
-  } else if (kimModeEl) {
-    kimModeEl.value = defaultKimMode;
+  } else {
+    uvrPipePref = true;
+    if (uvrPipeEl) uvrPipeEl.checked = true;
+    if (kimModeEl) kimModeEl.value = defaultKimMode;
   }
 }
 function applyPiece() {
@@ -1329,11 +1333,12 @@ function syncPipeUi() {
   var locked = anyBusy();
   var isSp = m.kind === "spleeter";
   var isUvr = m.kind === "mdx";
-  if (kimModeEl) {
-    kimModeEl.disabled = locked || !IS_MOBILE;
-    var kimRow = $("kimMobileRow");
-    if (kimRow) kimRow.hidden = !IS_MOBILE;
-  }
+  var isKimMobile = IS_MOBILE && m.id === "kim";
+  var spRow = $("spPipeRow"), uvrRow = $("uvrPipeRow"), kimRow = $("kimMobileRow");
+  if (spRow) spRow.hidden = !isSp;
+  if (uvrRow) uvrRow.hidden = !isUvr || isKimMobile;
+  if (kimRow) kimRow.hidden = !isKimMobile;
+  if (kimModeEl) kimModeEl.disabled = locked || !isKimMobile;
   if (isSp) {
     spPipeEl.disabled = locked;
     spPipeEl.checked = spPipePref;
@@ -1341,25 +1346,24 @@ function syncPipeUi() {
     uvrPipeEl.checked = false;
     uvrPipeEl.disabled = true;
     if (uvrDepthEl) uvrDepthEl.disabled = true;
-    var spN = $("spPipeNote"), uvrN = $("uvrPipeNote");
-    if (spN) spN.textContent = "Aktif untuk model Spleeter + WebGPU. Menjalankan STFT & ISTFT di dua Worker persisten paralel dengan GPU. Kualitas audio sama.";
-    if (uvrN) uvrN.textContent = "Otomatis mati dan terkunci karena model yang dipilih adalah Spleeter.";
+    var spN = $("spPipeNote");
+    if (spN) spN.textContent = "Khusus model Spleeter + WebGPU. Menjalankan STFT & ISTFT di dua Worker persisten paralel dengan GPU. Kualitas audio sama.";
   } else if (isUvr) {
     spPipeEl.checked = false;
     spPipeEl.disabled = true;
     spDepthEl.disabled = true;
-    var spN2 = $("spPipeNote"), uvrN2 = $("uvrPipeNote");
-    if (spN2) spN2.textContent = "Otomatis mati dan terkunci karena model yang dipilih adalah UVR.";
-    if (IS_MOBILE && m.id === "kim") {
+    var uvrN2 = $("uvrPipeNote");
+    if (isKimMobile) {
       uvrPipeEl.checked = false;
       uvrPipeEl.disabled = true;
       if (uvrDepthEl) uvrDepthEl.disabled = true;
-      if (uvrN2) uvrN2.textContent = "Otomatis mati di perangkat mobile untuk Kim Vocal 2 demi menghemat RAM; atur backend & thread di menu Mode Kim Vocal 2 di bawah.";
     } else {
       uvrPipeEl.disabled = locked;
       uvrPipeEl.checked = uvrPipePref;
       if (uvrDepthEl) uvrDepthEl.disabled = locked || !uvrPipePref;
-      if (uvrN2) uvrN2.textContent = "Aktif untuk model UVR + WebGPU. Menjalankan STFT & ISTFT chunk di dua Worker persisten paralel dengan GPU. Kualitas FP32 identik.";
+      if (uvrN2) uvrN2.textContent = IS_MOBILE
+        ? "Opsional untuk UVR 9482 + WebGPU. Di iPhone/Safari disarankan mati (bawaan) agar GPU tidak macet di tengah lagu; selisih waktu <3%."
+        : "Aktif untuk model UVR + WebGPU. Menjalankan STFT & ISTFT chunk di dua Worker persisten paralel dengan GPU. Kualitas FP32 identik.";
     }
   } else {
     spPipeEl.checked = false; spPipeEl.disabled = true;
@@ -4544,9 +4548,9 @@ async function runUvrPiecePipelined(o) {
           times.chunks++;
           var est = modelBytes + uvrPipeDepth * (a.inp.byteLength * 2);
           if (est > lastPeakEst) lastPeakEst = est;
-          if (IS_MOBILE && s > 0 && s % 8 === 0) {
-            /* Beri jeda mikro 12 md tiap 8 chunk di mobile agar Safari/Metal WebGPU sempat mengosongkan antrean command buffer & GC. */
-            await new Promise(function (res) { setTimeout(res, 12); });
+          if (IS_MOBILE && s > 0) {
+            /* Beri jeda 35 md tiap chunk di mobile agar Safari/Metal GPUProcess sempat mengosongkan antrean command buffer & staging readback. */
+            await new Promise(function (res) { setTimeout(res, 35); });
             if (stopFlag || batchStop) return null;
           }
           var t = performance.now();
@@ -4561,8 +4565,8 @@ async function runUvrPiecePipelined(o) {
             chunkTimer = setTimeout(function () {
               chunkTimer = null;
               killWorker();
-              reject(new Error("WebGPU UVR tidak merespons >45 detik pada chunk " + (s + 1) + "/" + runCount + " (kemungkinan GPU/Safari macet sementara). Sesi GPU telah direset; tekan Mulai Pisahkan Vokal untuk menjalankan ulang."));
-            }, 45000);
+              reject(new Error("WebGPU UVR tidak merespons >25 detik pada chunk " + (s + 1) + "/" + runCount + " (macet sementara di Safari Metal). Sesi GPU telah direset; matikan 'Mode cepat paralel DSP–GPU — UVR 9482' di Pengaturan Lanjutan lalu tekan Mulai Pisahkan Vokal."));
+            }, 25000);
           });
           try { inf = await Promise.race([wait, chunkTimeoutP]); }
           catch (e) { if (e.cancel || stopFlag) return null; throw e; }

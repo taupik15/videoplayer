@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1063");
+importScripts("dsp.js?v=1064");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -591,6 +591,10 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
         try { if (ot) ot.dispose(); } catch (e) {}
         try { tensor.dispose(); } catch (e) {}
         res = null; ot = null;
+      }
+      if (isMobile && currentBackend === "webgpu" && i < i1) {
+        /* Beri ruang 20 md antar chunk agar Safari/Metal GPUProcess sempat mengosongkan antrean command buffer & staging readback. */
+        await new Promise(function (resolve) { setTimeout(resolve, 20); });
       }
     }
     var segAbs = i * cfg.GEN;
