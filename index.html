@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1056"></script>
+<script src="theme.js?v=1057"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1056";
+var ASSET_V = "1057";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1000,16 +1000,16 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1056"></script>
-<script src="mp4mux.js?v=1056"></script>
-<script src="zip.js?v=1056"></script>
-<script src="vp9webm.js?v=1056"></script>
-<script src="petik.js?v=1056"></script>
-<script src="mobile.js?v=1056"></script>
-<script src="convenience.js?v=1056"></script>
-<script src="pipeline.js?v=1056"></script>
-<script src="dsp-pool.js?v=1056"></script>
-<script src="firstproc.js?v=1056"></script>
+<script src="exporter.js?v=1057"></script>
+<script src="mp4mux.js?v=1057"></script>
+<script src="zip.js?v=1057"></script>
+<script src="vp9webm.js?v=1057"></script>
+<script src="petik.js?v=1057"></script>
+<script src="mobile.js?v=1057"></script>
+<script src="convenience.js?v=1057"></script>
+<script src="pipeline.js?v=1057"></script>
+<script src="dsp-pool.js?v=1057"></script>
+<script src="firstproc.js?v=1057"></script>
 
 <script>
 (function () {
@@ -1070,9 +1070,11 @@ function restoreProcessSettings() {
     spPipeEl.checked = spPipePref;
     if (uvrPipeEl) uvrPipeEl.checked = uvrPipePref;
     if (uvrDepthEl && ["2", "3"].indexOf(String(saved.uvrDepth)) >= 0) uvrDepthEl.value = String(saved.uvrDepth);
+    else if (IS_MOBILE && uvrDepthEl) uvrDepthEl.value = "2";
     if (["2", "3"].indexOf(String(saved.spDepth)) >= 0) spDepthEl.value = String(saved.spDepth);
   } else if (IS_MOBILE) {
     $("pcsel").value = "1";
+    if (uvrDepthEl) uvrDepthEl.value = "2";
   }
 }
 function applyPiece() {
@@ -4449,6 +4451,11 @@ async function runUvrPiecePipelined(o) {
           times.chunks++;
           var est = modelBytes + uvrPipeDepth * (a.inp.byteLength * 2);
           if (est > lastPeakEst) lastPeakEst = est;
+          if (IS_MOBILE && s > 0 && s % 8 === 0) {
+            /* Beri jeda mikro 12 md tiap 8 chunk di mobile agar Safari/Metal WebGPU sempat mengosongkan antrean command buffer & GC. */
+            await new Promise(function (res) { setTimeout(res, 12); });
+            if (stopFlag || batchStop) return null;
+          }
           var t = performance.now();
           if (lastInferEnd) times.gpuIdle += t - lastInferEnd;
           var wait = waitOp("inferredMdx");
@@ -4456,8 +4463,17 @@ async function runUvrPiecePipelined(o) {
           wdi.inferStart = off();
           worker.postMessage({ op: "inferMdx", piece: o.p, chunk: s, chunks: runCount, inp: a.inp }, [a.inp.buffer]);
           var inf;
-          try { inf = await wait; }
+          var chunkTimer = null;
+          var chunkTimeoutP = new Promise(function (_, reject) {
+            chunkTimer = setTimeout(function () {
+              chunkTimer = null;
+              killWorker();
+              reject(new Error("WebGPU UVR tidak merespons >45 detik pada chunk " + (s + 1) + "/" + runCount + " (kemungkinan GPU/Safari macet sementara). Sesi GPU telah direset; tekan Mulai Pisahkan Vokal untuk menjalankan ulang."));
+            }, 45000);
+          });
+          try { inf = await Promise.race([wait, chunkTimeoutP]); }
           catch (e) { if (e.cancel || stopFlag) return null; throw e; }
+          finally { if (chunkTimer) { clearTimeout(chunkTimer); chunkTimer = null; } }
           lastInferEnd = performance.now();
           wdi.inferEnd = off(); wdi.vocalMs = inf.vocalMs; wdi.guideMs = 0;
           a.inp = null;
