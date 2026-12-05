@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1059");
+importScripts("dsp.js?v=1060");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -200,10 +200,20 @@ function buildSessionOpts(gpu, optLevel) {
       enableMemPattern: false
     };
   }
+  if (isMobile) {
+    /* WASM di mobile/iOS Safari: hindari "all" (pre-packing NCHWc) dan enableMemPattern (pra-alokasi buffer besar)
+       yang memicu lonjakan ratusan MB & Safari muat ulang tab pada model besar seperti Kim Vocal 2 (66,7 MB). */
+    return {
+      executionProviders: ["wasm"],
+      graphOptimizationLevel: optLevel || "basic",
+      enableCpuMemArena: false,
+      enableMemPattern: false
+    };
+  }
   return {
     executionProviders: ["wasm"],
     graphOptimizationLevel: optLevel || "all",
-    enableCpuMemArena: !isMobile,
+    enableCpuMemArena: true,
     enableMemPattern: true
   };
 }
@@ -211,6 +221,9 @@ function buildSessionOpts(gpu, optLevel) {
 async function createSessionWithFallback(bytes, gpu) {
   if (gpu) {
     return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic"));
+  }
+  if (isMobile) {
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic"));
   }
   try {
     return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "all"));
@@ -226,24 +239,28 @@ async function createPartSession(part, idx, state) {
   modelBytes += part.buf.byteLength;
   var bytes = new Uint8Array(part.buf);
   var session = null;
-  if (state.gpuStillOk) {
-    try {
-      session = await createSessionWithFallback(bytes, true);
-      state.backends.push("webgpu");
-    } catch (gpuErr) {
-      /* Sesi GPU gagal: bagian ini dan sisanya dibuat ulang dengan WASM dari buffer yang sama. */
-      state.gpuStillOk = false;
-      state.fallbackNote = "Sesi WebGPU gagal (" + ((gpuErr && gpuErr.message) || gpuErr) + "); memakai WASM.";
-      checkCancel();
-      currentStage = "membuat sesi WASM (cadangan) untuk " + (part.label || part.role || (idx + 1));
+  try {
+    if (state.gpuStillOk) {
+      try {
+        session = await createSessionWithFallback(bytes, true);
+        state.backends.push("webgpu");
+      } catch (gpuErr) {
+        /* Sesi GPU gagal: bagian ini dan sisanya dibuat ulang dengan WASM dari buffer yang sama. */
+        state.gpuStillOk = false;
+        state.fallbackNote = "Sesi WebGPU gagal (" + ((gpuErr && gpuErr.message) || gpuErr) + "); memakai WASM.";
+        checkCancel();
+        currentStage = "membuat sesi WASM (cadangan) untuk " + (part.label || part.role || (idx + 1));
+      }
     }
+    if (!session) {
+      session = await createSessionWithFallback(bytes, false);
+      state.backends.push("wasm");
+    }
+    sessions.push({ role: part.role, session: session });
+  } finally {
+    bytes = null;
+    part.buf = null;
   }
-  if (!session) {
-    session = await createSessionWithFallback(bytes, false);
-    state.backends.push("wasm");
-  }
-  sessions.push({ role: part.role, session: session });
-  part.buf = null;
 }
 
 function finishLoadState(state) {

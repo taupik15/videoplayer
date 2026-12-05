@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1059"></script>
+<script src="theme.js?v=1060"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1059";
+var ASSET_V = "1060";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1000,16 +1000,16 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1059"></script>
-<script src="mp4mux.js?v=1059"></script>
-<script src="zip.js?v=1059"></script>
-<script src="vp9webm.js?v=1059"></script>
-<script src="petik.js?v=1059"></script>
-<script src="mobile.js?v=1059"></script>
-<script src="convenience.js?v=1059"></script>
-<script src="pipeline.js?v=1059"></script>
-<script src="dsp-pool.js?v=1059"></script>
-<script src="firstproc.js?v=1059"></script>
+<script src="exporter.js?v=1060"></script>
+<script src="mp4mux.js?v=1060"></script>
+<script src="zip.js?v=1060"></script>
+<script src="vp9webm.js?v=1060"></script>
+<script src="petik.js?v=1060"></script>
+<script src="mobile.js?v=1060"></script>
+<script src="convenience.js?v=1060"></script>
+<script src="pipeline.js?v=1060"></script>
+<script src="dsp-pool.js?v=1060"></script>
+<script src="firstproc.js?v=1060"></script>
 
 <script>
 (function () {
@@ -3980,10 +3980,13 @@ $("petikUrl").addEventListener("keydown", function (ev) {
 async function prepareModel() {
   if (!source || busy) return;
   var model = currentModel();
+  var expectedModelBytes = model.parts.reduce(function (sum, part) { return sum + part.bytes; }, 0);
   var threads = threadEl.value | 0;
   var useGpu = gpuFlag();
   var nextInitKey = threads + "|" + useGpu;
-  var reuseWorker = !!(worker && workerInitKey === nextInitKey);
+  /* Di mobile/iOS Safari, memori linear WASM tidak bisa mengecil. Saat berganti ke model besar (>=50 MB seperti Kim Vocal 2),
+     buat Worker baru agar Safari melepas total memori WASM sesi model sebelumnya sebelum mengalokasikan model baru. */
+  var reuseWorker = !!(worker && workerInitKey === nextInitKey && !(IS_MOBILE && expectedModelBytes >= 50000000 && loadedKey));
   setBusy(true); setErr(null); setWarn("");
   if (!reuseWorker) {
     killWorker();
@@ -4024,7 +4027,6 @@ async function prepareModel() {
     } else {
       setStatus("Menggunakan ulang Worker runtime. Mengunduh model…");
     }
-    var expectedModelBytes = model.parts.reduce(function (sum, part) { return sum + part.bytes; }, 0);
     if (IS_MOBILE && expectedModelBytes >= 60000000) setWarn("Model ini membutuhkan alokasi WASM besar. Tutup tab/aplikasi lain sebelum menyiapkan model. Kualitas dan presisi model tidak diubah.");
     if (model.parts.length > 1) {
       /* Muat bagian model secara berurutan (fetch -> transfer -> buat sesi -> bebaskan buffer) agar RAM puncak mobile/iOS turun ~30%. */
@@ -4059,15 +4061,20 @@ async function prepareModel() {
     prepInfo.modelPrepMs = performance.now() - prepStartAt;
     prepInfo.warmMs = 0; prepInfo.warmNote = ""; prepInfo.dspNote = "";
     if ((model.kind === "spleeter" || model.kind === "mdx") && prepInfo.backend === "webgpu") {
-      setStatus("Pemanasan WebGPU (sekali per sesi model)…");
-      try {
-        var warmWait = waitOp("warmed");
-        worker.postMessage({ op: "warmSp", splits: model.kind === "spleeter" ? 2 : 0 });
-        var wr = await warmWait;
-        prepInfo.warmMs = wr.ms || 0; prepInfo.warmNote = wr.note || "";
-      } catch (we) {
-        if (we && we.cancel) throw we;
-        prepInfo.warmNote = "Pemanasan gagal (" + ((we && we.message) || we) + ").";
+      var skipMobileKimWarm = IS_MOBILE && model.id === "kim";
+      if (!skipMobileKimWarm) {
+        setStatus("Pemanasan WebGPU (sekali per sesi model)…");
+        try {
+          var warmWait = waitOp("warmed");
+          worker.postMessage({ op: "warmSp", splits: model.kind === "spleeter" ? 2 : 0 });
+          var wr = await warmWait;
+          prepInfo.warmMs = wr.ms || 0; prepInfo.warmNote = wr.note || "";
+        } catch (we) {
+          if (we && we.cancel) throw we;
+          prepInfo.warmNote = "Pemanasan gagal (" + ((we && we.message) || we) + ").";
+        }
+      } else {
+        prepInfo.warmNote = "Dilewati di mobile untuk hemat RAM Kim Vocal 2 (shader dikompilasi di chunk 1).";
       }
       var modelAndWarmDoneAt = performance.now();
       if (earlyDspPromise) {
