@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Petik — pengunduh media dari tautan publik yang didukung.">
-  <meta name="theme-color" content="#f6f1e8">
+  <meta name="theme-color" content="#f7f3eb">
   <title>Petik — Downloader Media Publik</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -17,17 +17,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,640&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./assets/index-CmY0gYam.css">
-  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=3.17.0">
-  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=3.17.0">
+  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=3.17.1">
+  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=3.17.1">
   <script defer src="./assets/petik-youtube-v1_16_1.js?v=1.21.1"></script>
   <script defer src="./assets/petik-app-v3_16.js?v=3.17.1"></script>
   <script defer src="./assets/petik-recovery-v1_21.js?v=1.21.1"></script>
 </head>
 <body>
+  <a class="skip-link" href="#download-form">Lewati ke form tautan</a>
   <main class="app-shell">
   <nav class="vp-site-nav" aria-label="Navigasi VideoPlayer">
-    <a href="../" aria-label="Kembali ke Vocal Remover"><span aria-hidden="true">←</span> Vocal Remover</a>
-    <span class="vp-site-current" aria-current="page">Petik Downloader</span>
+    <a class="vp-nav-item" href="../" aria-label="Kembali ke Vocal Remover"><span aria-hidden="true">←</span> Vocal Remover</a>
+    <span class="vp-nav-item vp-site-current" aria-current="page">Petik Downloader</span>
   </nav>
 
     <header class="topbar">
@@ -56,7 +57,7 @@
       <p class="helper-text">Tekan Ambil sekali. Setelah hasil muncul, kamu bisa berpindah Video dan Audio tanpa mengambil ulang.</p>
     </form>
 
-    <div id="status-area" class="status-area" aria-live="polite" hidden></div>
+    <div id="status-area" class="status-area" role="status" aria-live="polite" hidden></div>
     <section id="result-card" class="result-card" hidden aria-live="polite">
       <div class="thumbnail-wrap" id="thumbnail-wrap">
         <img id="media-thumb" alt="Thumbnail media" hidden>
@@ -137,7 +138,7 @@
     <div id="download-manager" class="download-manager" hidden>
       <div class="manager-row"><strong id="manager-title">Menyiapkan unduhan</strong><div class="manager-actions"><button type="button" id="retry-download" class="text-button" hidden>Coba lagi</button><button type="button" id="cancel-download" class="text-button">Batal</button></div></div>
       <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-      <p class="manager-status" id="manager-status">Menghubungi server...</p>
+      <p class="manager-status" id="manager-status" role="status" aria-live="polite">Menghubungi server...</p>
       <a class="direct-link" id="manual-download" href="#" rel="noopener" hidden>Unduh sekarang ↓</a>
       <div id="gallery-download-links" class="gallery-download-links" hidden aria-live="polite"></div>
     </div>
@@ -160,7 +161,7 @@
     <label class="field-label dialog-label" for="custom-api">API pilihan saya (opsional)</label>
     <input id="custom-api" class="settings-input" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://alamat-api-kamu.com">
     <p class="dialog-help">Urutan otomatis: API pilihan kamu (jika diisi) → server Petik (YouTube di server khusus YouTube, platform lain di server sosmed) → Cobalt. Isi alamat dasar API, tanpa /health atau /api/download.</p>
-    <div class="api-health" id="api-health">Server Petik: memeriksa saat dibutuhkan.</div>
+    <div class="api-health" id="api-health" role="status" aria-live="polite">Server Petik: memeriksa saat dibutuhkan.</div>
     <div class="dialog-actions"><button class="secondary-button" type="button" data-close="settings-dialog">Batal</button><button class="primary-button dialog-primary" id="settings-save" type="button">Simpan pengaturan</button></div>
   </dialog>
 
