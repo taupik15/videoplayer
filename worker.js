@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1058");
+importScripts("dsp.js?v=1059");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -189,13 +189,12 @@ async function onRelease() {
   self.postMessage({ op: "released" });
 }
 
-function buildSessionOpts(gpu, optLevel, nhwc) {
+function buildSessionOpts(gpu, optLevel) {
   if (gpu) {
-    /* WebGPU (terutama Safari/Metal): graphOptimizationLevel "basic" menghindari sisipan transpose layout CPU (NCHWc),
-       dan preferredLayout "NHWC" mengoptimalkan kernel Conv2D GPU tanpa mengubah presisi FP32. */
-    var gpuEp = nhwc ? { name: "webgpu", preferredLayout: "NHWC" } : "webgpu";
+    /* WebGPU (terutama Safari/Metal): graphOptimizationLevel "basic" menghindari sisipan transpose layout CPU (NCHWc)
+       yang justru memperlambat inferensi di WebGPU. */
     return {
-      executionProviders: [gpuEp, "wasm"],
+      executionProviders: ["webgpu", "wasm"],
       graphOptimizationLevel: optLevel || "basic",
       enableCpuMemArena: false,
       enableMemPattern: false
@@ -211,17 +210,13 @@ function buildSessionOpts(gpu, optLevel, nhwc) {
 
 async function createSessionWithFallback(bytes, gpu) {
   if (gpu) {
-    try {
-      return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic", true));
-    } catch (eNhwc) {
-      return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic", false));
-    }
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic"));
   }
   try {
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "all", false));
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "all"));
   } catch (eAll) {
     /* Jika optimasi graf "all" tidak didukung oleh suatu operator/browser, jatuh kembali ke "basic" (presisi tetap sama). */
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic", false));
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic"));
   }
 }
 
@@ -476,7 +471,7 @@ async function onWarmSp(m, mySeq) {
   }
   var shape = null, len = 0;
   if (kind === "spleeter" && sessions.length >= 2) {
-    var warmSplits = (m && (m.splits | 0) > 0) ? (m.splits | 0) : 4;
+    var warmSplits = (m && (m.splits | 0) > 0) ? (m.splits | 0) : 2;
     shape = [2, warmSplits, 512, 1024];
     len = 2 * warmSplits * 512 * 1024;
   } else if (kind === "mdx" && cfg && cfg.F && cfg.T) {

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1058"></script>
+<script src="theme.js?v=1059"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1058";
+var ASSET_V = "1059";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1000,16 +1000,16 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1058"></script>
-<script src="mp4mux.js?v=1058"></script>
-<script src="zip.js?v=1058"></script>
-<script src="vp9webm.js?v=1058"></script>
-<script src="petik.js?v=1058"></script>
-<script src="mobile.js?v=1058"></script>
-<script src="convenience.js?v=1058"></script>
-<script src="pipeline.js?v=1058"></script>
-<script src="dsp-pool.js?v=1058"></script>
-<script src="firstproc.js?v=1058"></script>
+<script src="exporter.js?v=1059"></script>
+<script src="mp4mux.js?v=1059"></script>
+<script src="zip.js?v=1059"></script>
+<script src="vp9webm.js?v=1059"></script>
+<script src="petik.js?v=1059"></script>
+<script src="mobile.js?v=1059"></script>
+<script src="convenience.js?v=1059"></script>
+<script src="pipeline.js?v=1059"></script>
+<script src="dsp-pool.js?v=1059"></script>
+<script src="firstproc.js?v=1059"></script>
 
 <script>
 (function () {
@@ -1027,9 +1027,6 @@ var SUB = 15 * SR;
    N = 4096 di kedua sisi, menghasilkan tepat 1024 frame (2 split penuh). Bentuk tensor ONNX sama dengan sebelumnya.
    Kelipatan hop (1024), jadi bufStart tiap jendela jatuh tepat di batas hop. MDX tetap 15 dtk (GEN tidak selaras). */
 var SUB_SPL = 1019 * 1024;
-/* Spleeter WebGPU (10.24.2): 2043 x 1024 sampel (~47,44 dtk) + konteks N=4096 di kedua sisi -> tepat 2048 frame (4 split penuh),
-   memangkas jumlah dispatch & readback WebGPU menjadi setengahnya dengan kualitas matematis identik. */
-var SUB_SPL_GPU = 2043 * 1024;
 function subFor(model) { return model && model.kind === "spleeter" ? SUB_SPL : SUB; }
 function subText(model) {
   var sec = subFor(model) / SR;
@@ -4065,7 +4062,7 @@ async function prepareModel() {
       setStatus("Pemanasan WebGPU (sekali per sesi model)…");
       try {
         var warmWait = waitOp("warmed");
-        worker.postMessage({ op: "warmSp", splits: model.kind === "spleeter" ? 4 : 0 });
+        worker.postMessage({ op: "warmSp", splits: model.kind === "spleeter" ? 2 : 0 });
         var wr = await warmWait;
         prepInfo.warmMs = wr.ms || 0; prepInfo.warmNote = wr.note || "";
       } catch (we) {
@@ -4604,7 +4601,7 @@ async function runGo(resume) {
       var len = Math.min(PIECE, total - start);
       var sink = await beginPiece(p + 1, len);
       activeSink = sink;
-      var SUBm = (model.kind === "spleeter" && prepInfo && prepInfo.backend === "webgpu") ? SUB_SPL_GPU : subFor(model);
+      var SUBm = subFor(model);
       var subCount = Math.ceil(len / SUBm);
       var times = { stft: 0, vocal: 0, guide: 0, istft: 0, wall: 0, read: 0, write: 0, chunks: 0, reused: 0, splits: 0, frames: 0, gpuIdle: 0, pipe: 0 };
       var tPiece = performance.now();
