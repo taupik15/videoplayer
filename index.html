@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1071"></script>
+<script src="theme.js?v=1072"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.23.9 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.23.13 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1071";
+var ASSET_V = "1072";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -633,6 +633,121 @@ button.btn-stop-live:hover:not(:disabled){background:rgba(162,50,43,.18)}
   .app-nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 }
 
+/* ===== v10.23.10–10.23.13: Performa 4 grup, Pengaturan 5 grup, Hasil/Pemutar/Ekspor, Visual Polish & Aksesibilitas ===== */
+.perf-groups{display:grid;gap:12px}
+.perf-group{
+  padding:12px 13px;border-radius:13px;border:1px solid var(--line);
+  background:var(--surface-soft);display:grid;gap:10px;
+}
+.perf-group-title{
+  margin:0;font-size:.82rem;font-weight:750;letter-spacing:.035em;text-transform:uppercase;color:var(--accent);
+}
+.perf-group .gpu-row{
+  margin:0;padding:10px 11px;border-radius:10px;border:1px solid var(--line);background:var(--surface);
+}
+.perf-group label{display:grid;gap:5px;min-width:0}
+.model-detail-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;
+}
+.model-detail-cell{
+  padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:grid;gap:2px;min-width:0;
+}
+.model-detail-cell span{font-size:.73rem;font-weight:680;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.model-detail-cell strong{font-size:.86rem;color:var(--ink);overflow-wrap:anywhere}
+.diag-section{
+  padding:12px 13px;border-radius:13px;border:1px solid var(--line);
+  background:var(--surface-soft);display:grid;gap:8px;margin-bottom:12px;
+}
+.diag-section:last-child{margin-bottom:0}
+.diag-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.diag-section-title{margin:0;font-size:.82rem;font-weight:750;letter-spacing:.035em;text-transform:uppercase;color:var(--accent)}
+.diag-section .gpu-bench{margin-top:0;padding-top:0;border-top:0}
+.diag-err-list{
+  list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:190px;overflow-y:auto;
+}
+.diag-err-item{
+  padding:8px 10px;border-radius:9px;border:1px solid rgba(162,50,43,.32);
+  background:rgba(162,50,43,.08);font-size:.8rem;line-height:1.4;color:var(--ink);overflow-wrap:anywhere;
+}
+.diag-err-time{display:block;font-size:.72rem;font-weight:700;color:var(--danger);margin-bottom:2px;font-variant-numeric:tabular-nums}
+.set-body{display:grid;gap:12px}
+.set-group{
+  padding:12px 13px;border-radius:13px;border:1px solid var(--line);
+  background:var(--surface-soft);display:grid;gap:9px;
+}
+.set-group h3{margin:0;font-size:.82rem;font-weight:750;letter-spacing:.035em;text-transform:uppercase;color:var(--accent)}
+.set-sub-divider{height:1px;background:var(--line);margin:2px 0}
+.set-shortcut-box{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:10px 11px;border-radius:10px;border:1px solid var(--line);background:var(--surface);
+}
+.set-shortcut-copy{display:grid;gap:2px;min-width:0;flex:1 1 180px}
+.set-shortcut-copy strong{font-size:.86rem;color:var(--ink)}
+.set-actions{display:flex;flex-wrap:wrap;gap:8px}
+.set-actions>button{flex:1 1 130px;min-height:44px}
+.player-shell{
+  margin-top:12px;padding:12px 13px;border-radius:14px;border:1px solid var(--line);
+  background:var(--surface-soft);display:grid;gap:10px;
+}
+.player-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.player-head-title{font-size:.82rem;font-weight:750;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.player-shell audio{width:100%;display:block;border-radius:10px}
+.ab-seg{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  padding:4px;border-radius:11px;border:1px solid var(--line);background:var(--surface);
+}
+.ab-seg button{min-height:44px;border-radius:8px;font-size:.84rem;font-weight:680}
+.merge-box{
+  margin-top:12px;padding:11px 13px;border-radius:13px;border:1px solid var(--line);
+  background:var(--surface-soft);display:grid;gap:7px;
+}
+.merge-box .row{margin:0}
+#list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#list>li.result-list-item{
+  padding:11px 12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--surface-soft);display:grid;gap:8px;
+}
+.result-item-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.result-item-title{font-weight:720;font-size:.9rem;color:var(--ink)}
+.result-item-meta{font-size:.8rem;color:var(--muted);line-height:1.45;font-variant-numeric:tabular-nums}
+#list .track-actions{display:flex;flex-wrap:wrap;gap:8px}
+#list .track-actions>button{flex:1 1 120px;min-height:44px;background:var(--surface)}
+.export-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.export-grid>label{margin:0;display:grid;gap:5px;min-width:0}
+.export-info-box{
+  margin-top:10px;padding:10px 12px;border-radius:11px;border:1px solid var(--line);
+  background:var(--surface-soft);font-size:.84rem;color:var(--ink);line-height:1.45;
+}
+.export-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.export-actions>button{min-height:44px}
+.export-actions #xgo{grid-column:1 / -1}
+.video-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.video-actions>button{min-height:44px}
+.video-actions #vgo{grid-column:1 / -1}
+/* Aksesibilitas & target sentuh konsisten (v10.23.13) */
+button,select,input[type="text"],input[type="url"],input[type="number"]{min-height:44px}
+.rate-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.rate-row label{display:inline-flex;align-items:center;gap:6px;min-height:40px;font-size:.84rem}
+.rate-row select{min-height:40px;width:auto}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,[tabindex]:focus-visible{
+  outline:2.5px solid var(--focus);outline-offset:2px;
+}
+.card,dialog.guide,.perf-group,.set-group{min-width:0;max-width:100%}
+pre.diag{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:520px){
+  body{padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .export-grid,.model-detail-grid{grid-template-columns:1fr}
+  dialog.guide{width:min(96vw,680px);max-width:96vw}
+}
+@media(max-width:360px){
+  .export-actions,.video-actions,.ab-seg{grid-template-columns:1fr}
+  .export-actions #xgo,.video-actions #vgo{grid-column:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
+
 </style>
 </head>
 <body>
@@ -841,78 +956,98 @@ button.btn-stop-live:hover:not(:disabled){background:rgba(162,50,43,.18)}
 <p id="err" role="alert"></p>
 <p id="errHint" class="sub" role="status"></p>
 <section class="card" id="resultCard" hidden aria-labelledby="resultHeading">
-<h2 id="resultHeading">Hasil vokal</h2>
-<p class="sub">Hasil vokal disimpan per bagian untuk membatasi penggunaan memori. Pemrosesan menggunakan jendela pendek agar lebih aman untuk perangkat mobile.</p>
-<ul id="list" role="list" aria-labelledby="resultHeading"></ul>
-<audio id="player" controls preload="metadata"></audio>
-<div class="rate-row">
-<label><input id="playNext" type="checkbox"> <span>Putar berurutan</span></label>
-<label><input id="playLoop" type="checkbox"> <span>Ulang bagian</span></label>
-<label><span>Kecepatan</span> <select id="playRate" aria-label="Kecepatan putar"></select></label>
+<div class="card-head">
+  <div class="card-title-wrap"><span class="card-step-badge" aria-hidden="true">4</span><h2 id="resultHeading" style="margin:0">Hasil vokal</h2></div>
+  <span id="resultSummaryBadge" class="status-pill" data-tone="ready">Hasil Vokal</span>
 </div>
-<div class="row" style="margin-top:8px" role="group" aria-label="Bandingkan asli dan vokal">
-<button id="abOrig" type="button" class="ghost" aria-pressed="false" disabled>Dengar asli</button>
-<button id="abVocal" type="button" class="ghost" aria-pressed="false" disabled>Dengar vokal</button>
+<p class="sub">Hanya trek <strong>Hasil Vokal</strong> yang disimpan per bagian untuk membatasi memori perangkat. Anda dapat memutar vokal atau membandingkannya langsung dengan audio asli.</p>
+<ul id="list" role="list" aria-labelledby="resultHeading" style="margin-top:10px"></ul>
+<div class="player-shell">
+  <div class="player-head">
+    <span class="player-head-title">Pemutar &amp; Perbandingan A/B</span>
+    <span id="abModeBadge" class="status-pill" data-tone="ready">Hasil Vokal</span>
+  </div>
+  <audio id="player" controls preload="metadata"></audio>
+  <div class="rate-row">
+    <label><input id="playNext" type="checkbox"> <span>Putar berurutan</span></label>
+    <label><input id="playLoop" type="checkbox"> <span>Ulang bagian</span></label>
+    <label><span>Kecepatan</span> <select id="playRate" aria-label="Kecepatan putar"></select></label>
+  </div>
+  <div class="ab-seg" role="group" aria-label="Bandingkan audio asli dan hasil vokal">
+    <button id="abOrig" type="button" class="ghost" aria-pressed="false" disabled>Audio Asli</button>
+    <button id="abVocal" type="button" class="ghost" aria-pressed="false" disabled>Hasil Vokal</button>
+  </div>
+  <p id="abNote" class="sub" role="status" aria-live="polite">Perbandingan A/B memindahkan posisi waktu yang sama antara berkas asli dan hasil vokal.</p>
 </div>
-<p id="abNote" class="sub" role="status" style="margin-top:6px">Perbandingan A/B memindahkan posisi waktu yang sama antara berkas asli dan hasil vokal.</p>
-<div class="row" style="margin-top:10px">
-<button id="merge" type="button" class="ghost" disabled>Gabung WAV</button>
+<div class="merge-box">
+  <div class="row">
+    <button id="merge" type="button" class="ghost" disabled>Gabung semua bagian ke WAV</button>
+  </div>
+  <p id="mergeNote" class="sub">Gabung aktif setelah ada minimal 2 bagian. Hasil vokal digabung tanpa inferensi ulang.</p>
 </div>
-<p id="mergeNote" class="sub" style="margin-top:8px">Gabung aktif setelah ada minimal 2 bagian. Hasil vokal digabung tanpa inferensi ulang.</p>
 </section>
 <section class="card" id="exportCard" hidden aria-labelledby="exportHeading">
-<h2 id="exportHeading">Ekspor hasil</h2>
-<p class="sub">Ekspor memakai hasil yang sudah selesai tanpa menjalankan model lagi. Pilih format dan kualitas file sesuai kebutuhan.</p>
-<label style="margin-top:8px">Panjang file unduhan (hanya untuk ekspor)
-<select id="xsplit">
-<option value="120">2 menit</option>
-<option value="300">5 menit</option>
-<option value="custom">Custom</option>
-<option value="0">Tanpa pecah</option>
-</select>
-</label>
-<label id="xcustomWrap" style="margin-top:8px" hidden>Menit per file unduhan
-<input id="xcustom" type="number" min="0.5" step="0.5" value="3" inputmode="decimal">
-</label>
-<label style="margin-top:8px">Format
-<select id="xfmt"></select>
-</label>
-<label id="xkbpsWrap" style="margin-top:8px">Bitrate
-<select id="xkbps"></select>
-</label>
-<label id="xsrWrap" style="margin-top:8px">Sample rate WAV
-<select id="xsr">
-<option value="44100">44,1 kHz (asli)</option>
-<option value="32000">32 kHz</option>
-<option value="22050">22,05 kHz (setengah ukuran)</option>
-</select>
-</label>
-<details style="margin-top:14px">
-<summary style="font-weight:650;cursor:pointer;padding:8px 0">Pengaturan lanjutan vokal</summary>
-<div class="grid2" style="margin-top:8px">
-<label>Volume vokal <span id="xvgainLabel" class="sub">100%</span><input id="xvgain" type="range" min="0" max="150" step="1" value="100"></label>
-<label>Potong awal (detik)<input id="xtrimStart" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
-<label>Potong akhir (detik)<input id="xtrimEnd" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
-<label>Fade in (detik)<input id="xfadeIn" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
-<label>Fade out (detik)<input id="xfadeOut" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
+<div class="card-head">
+  <div class="card-title-wrap"><h2 id="exportHeading" style="margin:0">Ekspor audio vokal</h2></div>
+  <span class="status-pill" data-tone="cached">Tanpa inferensi ulang</span>
 </div>
-</details>
+<p class="sub">Ekspor memakai hasil vokal yang sudah selesai. Pilih format, kualitas, dan panjang file unduhan sesuai kebutuhan.</p>
+<div class="export-grid">
+  <label>Format audio
+    <select id="xfmt"></select>
+  </label>
+  <label id="xkbpsWrap">Bitrate
+    <select id="xkbps"></select>
+  </label>
+  <label id="xsrWrap">Sample rate WAV
+    <select id="xsr">
+      <option value="44100">44,1 kHz (asli)</option>
+      <option value="32000">32 kHz</option>
+      <option value="22050">22,05 kHz (setengah ukuran)</option>
+    </select>
+  </label>
+  <label>Panjang file unduhan
+    <select id="xsplit">
+      <option value="120">2 menit</option>
+      <option value="300">5 menit</option>
+      <option value="custom">Custom</option>
+      <option value="0">Tanpa pecah</option>
+    </select>
+  </label>
+  <label id="xcustomWrap" hidden>Menit per file unduhan
+    <input id="xcustom" type="number" min="0.5" step="0.5" value="3" inputmode="decimal">
+  </label>
+</div>
 <label style="margin-top:10px">Nama file audio hasil
-<input id="xname" type="text" placeholder="nama-video-vokal" autocomplete="off"></label>
+  <input id="xname" type="text" placeholder="nama-video-vokal" autocomplete="off">
+</label>
+<details class="adv" style="margin-top:12px">
+  <summary style="font-weight:650;cursor:pointer;padding:8px 0">Pengaturan lanjutan vokal (volume, trim, fade)</summary>
+  <div class="grid2" style="margin-top:8px">
+    <label>Volume vokal <span id="xvgainLabel" class="sub">100%</span><input id="xvgain" type="range" min="0" max="150" step="1" value="100"></label>
+    <label>Potong awal (detik)<input id="xtrimStart" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
+    <label>Potong akhir (detik)<input id="xtrimEnd" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
+    <label>Fade in (detik)<input id="xfadeIn" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
+    <label>Fade out (detik)<input id="xfadeOut" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
+  </div>
+</details>
 <div id="xAntiClipWrap" class="anticlip-bar" role="status" aria-live="polite" hidden>
-<span id="xAntiClipText"></span>
-<div class="row"><button id="xAntiClipBtn" type="button" class="ghost">Terapkan gain aman</button></div>
+  <span id="xAntiClipText"></span>
+  <div class="row"><button id="xAntiClipBtn" type="button" class="ghost">Terapkan gain aman</button></div>
 </div>
-<p id="xinfo" class="sub" style="margin-top:8px"></p>
-<div class="row" style="margin-top:10px">
-<button id="xpreview" type="button" class="ghost" disabled>Preview setelan · 30 detik</button>
-<button id="xgo" type="button" disabled>Ekspor</button>
-<button id="xstop" type="button" class="ghost" disabled>Berhenti</button>
+<p id="xinfo" class="export-info-box" role="status"></p>
+<div class="export-actions">
+  <button id="xgo" type="button" disabled>Ekspor Audio</button>
+  <button id="xpreview" type="button" class="ghost" disabled>Preview setelan · 30 detik</button>
+  <button id="xstop" type="button" class="ghost" disabled>Berhenti</button>
 </div>
-<p id="xst" class="sub" style="margin-top:8px"></p>
+<p id="xst" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>
 </section>
 <section class="card" id="vcard" hidden aria-labelledby="videoHeading">
-<h2 id="videoHeading">Video</h2>
+<div class="card-head">
+  <div class="card-title-wrap"><h2 id="videoHeading" style="margin:0">Ekspor &amp; Pratinjau Video</h2></div>
+  <span class="status-pill" data-tone="cached">Salin trek video</span>
+</div>
 <p id="vinfo" class="sub">Video sumber akan tampil di sini.</p>
 <canvas id="remotePreviewCanvas" class="video-preview" hidden aria-label="Preview video tautan, mengikuti sumber preview atas"></canvas>
 <video id="vview" class="video-preview" controls playsinline preload="metadata"></video>
@@ -926,59 +1061,59 @@ button.btn-stop-live:hover:not(:disabled){background:rgba(162,50,43,.18)}
   <input id="remoteSeek" type="range" min="0" max="0" step="0.05" value="0" aria-label="Posisi video preview bawah" disabled>
   <div class="remote-playback-time"><span id="remoteCurrentTime">0:00</span><span id="remoteDuration">0:00</span></div>
 </div>
-<div id="remoteAudioControls" class="row" style="margin-top:9px" hidden>
-<button id="remoteAudioSource" type="button" class="ghost" aria-pressed="true">Dengarkan audio asli</button>
-<button id="remoteAudioVocal" type="button" class="ghost" aria-pressed="false" disabled>Dengarkan hasil vokal</button>
+<div id="remoteAudioControls" class="ab-seg" style="margin-top:9px" hidden>
+  <button id="remoteAudioSource" type="button" class="ghost" aria-pressed="true">Audio Asli</button>
+  <button id="remoteAudioVocal" type="button" class="ghost" aria-pressed="false" disabled>Hasil Vokal</button>
 </div>
 <p id="remotePreviewNote" class="sub" style="margin-top:6px" hidden>Preview bawah mengikuti gambar dan posisi waktu preview tautan di atas. Pilih audio yang ingin didengarkan.</p>
 <p id="vmeta" class="video-meta"></p>
 <label id="vcmpw" style="margin-top:10px" hidden>Pratinjau video
-<select id="vcmp">
-<option value="res">Hasil vokal</option>
-<option value="orig">Video asli</option>
-</select>
+  <select id="vcmp">
+    <option value="res">Hasil vokal</option>
+    <option value="orig">Video asli</option>
+  </select>
 </label>
 <details class="adv" style="margin-top:12px">
-<summary>Pengaturan ekspor video</summary>
-<div class="grid2" style="margin-top:8px">
-<label>Bitrate audio AAC
-<select id="vkbps">
-<option value="96">96 kbps</option>
-<option value="128">128 kbps</option>
-<option value="160" selected>160 kbps</option>
-<option value="192">192 kbps</option>
-<option value="256">256 kbps</option>
-</select>
-</label>
-<label>Format video
-<select id="vbrand">
-<option value="same">Sama dengan sumber</option>
-<option value="mp4">MP4</option>
-<option value="mov">MOV</option>
-</select>
-</label>
-<label>Nama file hasil
-<input id="vname" type="text" placeholder="nama-video-vokal" autocomplete="off">
-</label>
-<label>Volume audio asli yang dicampur <span id="vorigGainLabel" class="sub">0%</span>
-<input id="vorigGain" type="range" min="0" max="100" step="1" value="0">
-</label>
-<label>Geser audio (ms)
-<input id="vofs" type="number" value="0" min="-500" max="500" step="10" inputmode="numeric">
-</label>
-</div>
-<p class="sub" style="margin-top:6px">Nilai positif membuat audio lebih lambat; nilai negatif membuat audio lebih cepat. Trek video asli disalin tanpa encode ulang. Untuk VP9, ekspor memakai kontainer MP4 dan kompatibilitas pemutaran bergantung pada browser/perangkat.</p>
+  <summary>Pengaturan ekspor video</summary>
+  <div class="grid2" style="margin-top:8px">
+    <label>Bitrate audio AAC
+      <select id="vkbps">
+        <option value="96">96 kbps</option>
+        <option value="128">128 kbps</option>
+        <option value="160" selected>160 kbps</option>
+        <option value="192">192 kbps</option>
+        <option value="256">256 kbps</option>
+      </select>
+    </label>
+    <label>Format video
+      <select id="vbrand">
+        <option value="same">Sama dengan sumber</option>
+        <option value="mp4">MP4</option>
+        <option value="mov">MOV</option>
+      </select>
+    </label>
+    <label>Nama file hasil
+      <input id="vname" type="text" placeholder="nama-video-vokal" autocomplete="off">
+    </label>
+    <label>Volume audio asli yang dicampur <span id="vorigGainLabel" class="sub">0%</span>
+      <input id="vorigGain" type="range" min="0" max="100" step="1" value="0">
+    </label>
+    <label>Geser audio (ms)
+      <input id="vofs" type="number" value="0" min="-500" max="500" step="10" inputmode="numeric">
+    </label>
+  </div>
+  <p class="sub" style="margin-top:6px">Nilai positif membuat audio lebih lambat; nilai negatif membuat audio lebih cepat. Trek video asli disalin tanpa encode ulang. Untuk VP9, ekspor memakai kontainer MP4 dan kompatibilitas pemutaran bergantung pada browser/perangkat.</p>
 </details>
 <label style="margin-top:12px">Kualitas video sumber
-<select id="vquality">
-<option value="local">Asli (file perangkat)</option>
-</select>
+  <select id="vquality">
+    <option value="local">Asli (file perangkat)</option>
+  </select>
 </label>
-<p class="sub">Untuk tautan, pilihan ini menjadi batas kualitas saat Petik mengambil video sumber setelah tombol Unduh Video ditekan. Untuk File Manager, video asli digunakan tanpa unduh ulang atau encode ulang.</p>
-<div class="row" style="margin-top:12px">
-<button id="vgo" type="button" disabled>Simpan Vokal ke Video</button>
-<button id="vstop" type="button" class="ghost" disabled>Berhenti</button>
-<button id="vdl" type="button" class="ghost" disabled>Unduh Video</button>
+<p class="sub">Untuk tautan, pilihan ini menjadi batas kualitas saat Petik mengambil video sumber setelah tombol Unduh Video ditekan. Untuk File Lokal, video asli digunakan tanpa unduh ulang atau encode ulang.</p>
+<div class="video-actions">
+  <button id="vgo" type="button" disabled>Simpan Vokal ke Video</button>
+  <button id="vdl" type="button" class="ghost" disabled>Unduh Video</button>
+  <button id="vstop" type="button" class="ghost" disabled>Berhenti</button>
 </div>
 <p id="vst" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>
 <p id="vdiag" class="sub" style="margin-top:6px;word-break:break-all"></p>
@@ -1000,7 +1135,7 @@ button.btn-stop-live:hover:not(:disabled){background:rgba(162,50,43,.18)}
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.23.9</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.23.13</p>
 Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -1022,7 +1157,7 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <h3>Cara pakai</h3>
 <ol>
 <li><strong>Sumber:</strong> Pilih berkas di tab <strong>File Lokal</strong>, <strong>Dari Tautan</strong>, atau <strong>Batch</strong>.</li>
-<li><strong>Pengaturan:</strong> Pilih preset tersimpan atau model pemisah vokal (pengaturan WebGPU, pipeline, detail model, dan diagnostik tersedia di tombol <strong>Performa &amp; Lanjutan</strong>).</li>
+<li><strong>Pengaturan:</strong> Pilih preset tersimpan atau model pemisah vokal (pengaturan WebGPU, pipeline, detail model, dan diagnostik tersedia di tombol <strong>Performa &amp; Lanjutan</strong> atau di <strong>Pengaturan → Lanjutan</strong>).</li>
 <li><strong>Proses:</strong> Tekan <strong>Mulai Pisahkan Vokal</strong>. Status kesiapan model dan pemrosesan audio ditampilkan terpisah.</li>
 <li><strong>Hasil &amp; Ekspor:</strong> Putar hasil vokal, bandingkan dengan audio asli (A/B), lalu ekspor audio atau simpan vokal ke video.</li>
 </ol>
@@ -1035,15 +1170,15 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <li>Bila proses terhenti, gunakan Lanjutkan dari bagian terakhir.</li>
 </ul>
 <h3>Tampilan</h3>
-<p>Tema (Terang Light Cream sebagai bawaan, Gelap AMOLED hitam pekat, atau Ikuti sistem), penahan layar, notifikasi, penyimpanan, dan reset pengaturan tersedia di menu <strong>Pengaturan</strong> pada bar atas. Halaman Petik Downloader tetap memakai tema terang.</p>
+<p>Tema (Terang Light Cream sebagai bawaan, Gelap AMOLED hitam pekat, atau Ikuti sistem), pengalaman layar &amp; notifikasi, penyimpanan, koneksi server, dan pintasan Performa tersedia di menu <strong>Pengaturan</strong> pada bar atas. Halaman Petik Downloader tetap memakai tema terang.</p>
 <h3>Offline</h3>
 <p>Setelah dibuka sekali dengan internet, aplikasi dan runtime ONNX (folder ort/) tersimpan di perangkat, dan model tersimpan setelah pertama diunduh. Berkas runtime WASM dan WebGPU yang besar tersimpan saat pertama kali dipakai, jadi jalankan tiap mode sekali dengan internet. Ekspor MP3 masih memuat lamejs dari internet kecuali berkas lib/lame.min.js ditambahkan. Di iPhone, Safari bisa menghapus data situs yang lama tidak dibuka; menambahkan ke Layar Utama membantu menjaganya.</p>
 <h3>WebGPU</h3>
-<p>Saklar WebGPU di menu <strong>Performa &amp; Diagnostik</strong> otomatis menyala saat GPU didukung browser untuk mempercepat inferensi. Bila GPU tidak tersedia atau gagal, aplikasi otomatis kembali ke WASM. Khusus Kim Vocal 2 di perangkat mobile/iPhone otomatis memakai WASM hemat memori agar Safari tidak memuat ulang tab. Mengubah saklar melepas model dan sesi GPU juga dilepas otomatis saat tab ke latar belakang. Uji banding kecepatan dan kemiripan hasil WASM vs WebGPU tersedia di tab <strong>Diagnostik</strong>.</p>
+<p>Saklar WebGPU di menu <strong>Performa &amp; Diagnostik</strong> otomatis menyala saat GPU didukung browser untuk mempercepat inferensi. Bila GPU tidak tersedia atau gagal, aplikasi otomatis kembali ke WASM. Khusus Kim Vocal 2 di perangkat mobile/iPhone secara bawaan memakai WASM hemat memori agar Safari tidak memuat ulang tab, dengan opsi eksperimental <strong>Paksa WebGPU</strong> bila ingin menguji langsung. Mengubah saklar melepas model dan sesi GPU juga dilepas otomatis saat tab ke latar belakang. Uji banding kecepatan dan kemiripan hasil WASM vs WebGPU tersedia di tab <strong>Diagnostik</strong>.</p>
 <h3>Model</h3>
 <p>Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Semua berjalan lokal di perangkat lewat ONNX Runtime Web (WebGPU atau WASM).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.23.9.</p>
+<p id="guideVersion">VideoPlayer versi 10.23.13.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1051,49 +1186,59 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <div class="guide-head"><h2 id="settingsTitle">Pengaturan</h2><button id="settingsClose" type="button" class="ghost">Tutup</button></div>
 <div class="guide-body set-body">
 <section class="set-group" aria-labelledby="setTampilan">
-<h3 id="setTampilan">Tampilan</h3>
-<div class="set-row"><label for="themePref">Tema</label><select id="themePref" aria-describedby="themeNote"><option value="light">Terang (Light Cream · bawaan)</option><option value="dark">Gelap (AMOLED)</option><option value="auto">Ikuti sistem perangkat</option></select></div>
-<p id="themeNote" class="sub" role="status" aria-live="polite"></p>
+  <h3 id="setTampilan">1. Tampilan</h3>
+  <div class="set-row"><label for="themePref">Tema</label><select id="themePref" aria-describedby="themeNote"><option value="light">Terang (Light Cream · bawaan)</option><option value="dark">Gelap (AMOLED)</option><option value="auto">Ikuti sistem perangkat</option></select></div>
+  <p id="themeNote" class="sub" role="status" aria-live="polite"></p>
 </section>
-<section class="set-group" aria-labelledby="setLayar">
-<h3 id="setLayar">Layar</h3>
-<p id="wakeNote" class="sub" role="status"></p>
-</section>
-<section class="set-group" aria-labelledby="setNotif">
-<h3 id="setNotif">Notifikasi</h3>
-<div class="set-row"><label for="notifyDone">Beri tahu saat selesai</label><input id="notifyDone" type="checkbox" role="switch" class="switch" aria-describedby="notifyNote"></div>
-<p id="notifyNote" class="sub" role="status">Bawaan mati. Judul tab tetap berubah saat selesai bila tab sedang di background.</p>
+<section class="set-group" aria-labelledby="setPengalaman">
+  <h3 id="setPengalaman">2. Pengalaman (Layar &amp; Notifikasi)</h3>
+  <p id="wakeNote" class="sub" role="status"></p>
+  <div class="set-sub-divider"></div>
+  <div class="set-row"><label for="notifyDone">Beri tahu saat selesai</label><input id="notifyDone" type="checkbox" role="switch" class="switch" aria-describedby="notifyNote"></div>
+  <p id="notifyNote" class="sub" role="status">Bawaan mati. Judul tab tetap berubah saat selesai bila tab sedang di background.</p>
 </section>
 <section class="set-group" aria-labelledby="setSimpan">
-<h3 id="setSimpan">Penyimpanan</h3>
-<p id="storageInfo" class="sub" role="status">Memeriksa penyimpanan…</p>
-<div class="set-actions"><button id="storagePersist" type="button" class="ghost">Minta penyimpanan persisten</button><button id="storageClear" type="button" class="ghost">Hapus data model</button></div>
-<div id="clearBox" class="reset-box" hidden>
-<p role="alert">Model yang sudah diunduh akan dihapus dari perangkat dan diunduh ulang saat dipakai lagi (puluhan MB per model). Riwayat dan pengaturan tidak dihapus.</p>
-<div class="row"><button id="clearYes" type="button">Ya, hapus</button><button id="clearNo" type="button" class="ghost">Batal</button></div>
-</div>
-<p id="storageMsg" class="sub" role="status"></p>
+  <h3 id="setSimpan">3. Penyimpanan</h3>
+  <p id="storageInfo" class="sub" role="status">Memeriksa penyimpanan…</p>
+  <div class="set-actions"><button id="storagePersist" type="button" class="ghost">Minta penyimpanan persisten</button><button id="storageClear" type="button" class="ghost">Hapus data model</button></div>
+  <div id="clearBox" class="reset-box" hidden>
+    <p role="alert">Model yang sudah diunduh akan dihapus dari perangkat dan diunduh ulang saat dipakai lagi (puluhan MB per model). Riwayat dan pengaturan tidak dihapus.</p>
+    <div class="row"><button id="clearYes" type="button">Ya, hapus</button><button id="clearNo" type="button" class="ghost">Batal</button></div>
+  </div>
+  <p id="storageMsg" class="sub" role="status" aria-live="polite"></p>
 </section>
 <section class="set-group" aria-labelledby="setServer">
-<h3 id="setServer">Server Tautan (YouTube &amp; Cobalt)</h3>
-<p class="sub">Opsional: isi URL HTTPS server backend pribadi jika server publik sedang kena anti-bot YouTube. Kosongkan untuk memakai bawaan.</p>
-<label for="customYtApi">URL API YouTube Petik (opsional)
-<input id="customYtApi" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://server-kamu.onrender.com">
-</label>
-<label for="customCobaltApi">URL Server Cobalt pribadi (opsional)
-<input id="customCobaltApi" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://cobalt-kamu.domain.com">
-</label>
-<div class="set-actions"><button id="saveCustomEndpoints" type="button" class="ghost">Simpan server</button><button id="clearCustomEndpoints" type="button" class="ghost">Pakai bawaan</button></div>
-<p id="customEpMsg" class="sub" role="status" aria-live="polite"></p>
+  <h3 id="setServer">4. Koneksi &amp; Server Tautan</h3>
+  <p class="sub">Opsional: isi URL HTTPS server backend pribadi jika server publik sedang kena anti-bot YouTube. Kosongkan untuk memakai bawaan.</p>
+  <label for="customYtApi">URL API YouTube Petik (opsional)
+    <input id="customYtApi" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://server-kamu.onrender.com">
+  </label>
+  <label for="customCobaltApi">URL Server Cobalt pribadi (opsional)
+    <input id="customCobaltApi" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://cobalt-kamu.domain.com">
+  </label>
+  <div class="set-actions">
+    <button id="saveCustomEndpoints" type="button" class="ghost">Simpan server</button>
+    <button id="testCustomEndpoints" type="button" class="ghost">Cek koneksi</button>
+    <button id="clearCustomEndpoints" type="button" class="ghost">Pakai bawaan</button>
+  </div>
+  <p id="customEpMsg" class="sub" role="status" aria-live="polite"></p>
 </section>
 <section class="set-group" aria-labelledby="setReset">
-<h3 id="setReset">Reset</h3>
-<button id="resetSettings" type="button" class="ghost">Reset pengaturan</button>
-<div id="resetBox" class="reset-box" hidden>
-<p role="alert">Pengaturan proses (model, thread, panjang segmen) akan dikembalikan ke bawaan dan halaman dimuat ulang. Preset tersimpan dan riwayat aktivitas tidak dihapus, tetapi berkas yang sedang dipilih akan dilepas.</p>
-<div class="row"><button id="resetYes" type="button">Ya, reset</button><button id="resetNo" type="button" class="ghost">Batal</button></div>
-</div>
-<p id="resetMsg" class="sub" role="status"></p>
+  <h3 id="setReset">5. Lanjutan &amp; Reset</h3>
+  <div class="set-shortcut-box">
+    <div class="set-shortcut-copy">
+      <strong>Performa, Model &amp; Diagnostik</strong>
+      <span class="sub">Atur WebGPU, pipeline DSP–GPU, thread CPU, segmen, dan uji banding.</span>
+    </div>
+    <button id="openPerfFromSettings" type="button" class="ghost">Buka Performa</button>
+  </div>
+  <div class="set-sub-divider"></div>
+  <button id="resetSettings" type="button" class="ghost">Reset pengaturan proses</button>
+  <div id="resetBox" class="reset-box" hidden>
+    <p role="alert">Pengaturan proses (model, thread, panjang segmen) akan dikembalikan ke bawaan dan halaman dimuat ulang. Preset tersimpan dan riwayat aktivitas tidak dihapus, tetapi berkas yang sedang dipilih akan dilepas.</p>
+    <div class="row"><button id="resetYes" type="button">Ya, reset</button><button id="resetNo" type="button" class="ghost">Batal</button></div>
+  </div>
+  <p id="resetMsg" class="sub" role="status" aria-live="polite"></p>
 </section>
 </div>
 </dialog>
@@ -1101,101 +1246,138 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <div class="guide-head"><h2 id="perfTitle">Performa &amp; Diagnostik</h2><button id="perfClose" type="button" class="ghost">Tutup</button></div>
 <div class="guide-body">
 <div class="perf-tabs" role="tablist" aria-label="Menu performa dan diagnostik">
-<button id="perfTabBtnMain" class="perf-tab" type="button" role="tab" aria-selected="true" aria-controls="perfPanelMain" data-perf-tab="perf">Performa</button>
-<button id="perfTabBtnModel" class="perf-tab" type="button" role="tab" aria-selected="false" aria-controls="perfPanelModel" data-perf-tab="model">Detail Model</button>
-<button id="perfTabBtnDiag" class="perf-tab" type="button" role="tab" aria-selected="false" aria-controls="perfPanelDiag" data-perf-tab="diag">Diagnostik</button>
+  <button id="perfTabBtnMain" class="perf-tab" type="button" role="tab" aria-selected="true" aria-controls="perfPanelMain" data-perf-tab="perf">Performa</button>
+  <button id="perfTabBtnModel" class="perf-tab" type="button" role="tab" aria-selected="false" aria-controls="perfPanelModel" data-perf-tab="model">Detail Model</button>
+  <button id="perfTabBtnDiag" class="perf-tab" type="button" role="tab" aria-selected="false" aria-controls="perfPanelDiag" data-perf-tab="diag">Diagnostik</button>
 </div>
 
 <div id="perfPanelMain" class="perf-panel" role="tabpanel" aria-labelledby="perfTabBtnMain">
-<div class="adv-body" style="padding-top:0">
-<div class="gpu-row">
-<div class="gpu-head"><label for="webgpu">WebGPU (percepat dengan GPU)</label>
-<input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
-<p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
-</div>
-<div class="gpu-row" id="spPipeRow">
-<div class="gpu-head"><label for="spPipe">Mode cepat paralel DSP–GPU — Spleeter</label>
-<input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
-<p id="spPipeNote" class="sub">Khusus model Spleeter + WebGPU. Menjalankan STFT dan ISTFT di dua Worker persisten paralel dengan GPU. Kualitas audio sama.</p>
-<label for="spDepth" style="margin-top:6px">Buffer paralel Spleeter (kedalaman pipeline)
-<select id="spDepth"><option value="3" selected>3 jendela (cepat, bawaan)</option><option value="2">2 jendela (hemat memori)</option></select></label>
-<p id="spDepthNote" class="sub">Khusus pipeline Spleeter. Pilih 2 jendela bila tab mati di file sangat panjang. Hasil audio sama.</p>
-</div>
-<div class="gpu-row" id="uvrPipeRow">
-<div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR 9482 / 9703</label>
-<input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote"></div>
-<p id="uvrPipeNote" class="sub">Opsional untuk UVR 9482 / 9703 + WebGPU. Kualitas audio identik.</p>
-<label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
-<select id="uvrDepth"><option value="3">3 chunk (cepat)</option><option value="2" selected>2 chunk (hemat memori, bawaan)</option></select></label>
-<p id="uvrDepthNote" class="sub">Khusus pipeline UVR bila dinyalakan. Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri. Hasil audio sama.</p>
-</div>
-<div class="gpu-row" id="kimMobileRow">
-<label for="kimMobileMode">Mode Kim Vocal 2 (khusus mobile/iPhone)
-<select id="kimMobileMode">
-<option value="wasm-ext-4" selected>WASM Cepat — 4 thread, extended (aman, disarankan)</option>
-<option value="wasm-ext-2">WASM Hemat — 2 thread, extended (paling hemat RAM)</option>
-</select></label>
-<p id="kimMobileNote" class="sub">Khusus Kim Vocal 2 di mobile/iPhone (otomatis memakai WASM hemat memori agar Safari bebas muat ulang tab). Tidak mengubah Spleeter atau UVR 9482 / 9703; kualitas FP32 identik.</p>
-</div>
-<div class="adv-divider"></div>
-<label>Jumlah thread CPU (WASM)
-<select id="threads"></select>
-<p id="threadNote" class="sub" style="margin-top:4px"></p>
-</label>
-<label>Potong hasil per bagian
-<select id="pcsel">
-<option value="0.5">30 detik</option>
-<option value="1">1 menit</option>
-<option value="2" selected>2 menit</option>
-<option value="5">5 menit</option>
-<option value="10">10 menit</option>
-<option value="15">15 menit</option>
-<option value="custom">Custom</option>
-<option value="0">Tanpa pecah (satu hasil utuh)</option>
-</select>
-</label>
-<label id="pccustomWrap" hidden>Menit per bagian (0,5 sampai 15)
-<input id="pccustom" type="number" min="0.5" max="15" step="0.5" value="3" inputmode="decimal">
-</label>
-<p id="pcnote" class="sub"></p>
-<div class="adv-divider"></div>
-<p class="sub">Kontrol sesi model manual (opsional — model juga disiapkan otomatis saat menekan Mulai Pisahkan Vokal):</p>
-<div class="row">
-<button id="prep" type="button" class="ghost" disabled>Siapkan model</button>
-<button id="drop" type="button" class="ghost" disabled>Lepas model</button>
-</div>
-<p id="modelSessionNote" class="sub" role="status" aria-live="polite"></p>
-</div>
+  <div class="perf-groups">
+    <section class="perf-group" aria-labelledby="perfGrpBackend">
+      <h3 id="perfGrpBackend" class="perf-group-title">1. Backend &amp; Akselerasi GPU</h3>
+      <div class="gpu-row">
+        <div class="gpu-head"><label for="webgpu">WebGPU (percepat dengan GPU)</label>
+        <input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
+        <p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
+      </div>
+      <div class="gpu-row" id="kimMobileRow">
+        <label for="kimMobileMode">Mode Kim Vocal 2 (khusus mobile/iPhone)
+          <select id="kimMobileMode">
+            <option value="wasm-ext-4" selected>WASM Cepat — 4 thread, extended (aman, disarankan)</option>
+            <option value="wasm-ext-2">WASM Hemat — 2 thread, extended (paling hemat RAM)</option>
+            <option value="webgpu-force">Paksa WebGPU (Eksperimental — risiko muat ulang tab di iPhone)</option>
+          </select>
+        </label>
+        <p id="kimMobileNote" class="sub">Khusus Kim Vocal 2 di mobile/iPhone. Bawaan memakai WASM hemat memori agar Safari bebas muat ulang tab; opsi Paksa WebGPU disediakan untuk uji eksperimental. Tidak mengubah Spleeter atau UVR 9482 / 9703; kualitas FP32 identik.</p>
+      </div>
+    </section>
+
+    <section class="perf-group" aria-labelledby="perfGrpPipe">
+      <h3 id="perfGrpPipe" class="perf-group-title">2. Pipeline Paralel DSP–GPU</h3>
+      <div class="gpu-row" id="spPipeRow">
+        <div class="gpu-head"><label for="spPipe">Mode cepat paralel DSP–GPU — Spleeter</label>
+        <input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
+        <p id="spPipeNote" class="sub">Khusus model Spleeter + WebGPU. Menjalankan STFT dan ISTFT di dua Worker persisten paralel dengan GPU. Kualitas audio sama.</p>
+        <label for="spDepth" style="margin-top:6px">Buffer paralel Spleeter (kedalaman pipeline)
+          <select id="spDepth"><option value="3" selected>3 jendela (cepat, bawaan)</option><option value="2">2 jendela (hemat memori)</option></select>
+        </label>
+        <p id="spDepthNote" class="sub">Khusus pipeline Spleeter. Pilih 2 jendela bila tab mati di file sangat panjang. Hasil audio sama.</p>
+      </div>
+      <div class="gpu-row" id="uvrPipeRow">
+        <div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR 9482 / 9703</label>
+        <input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote"></div>
+        <p id="uvrPipeNote" class="sub">Opsional untuk UVR 9482 / 9703 + WebGPU. Kualitas audio identik.</p>
+        <label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
+          <select id="uvrDepth"><option value="3">3 chunk (cepat)</option><option value="2" selected>2 chunk (hemat memori, bawaan)</option></select>
+        </label>
+        <p id="uvrDepthNote" class="sub">Khusus pipeline UVR bila dinyalakan. Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri. Hasil audio sama.</p>
+      </div>
+      <p id="pipeNoneNote" class="sub" hidden>Pipeline paralel DSP–GPU dinonaktifkan untuk Kim Vocal 2 di mobile agar alokasi memori tetap terkendali.</p>
+    </section>
+
+    <section class="perf-group" aria-labelledby="perfGrpCompute">
+      <h3 id="perfGrpCompute" class="perf-group-title">3. Thread CPU &amp; Panjang Segmen</h3>
+      <label>Jumlah thread CPU (WASM)
+        <select id="threads"></select>
+        <p id="threadNote" class="sub" style="margin-top:4px"></p>
+      </label>
+      <label>Potong hasil per bagian
+        <select id="pcsel">
+          <option value="0.5">30 detik</option>
+          <option value="1">1 menit</option>
+          <option value="2" selected>2 menit</option>
+          <option value="5">5 menit</option>
+          <option value="10">10 menit</option>
+          <option value="15">15 menit</option>
+          <option value="custom">Custom</option>
+          <option value="0">Tanpa pecah (satu hasil utuh)</option>
+        </select>
+      </label>
+      <label id="pccustomWrap" hidden>Menit per bagian (0,5 sampai 15)
+        <input id="pccustom" type="number" min="0.5" max="15" step="0.5" value="3" inputmode="decimal">
+      </label>
+      <p id="pcnote" class="sub"></p>
+    </section>
+
+    <section class="perf-group" aria-labelledby="perfGrpSession">
+      <h3 id="perfGrpSession" class="perf-group-title">4. Kontrol Sesi Model (Manual)</h3>
+      <p class="sub">Opsional — model juga disiapkan otomatis saat menekan Mulai Pisahkan Vokal:</p>
+      <div class="row">
+        <button id="prep" type="button" class="ghost" disabled>Siapkan model</button>
+        <button id="drop" type="button" class="ghost" disabled>Lepas model</button>
+      </div>
+      <p id="modelSessionNote" class="sub" role="status" aria-live="polite"></p>
+    </section>
+  </div>
 </div>
 
 <div id="perfPanelModel" class="perf-panel" role="tabpanel" aria-labelledby="perfTabBtnModel" hidden>
-<div class="model-meta-box">
-<strong id="detailModelName">Model aktif</strong>
-<p id="detail" class="sub" style="margin:0"></p>
-</div>
-<p class="sub">Ganti pilihan model pemisah vokal di kartu <strong>2. Pengaturan pemisahan vokal</strong> untuk melihat detail teknis model lainnya.</p>
+  <div class="model-meta-box">
+    <strong id="detailModelName">Model aktif</strong>
+    <div id="detailModelSpecs" class="model-detail-grid" aria-label="Spesifikasi model aktif"></div>
+    <p id="detail" class="sub" style="margin:0"></p>
+  </div>
+  <p class="sub">Ganti pilihan model pemisah vokal di kartu <strong>2. Pengaturan pemisahan vokal</strong> untuk melihat detail teknis model lainnya.</p>
 </div>
 
 <div id="perfPanelDiag" class="perf-panel" role="tabpanel" aria-labelledby="perfTabBtnDiag" hidden>
-<pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre>
-<button id="diagCopy" type="button" class="ghost" style="margin-top:8px">Salin laporan diagnostik</button>
-<div class="gpu-bench">
-<button id="gpuBench" type="button" class="ghost" disabled>Uji banding WASM dan WebGPU (15 detik)</button>
-<pre id="gpuBenchOut" class="diag" tabindex="0" aria-live="polite">Menjalankan 15 detik dari tengah berkas yang dipilih, dengan WASM lalu WebGPU, dan membandingkan waktu serta kemiripan hasil. Model dimuat ulang setelah uji.</pre>
-</div>
+  <section class="diag-section" aria-labelledby="diagSecRuntime">
+    <div class="diag-section-head">
+      <h3 id="diagSecRuntime" class="diag-section-title">Laporan Runtime &amp; First-Process</h3>
+      <button id="diagCopy" type="button" class="ghost">Salin laporan</button>
+    </div>
+    <pre id="diag" class="diag" tabindex="0">Belum ada data. Siapkan model untuk melihat konfigurasi aktual.</pre>
+  </section>
+  <section class="diag-section" aria-labelledby="diagSecBench">
+    <div class="diag-section-head">
+      <h3 id="diagSecBench" class="diag-section-title">Uji Banding WASM vs WebGPU</h3>
+    </div>
+    <div class="gpu-bench">
+      <button id="gpuBench" type="button" class="ghost" disabled>Uji banding WASM dan WebGPU (15 detik)</button>
+      <pre id="gpuBenchOut" class="diag" tabindex="0" aria-live="polite">Menjalankan 15 detik dari tengah berkas yang dipilih, dengan WASM lalu WebGPU, dan membandingkan waktu serta kemiripan hasil. Model dimuat ulang setelah uji.</pre>
+    </div>
+  </section>
+  <section class="diag-section" id="diagErrSection" aria-labelledby="diagSecErr">
+    <div class="diag-section-head">
+      <h3 id="diagSecErr" class="diag-section-title">Riwayat Error Sesi</h3>
+      <button id="diagErrClear" type="button" class="ghost" hidden>Bersihkan</button>
+    </div>
+    <p id="diagErrEmpty" class="sub">Belum ada error pada sesi ini.</p>
+    <ul id="diagErrList" class="diag-err-list" hidden></ul>
+  </section>
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1071"></script>
-<script src="mp4mux.js?v=1071"></script>
-<script src="zip.js?v=1071"></script>
-<script src="vp9webm.js?v=1071"></script>
-<script src="petik.js?v=1071"></script>
-<script src="mobile.js?v=1071"></script>
-<script src="convenience.js?v=1071"></script>
-<script src="pipeline.js?v=1071"></script>
-<script src="dsp-pool.js?v=1071"></script>
-<script src="firstproc.js?v=1071"></script>
+<script src="exporter.js?v=1072"></script>
+<script src="mp4mux.js?v=1072"></script>
+<script src="zip.js?v=1072"></script>
+<script src="vp9webm.js?v=1072"></script>
+<script src="petik.js?v=1072"></script>
+<script src="mobile.js?v=1072"></script>
+<script src="convenience.js?v=1072"></script>
+<script src="pipeline.js?v=1072"></script>
+<script src="dsp-pool.js?v=1072"></script>
+<script src="firstproc.js?v=1072"></script>
 
 <script>
 (function () {
@@ -1272,7 +1454,7 @@ function restoreProcessSettings() {
     else if (IS_MOBILE && uvrDepthEl) uvrDepthEl.value = "2";
     if (["2", "3"].indexOf(String(saved.spDepth)) >= 0) spDepthEl.value = String(saved.spDepth);
     if (kimModeEl) {
-      kimModeEl.value = ["wasm-ext-4", "wasm-ext-2"].indexOf(String(saved.kimMobileMode)) >= 0
+      kimModeEl.value = ["wasm-ext-4", "wasm-ext-2", "webgpu-force"].indexOf(String(saved.kimMobileMode)) >= 0
         ? String(saved.kimMobileMode) : defaultKimMode;
     }
   } else if (IS_MOBILE) {
@@ -1492,10 +1674,48 @@ function setBar(p) {
   }
   scheduleUiSync();
 }
+var sessionErrLog = [];
+function paintDiagErrors() {
+  var list = $("diagErrList"), empty = $("diagErrEmpty"), clr = $("diagErrClear");
+  if (!list || !empty) return;
+  list.replaceChildren();
+  if (!sessionErrLog.length) {
+    empty.hidden = false;
+    list.hidden = true;
+    if (clr) clr.hidden = true;
+    return;
+  }
+  empty.hidden = true;
+  list.hidden = false;
+  if (clr) clr.hidden = false;
+  sessionErrLog.slice().reverse().forEach(function (entry) {
+    var li = document.createElement("li");
+    li.className = "diag-err-item";
+    var tm = document.createElement("span");
+    tm.className = "diag-err-time";
+    tm.textContent = entry.time;
+    var msg = document.createElement("span");
+    msg.textContent = entry.text;
+    li.appendChild(tm);
+    li.appendChild(msg);
+    list.appendChild(li);
+  });
+}
+function recordSessionErr(msg) {
+  var text = String(msg || "").trim();
+  if (!text) return;
+  var now = new Date();
+  var stamp = pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+  sessionErrLog.push({ time: stamp, text: text });
+  if (sessionErrLog.length > 20) sessionErrLog = sessionErrLog.slice(sessionErrLog.length - 20);
+  paintDiagErrors();
+}
 function setErr(e) {
-  $("err").textContent = e ? ("Gagal: " + (e.message || e)) : "";
+  var msg = e ? (e.message || String(e)) : "";
+  $("err").textContent = e ? ("Gagal: " + msg) : "";
   var hint = $("errHint");
-  if (hint) { var fh = e ? window.VPConvenience.friendlyHint(e.message || e) : null; hint.textContent = fh ? "Saran: " + fh.text : ""; }
+  if (hint) { var fh = e ? window.VPConvenience.friendlyHint(msg) : null; hint.textContent = fh ? "Saran: " + fh.text : ""; }
+  if (e && msg) recordSessionErr(msg);
   scheduleUiSync();
 }
 function setWarn(t) { $("warn").textContent = t || ""; }
@@ -1698,23 +1918,52 @@ function paintDetail() {
   $("detail").textContent = m.note;
   var mn = $("detailModelName");
   if (mn) mn.textContent = m.label + " — " + m.bytesLabel;
+  var specs = $("detailModelSpecs");
+  if (specs) {
+    specs.replaceChildren();
+    var arch = m.kind === "spleeter" ? "Spleeter (2-stem mask vokal)" : "MDX-Net (vokal)";
+    var prec = /fp16/i.test(m.label) ? "FP16 (ringan)" : "FP32 (penuh)";
+    var loadedThis = !!(worker && prepInfo && loadedKey && loadedKey.split("|")[0] === m.id);
+    var statusTxt = loadedThis ? ("Aktif (" + backendLabel(prepInfo) + ")") : (modelCachedMap[m.id] ? "Tersimpan di perangkat" : "Siap diunduh saat dipakai");
+    [
+      ["Arsitektur", arch],
+      ["Presisi bobot", prec],
+      ["Ukuran berkas", m.bytesLabel + (m.parts && m.parts.length > 1 ? " (" + m.parts.length + " bagian)" : "")],
+      ["Jendela inferensi", subText(m)],
+      ["Backend rencana", effectiveGpuFlag(m) === "1" && gpuSupport.state === "ok" ? "WebGPU" : "WASM (" + effectiveThreads(m) + " thread)"],
+      ["Status", statusTxt]
+    ].forEach(function (pair) {
+      var cell = document.createElement("div");
+      cell.className = "model-detail-cell";
+      var sp = document.createElement("span"); sp.textContent = pair[0];
+      var st = document.createElement("strong"); st.textContent = pair[1];
+      cell.appendChild(sp); cell.appendChild(st);
+      specs.appendChild(cell);
+    });
+  }
   if (typeof paintModelCard === "function") paintModelCard();
 }
 /* ---------- WebGPU (opsional, bawaan mati) ---------- */
 function gpuFlag() { return gpuEl && gpuEl.checked ? "1" : "0"; }
-/* Di perangkat mobile/iPhone (RAM unified ketat), Kim Vocal 2 (66,7 MB, 3072x256) memakai menu mode tersendiri:
-   - wasm-ext-4 / wasm-ext-2: WASM hemat memori (extended, 4 atau 2 thread) — aman bebas refresh
-   - webgpu-t1 / webgpu-t2: eksperimen WebGPU dengan 1 atau 2 thread WASM tanpa pipeline DSP-GPU */
+/* Di perangkat mobile/iPhone (RAM unified ketat), Kim Vocal 2 (66,7 MB / 31,9 MB, 3072x256) memakai menu mode tersendiri:
+   - wasm-ext-4 / wasm-ext-2: WASM hemat memori (extended, 4 atau 2 thread) — aman bebas refresh (bawaan)
+   - webgpu-force: paksa WebGPU eksperimental (tanpa pipeline DSP-GPU, risiko muat ulang tab di iPhone) */
+function isKimMobileModel(model) {
+  return !!(IS_MOBILE && model && (model.id === "kim" || model.id === "kim16"));
+}
 function kimMobilePref() {
-  if (kimModeEl && (kimModeEl.value === "wasm-ext-4" || kimModeEl.value === "wasm-ext-2")) return kimModeEl.value;
+  if (kimModeEl && (kimModeEl.value === "wasm-ext-4" || kimModeEl.value === "wasm-ext-2" || kimModeEl.value === "webgpu-force")) return kimModeEl.value;
   return (navigator.hardwareConcurrency || 4) >= 4 ? "wasm-ext-4" : "wasm-ext-2";
 }
 function isMobileKimGpuGuard(model) {
-  return !!(IS_MOBILE && model && (model.id === "kim" || model.id === "kim16"));
+  return isKimMobileModel(model) && kimMobilePref() !== "webgpu-force";
 }
 function effectiveGpuFlag(model) {
   var m = model || currentModel();
-  if (isMobileKimGpuGuard(m)) return "0";
+  if (isKimMobileModel(m)) {
+    if (kimMobilePref() === "webgpu-force") return gpuSupport.state === "ok" ? "1" : "0";
+    return "0";
+  }
   return gpuFlag();
 }
 function effectiveThreads(model) {
@@ -1748,10 +1997,16 @@ function paintGpu() {
   var locked = anyBusy();
   gpuEl.disabled = locked;
   var mNow = currentModel();
+  var kimExtra = "";
+  if (isKimMobileModel(mNow)) {
+    kimExtra = kimMobilePref() === "webgpu-force"
+      ? " Mode Kim Vocal 2 sedang di Paksa WebGPU (eksperimental — risiko muat ulang tab di iPhone)."
+      : (gpuEl.checked ? " Khusus Kim Vocal 2 di perangkat mobile/iPhone mengikuti menu Mode Kim Vocal 2 (WASM hemat memori)." : "");
+  }
   note.textContent = (gpuEl.checked
     ? "WebGPU nyala. Model memakai GPU; operator yang belum didukung GPU otomatis memakai WASM, dan bila GPU gagal sesi kembali ke WASM."
     : "WebGPU mati. Inferensi memakai WASM, jalur bawaan yang sudah teruji.")
-    + (gpuEl.checked && isMobileKimGpuGuard(mNow) ? " Khusus Kim Vocal 2 di perangkat mobile/iPhone mengikuti menu Mode Kim Vocal 2 (WASM hemat memori)." : "")
+    + kimExtra
     + " Mengubah saklar melepas model; model dimuat ulang saat proses dimulai."
     + (locked ? " Tidak bisa diubah saat proses berjalan." : "");
   syncPipeUi();
@@ -1762,11 +2017,12 @@ function syncPipeUi() {
   var locked = anyBusy();
   var isSp = m.kind === "spleeter";
   var isUvr = m.kind === "mdx";
-  var isKimMobile = isMobileKimGpuGuard(m);
-  var spRow = $("spPipeRow"), uvrRow = $("uvrPipeRow"), kimRow = $("kimMobileRow");
+  var isKimMobile = isKimMobileModel(m);
+  var spRow = $("spPipeRow"), uvrRow = $("uvrPipeRow"), kimRow = $("kimMobileRow"), noneNote = $("pipeNoneNote");
   if (spRow) spRow.hidden = !isSp;
   if (uvrRow) uvrRow.hidden = !isUvr || isKimMobile;
   if (kimRow) kimRow.hidden = !isKimMobile;
+  if (noneNote) noneNote.hidden = !isKimMobile;
   if (kimModeEl) kimModeEl.disabled = locked || !isKimMobile;
   if (isSp) {
     spPipeEl.disabled = locked;
@@ -1901,12 +2157,13 @@ function setupGpuSwitch() {
   if (kimModeEl) kimModeEl.onchange = function () {
     if (anyBusy()) { restoreProcessSettings(); return; }
     saveProcessSettings();
-    if ((worker || loadedKey) && isMobileKimGpuGuard(currentModel())) {
+    if ((worker || loadedKey) && isKimMobileModel(currentModel())) {
       killWorker();
       setStatus("Sesi Kim Vocal 2 dilepas karena Mode Kim berubah.");
       setBusy(false);
     }
     paintGpu();
+    if (typeof paintDetail === "function") paintDetail();
     if (typeof paintQuickSummary === "function") paintQuickSummary();
     if (typeof paintHeavyHint === "function") paintHeavyHint();
     paintDiag();
@@ -2175,10 +2432,12 @@ function lookupPersistedRtf(modelId, threads, btag) {
 function activePerfSummaryText() {
   var m = currentModel();
   var gOn = !!(effectiveGpuFlag(m) === "1" && gpuSupport.state === "ok");
-  var bTxt = gOn ? "WebGPU" : (isMobileKimGpuGuard(m) ? "WASM (aman mobile)" : "WASM");
+  var bTxt = gOn
+    ? (isKimMobileModel(m) ? "WebGPU (eksperimental)" : "WebGPU")
+    : (isMobileKimGpuGuard(m) ? "WASM (aman mobile)" : "WASM");
   if (gOn && m && m.kind === "spleeter") {
     bTxt += spPipePref ? (" · Pipeline " + (spDepthEl ? spDepthEl.value : "3") + " jendela") : " · Pipeline mati";
-  } else if (gOn && m && m.kind === "mdx") {
+  } else if (gOn && m && m.kind === "mdx" && !isKimMobileModel(m)) {
     bTxt += uvrPipePref ? (" · Pipeline " + (uvrDepthEl ? uvrDepthEl.value : "2") + " chunk") : " · Pipeline mati";
   }
   return bTxt;
@@ -2202,7 +2461,11 @@ function paintHeavyHint() {
   var tips = [];
   if (m && (m.id === "kim" || m.id === "kim16")) {
     if (IS_MOBILE) {
-      tips.push("Info " + m.label + ": di HP/iPhone otomatis berjalan lewat WASM (" + effectiveThreads(m) + " thread, extended) agar Safari stabil. Cocok untuk klip pendek atau PC/laptop; untuk lagu penuh di HP disarankan Spleeter atau UVR 9482 / 9703 fp16 (~36–43 dtk).");
+      if (kimMobilePref() === "webgpu-force") {
+        tips.push("Peringatan " + m.label + ": Paksa WebGPU (Eksperimental) aktif di perangkat mobile/iPhone. Aktivasi model ini sangat besar dan berisiko membuat Safari memuat ulang tab; kembali ke WASM Cepat di Performa & Diagnostik bila tab tertutup.");
+      } else {
+        tips.push("Info " + m.label + ": di HP/iPhone otomatis berjalan lewat WASM (" + effectiveThreads(m) + " thread, extended) agar Safari stabil. Cocok untuk klip pendek atau PC/laptop; untuk lagu penuh di HP disarankan Spleeter atau UVR 9482 / 9703 fp16 (~36–43 dtk).");
+      }
     } else {
       var d3 = !!(uvrPipePref && uvrDepthEl && uvrDepthEl.value === "3");
       if (d3 || pieceVal === "0" || Number(pieceVal) >= 5) {
@@ -2245,6 +2508,11 @@ function setBusy(on) {
 function renderList() {
   var ul = $("list");
   ul.replaceChildren();
+  var badge = $("resultSummaryBadge");
+  if (badge) {
+    if (!pieces.length) setPill(badge, "Belum ada hasil", "idle");
+    else setPill(badge, pieces.length + " bagian · Hasil Vokal", "ready");
+  }
   if (!pieces.length) {
     var empty = document.createElement("li");
     empty.className = "sub";
@@ -2253,16 +2521,30 @@ function renderList() {
   }
   pieces.forEach(function (rec) {
     var li = document.createElement("li");
-    var p = document.createElement("p");
-    p.textContent = "Vokal · Bagian " + rec.n + " · " + clock(rec.startSec) + "–" + clock(rec.endSec)
-      + " · RTF " + num(rec.rtf, 2) + " · " + mb(rec.bytes)
+    li.className = "result-list-item";
+    var head = document.createElement("div");
+    head.className = "result-item-head";
+    var title = document.createElement("span");
+    title.className = "result-item-title";
+    title.textContent = "Bagian " + rec.n + " · " + clock(rec.startSec) + "–" + clock(rec.endSec);
+    var pill = document.createElement("span");
+    pill.className = "status-pill";
+    pill.setAttribute("data-tone", "ready");
+    pill.textContent = "Hasil Vokal";
+    head.appendChild(title);
+    head.appendChild(pill);
+    var meta = document.createElement("p");
+    meta.className = "result-item-meta";
+    meta.textContent = "RTF " + num(rec.rtf, 2) + " · " + mb(rec.bytes)
       + (rec.storage === "OPFS" ? " · OPFS" : (rec.storage === "IndexedDB" ? " · IndexedDB" : " · di memori"));
     var row = document.createElement("div"); row.className = "track-actions";
     var play = document.createElement("button"); play.type = "button"; play.className = "ghost"; play.textContent = "Putar vokal"; play.setAttribute("aria-label", "Putar vokal bagian " + rec.n);
     play.onclick = function () { playRec(rec); };
     var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Unduh WAV"; dl.setAttribute("aria-label", "Unduh WAV bagian " + rec.n);
     dl.onclick = function () { downloadRec(rec, "vokal"); };
-    row.appendChild(play); row.appendChild(dl); li.appendChild(p); li.appendChild(row); ul.appendChild(li);
+    row.appendChild(play); row.appendChild(dl);
+    li.appendChild(head); li.appendChild(meta); li.appendChild(row);
+    ul.appendChild(li);
   });
   $("merge").disabled = busy || pieces.length < 2;
   updateResumeUi();
@@ -2999,10 +3281,10 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.23.9 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.23.13 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
-  L.push("Model dipilih: " + currentModel().label);
+  L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
   L.push("Thread diminta: " + effectiveThreads(currentModel()) + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
   L.push("crossOriginIsolated: " + !!self.crossOriginIsolated + " · SharedArrayBuffer: " + (typeof SharedArrayBuffer === "function") + " · logical processor: " + (navigator.hardwareConcurrency || "tidak dilaporkan"));
   if (navigator.deviceMemory) L.push("RAM perangkat (dibulatkan browser): ≥ " + navigator.deviceMemory + " GB");
@@ -3037,7 +3319,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.23.9",
+        version: "10.23.13",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -3055,6 +3337,7 @@ function paintDiag() {
     }
   } catch (fe) { L.push("Diagnostik proses pertama gagal ditulis: " + ((fe && fe.message) || fe)); }
   el.textContent = L.join("\n");
+  paintDiagErrors();
   window.VPMobile.storageStatus(navigator, mb).then(function (text) {
     if (text && $("diag") === el && el.textContent.indexOf("Penyimpanan persisten") < 0) el.textContent += "\n" + text;
   }).catch(function () {});
@@ -3063,6 +3346,9 @@ $("diagCopy").onclick = async function () {
   var text = $("diag").textContent;
   var bench = $("gpuBenchOut").textContent;
   if (bench.indexOf("Uji banding ") === 0) text += "\n\n" + bench;
+  if (sessionErrLog.length) {
+    text += "\n\nRiwayat Error Sesi:\n" + sessionErrLog.map(function (it) { return "• [" + it.time + "] " + it.text; }).join("\n");
+  }
   var btn = $("diagCopy"), old = btn.textContent;
   try {
     if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("tidak ada clipboard");
@@ -4692,6 +4978,8 @@ async function prepareModel() {
     }
     if (kimGpuGuard) {
       appendWarn("Di perangkat mobile/iPhone, Kim Vocal 2 otomatis dijalankan lewat WASM (CPU) meski saklar WebGPU menyala, untuk mencegah Safari muat ulang tab karena batas memori GPU. Kualitas FP32 identik; Spleeter & UVR 9482 / 9703 tetap memakai WebGPU.");
+    } else if (isKimMobileModel(model) && kimMobilePref() === "webgpu-force") {
+      appendWarn("Mode eksperimental Paksa WebGPU aktif untuk Kim Vocal 2 di perangkat mobile/iPhone. Bila tab Safari memuat ulang sendiri, kembalikan ke WASM Cepat di Performa & Diagnostik.");
     }
     if (useGpu === "1" && prepInfo.backend !== "webgpu") {
       appendWarn("WebGPU diminta tetapi tidak dipakai penuh (" + backendLabel(prepInfo) + ")." + (prepInfo.gpuNote ? " " + prepInfo.gpuNote : "") + " Kualitas model tidak berubah.");
@@ -6467,6 +6755,45 @@ function initFlowUi() {
     paintCustomEndpoints();
     $("customEpMsg").textContent = "Server dikembalikan ke bawaan.";
   };
+  if ($("testCustomEndpoints")) $("testCustomEndpoints").onclick = async function () {
+    var btn = $("testCustomEndpoints"), msgEl = $("customEpMsg");
+    var rawYt = ($("customYtApi") ? $("customYtApi").value : "").trim();
+    var rawCb = ($("customCobaltApi") ? $("customCobaltApi").value : "").trim();
+    var targets = [];
+    if (rawYt) targets.push({ label: "API YouTube", url: rawYt, healthPath: "/health" });
+    if (rawCb) targets.push({ label: "Cobalt", url: rawCb, healthPath: "/" });
+    if (!targets.length) {
+      if (msgEl) msgEl.textContent = "Tidak ada server kustom yang diisi (sedang memakai server bawaan).";
+      return;
+    }
+    btn.disabled = true;
+    if (msgEl) msgEl.textContent = "Memeriksa koneksi server…";
+    var results = [];
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i];
+      if (!/^https:\/\/[^/\s]+/i.test(t.url)) {
+        results.push(t.label + ": URL harus HTTPS yang valid.");
+        continue;
+      }
+      var cleanBase = t.url.replace(/\/+$/, "");
+      var probeUrl = cleanBase + t.healthPath;
+      var ac = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = ac ? setTimeout(function () { ac.abort(); }, 6000) : null;
+      var t0 = performance.now();
+      try {
+        var res = await fetch(probeUrl, { method: "GET", mode: "cors", cache: "no-store", signal: ac ? ac.signal : undefined });
+        var ms = Math.round(performance.now() - t0);
+        results.push(t.label + ": terhubung (HTTP " + res.status + ", " + ms + " md).");
+      } catch (fe) {
+        var reason = (fe && fe.name === "AbortError") ? "waktu habis (6 dtk)" : "gagal dihubungi / CORS diblokir";
+        results.push(t.label + ": " + reason + ".");
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    btn.disabled = false;
+    if (msgEl) msgEl.textContent = results.join(" ");
+  };
   settings.addEventListener("close", function () { document.body.classList.remove("dlg-open"); });
   settings.addEventListener("cancel", function () { document.body.classList.remove("dlg-open"); });
   settings.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeSettings(); });
@@ -6539,6 +6866,15 @@ function initFlowUi() {
     if ($("openPerfTab")) $("openPerfTab").onclick = function () { openPerfDialog("perf", $("openPerfTab")); };
     if ($("openModelTab")) $("openModelTab").onclick = function () { openPerfDialog("model", $("openModelTab")); };
     if ($("openDiagTab")) $("openDiagTab").onclick = function () { openPerfDialog("diag", $("openDiagTab")); };
+    if ($("openPerfFromSettings")) $("openPerfFromSettings").onclick = function () {
+      if (typeof settings.close === "function" && settings.open) settings.close();
+      else settings.removeAttribute("open");
+      openPerfDialog("perf", $("navSettings"));
+    };
+    if ($("diagErrClear")) $("diagErrClear").onclick = function () {
+      sessionErrLog = [];
+      paintDiagErrors();
+    };
     if ($("perfClose")) $("perfClose").onclick = closePerfDialog;
     perfDlg.addEventListener("close", finishPerfClose);
     perfDlg.addEventListener("cancel", function (ev) { ev.preventDefault(); closePerfDialog(); });
@@ -6971,6 +7307,12 @@ function currentAbs() {
 }
 function updateAbTimeNote() {
   var note = $("abNote");
+  var badge = $("abModeBadge");
+  if (badge) {
+    if (abMode === "orig") setPill(badge, "Audio Asli", "cached");
+    else if (abMode === "preview") setPill(badge, "Preview Ekspor · 30 dtk", "busy");
+    else setPill(badge, pieces[curRecIdx] ? ("Hasil Vokal · Bag. " + pieces[curRecIdx].n) : "Hasil Vokal", "ready");
+  }
   if (!note) return;
   if (!abAvailable() || !player.getAttribute("src")) {
     note.textContent = "Perbandingan A/B memindahkan posisi waktu yang sama antara berkas asli dan hasil vokal.";
