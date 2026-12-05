@@ -1,4 +1,4 @@
-/* Petik bridge for VideoPlayer v10.23.2 (YouTube Cobalt fallback, custom endpoints & generic public web).
+/* Petik bridge for VideoPlayer v10.23.6 (YouTube Cobalt fallback, custom endpoints, generic web & download retry).
  * Public-media import only. No account cookies, credentials or private-link bypass.
  */
 (function (root) {
@@ -442,11 +442,27 @@
         format: mode === "audio" ? (options.format || "original") : "original",
         audioQuality: mode === "audio" ? (options.audioQuality || "best") : "best"
       };
-      var response = await fetch(inspection.api.base + "/api/download", {
-        method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
-        headers: { "Accept": "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
+      var response = null;
+      var retryableStatuses = inspection.route.platform === "youtube"
+        ? [408, 425, 500, 502, 503, 504]
+        : [408, 425, 429, 500, 502, 503, 504];
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        response = await fetch(inspection.api.base + "/api/download", {
+          method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
+          headers: { "Accept": "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (response.ok || retryableStatuses.indexOf(response.status) < 0 || attempt === 2) break;
+        await new Promise(function (resolve, reject) {
+          if (timeout.signal && timeout.signal.aborted) { reject(timeout.signal.reason || new Error("Dibatalkan.")); return; }
+          var t = setTimeout(function () {
+            if (timeout.signal) timeout.signal.removeEventListener("abort", onAb);
+            resolve();
+          }, 1200);
+          function onAb() { clearTimeout(t); reject(timeout.signal.reason || new Error("Dibatalkan.")); }
+          if (timeout.signal) timeout.signal.addEventListener("abort", onAb, { once: true });
+        });
+      }
       var task = await readJsonResponse(response);
       if (task.status !== "tunnel" || typeof task.url !== "string") {
         throw new Error("API Petik tidak mengembalikan tautan file " + (mode === "audio" ? "audio" : "video") + " yang valid.");
