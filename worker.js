@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1057");
+importScripts("dsp.js?v=1058");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -109,7 +109,7 @@ self.onmessage = function (ev) {
     if (m.op === "runRange") return onRunRange(m, mySeq);
     if (m.op === "inferSp") return onInferSp(m, mySeq);
     if (m.op === "inferMdx") return onInferMdx(m, mySeq);
-    if (m.op === "warmSp") return onWarmSp(mySeq);
+    if (m.op === "warmSp") return onWarmSp(m, mySeq);
     if (m.op === "release") return onRelease();
   }).catch(fail);
 };
@@ -189,12 +189,13 @@ async function onRelease() {
   self.postMessage({ op: "released" });
 }
 
-function buildSessionOpts(gpu, optLevel) {
+function buildSessionOpts(gpu, optLevel, nhwc) {
   if (gpu) {
-    /* WebGPU (terutama Safari/Metal): graphOptimizationLevel "basic" menghindari sisipan transpose layout CPU (NCHWc)
-       dan menjaga kecepatan inferensi GPU optimal tanpa menurunkan presisi FP32. */
+    /* WebGPU (terutama Safari/Metal): graphOptimizationLevel "basic" menghindari sisipan transpose layout CPU (NCHWc),
+       dan preferredLayout "NHWC" mengoptimalkan kernel Conv2D GPU tanpa mengubah presisi FP32. */
+    var gpuEp = nhwc ? { name: "webgpu", preferredLayout: "NHWC" } : "webgpu";
     return {
-      executionProviders: ["webgpu", "wasm"],
+      executionProviders: [gpuEp, "wasm"],
       graphOptimizationLevel: optLevel || "basic",
       enableCpuMemArena: false,
       enableMemPattern: false
@@ -210,13 +211,17 @@ function buildSessionOpts(gpu, optLevel) {
 
 async function createSessionWithFallback(bytes, gpu) {
   if (gpu) {
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic"));
+    try {
+      return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic", true));
+    } catch (eNhwc) {
+      return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic", false));
+    }
   }
   try {
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "all"));
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "all", false));
   } catch (eAll) {
     /* Jika optimasi graf "all" tidak didukung oleh suatu operator/browser, jatuh kembali ke "basic" (presisi tetap sama). */
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic"));
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic", false));
   }
 }
 
@@ -361,9 +366,18 @@ async function onRunRange(m, mySeq) {
   }, [out.l.buffer, out.r.buffer]);
 }
 
-/* Pipeline DSP-GPU (10.20.1): hanya inferensi Spleeter (vokal lalu pembanding, urutan dan masukan sama seperti runSpleeterInner).
-   STFT dan masker+ISTFT dikerjakan di dsp-worker.js. Keluaran model disalin (slice) sebelum dipindah ke halaman:
-   buffer ORT tidak boleh ditransfer karena pada backend WASM ia bisa berupa memori heap WASM. */
+function takeTensorFloat32(t) {
+  var d = t.data;
+  /* Pada WebGPU, hasil readback t.data berupa Float32Array baru yang berdiri sendiri (bukan view ke heap WASM).
+     Jika buffer persis selebar data, langsung transfer tanpa .slice() kedua (hemat salinan RAM 32-64 MB/jendela). */
+  if (currentBackend === "webgpu" && d instanceof Float32Array && d.byteOffset === 0 && d.buffer && d.buffer.byteLength === d.byteLength) {
+    return d;
+  }
+  return d.slice();
+}
+
+/* Pipeline DSP-GPU (10.20.1 + 10.24.2): hanya inferensi Spleeter (vokal lalu pembanding, urutan dan masukan sama seperti runSpleeterInner).
+   STFT dan masker+ISTFT dikerjakan di dsp-worker.js. */
 async function onInferSp(m, mySeq) {
   currentStage = "inferensi Spleeter (pipeline)";
   if (!sessions.length || kind !== "spleeter") throw new Error("Model Spleeter belum dimuat di Worker");
@@ -388,8 +402,9 @@ async function onInferSp(m, mySeq) {
     vRes = await vSess.run({ [vSess.inputNames[0]]: magInput });
     vocalMs = performance.now() - t0;
     vT = vRes[vSess.outputNames[0]];
-    vOut = vT.data.slice();
+    vOut = takeTensorFloat32(vT);
     try { vT.dispose(); } catch (e1) {}
+    if (!vOut.buffer || vOut.buffer.byteLength === 0) { vOut = vRes[vSess.outputNames[0]].data.slice(); }
     vT = null; vRes = null;
     checkCancel();
     self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · pembanding mask vokal" });
@@ -397,8 +412,9 @@ async function onInferSp(m, mySeq) {
     gRes = await guideSess.run({ [guideSess.inputNames[0]]: magInput });
     guideMs = performance.now() - t0;
     gT = gRes[guideSess.outputNames[0]];
-    gOut = gT.data.slice();
+    gOut = takeTensorFloat32(gT);
     try { gT.dispose(); } catch (e2) {}
+    if (!gOut.buffer || gOut.buffer.byteLength === 0) { gOut = gRes[guideSess.outputNames[0]].data.slice(); }
     gT = null; gRes = null;
   } finally {
     try { if (vT) vT.dispose(); } catch (e3) {}
@@ -436,7 +452,7 @@ async function onInferMdx(m, mySeq) {
     res = await session.run({ [session.inputNames[0]]: tensor });
     vocalMs = performance.now() - t0;
     ot = res[session.outputNames[0]];
-    out = ot.data.slice();
+    out = takeTensorFloat32(ot);
   } finally {
     try { if (ot) ot.dispose(); } catch (e1) {}
     try { if (tensor) tensor.dispose(); } catch (e2) {}
@@ -448,10 +464,10 @@ async function onInferMdx(m, mySeq) {
     backend: currentBackend, spec: out
   }, [out.buffer]);
 }
-/* Pemanasan WebGPU (10.20.1 + 10.24.0): satu inferensi masukan nol pada bentuk jendela penuh
-   untuk Spleeter ([2, 2, 512, 1024]) atau MDX/UVR ([1, 4, F, T]), supaya kompilasi shader terjadi
+/* Pemanasan WebGPU (10.20.1 + 10.24.2): satu inferensi masukan nol pada bentuk jendela penuh
+   untuk Spleeter ([2, splits, 512, 1024]) atau MDX/UVR ([1, 4, F, T]), supaya kompilasi shader terjadi
    saat persiapan, bukan di proses pertama. Hasil dibuang; tidak ada keadaan yang berubah. */
-async function onWarmSp(mySeq) {
+async function onWarmSp(m, mySeq) {
   var t0 = performance.now(), note = "";
   beginOpCancelState(mySeq);
   if (currentBackend !== "webgpu" || !sessions.length) {
@@ -460,8 +476,9 @@ async function onWarmSp(mySeq) {
   }
   var shape = null, len = 0;
   if (kind === "spleeter" && sessions.length >= 2) {
-    shape = [2, 2, 512, 1024];
-    len = 2 * 2 * 512 * 1024;
+    var warmSplits = (m && (m.splits | 0) > 0) ? (m.splits | 0) : 4;
+    shape = [2, warmSplits, 512, 1024];
+    len = 2 * warmSplits * 512 * 1024;
   } else if (kind === "mdx" && cfg && cfg.F && cfg.T) {
     shape = [1, 4, cfg.F, cfg.T];
     len = 4 * cfg.F * cfg.T;
