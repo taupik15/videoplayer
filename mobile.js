@@ -160,11 +160,22 @@
         }
       } catch (e) {}
     }
+    function syncPos() {
+      try {
+        if (typeof ms.setPositionState === "function" && isFinite(audio.duration) && audio.duration > 0) {
+          var pos = Math.max(0, Math.min(audio.duration, audio.currentTime || 0));
+          var rate = isFinite(audio.playbackRate) && audio.playbackRate > 0 ? audio.playbackRate : 1;
+          ms.setPositionState({ duration: audio.duration, playbackRate: rate, position: pos });
+        }
+      } catch (e) {}
+    }
+    function setState(st) { try { ms.playbackState = st; } catch (e) {} }
     function handler(name, fn) { try { ms.setActionHandler(name, fn); } catch (e) {} }
     function seekBy(d) {
       var t = (audio.currentTime || 0) + d;
       if (isFinite(audio.duration)) t = Math.min(audio.duration, t);
       audio.currentTime = Math.max(0, t);
+      syncPos();
     }
     handler("play", function () { var p = audio.play(); if (p && p.catch) p.catch(function () {}); });
     handler("pause", function () { audio.pause(); });
@@ -175,10 +186,14 @@
         var t = Math.max(0, d.seekTime);
         if (isFinite(audio.duration)) t = Math.min(audio.duration, t);
         audio.currentTime = t;
+        syncPos();
       }
     });
-    audio.addEventListener("play", meta);
-    audio.addEventListener("loadedmetadata", meta);
+    audio.addEventListener("play", function () { meta(); setState("playing"); syncPos(); });
+    audio.addEventListener("pause", function () { setState("paused"); syncPos(); });
+    audio.addEventListener("ended", function () { setState("none"); });
+    audio.addEventListener("loadedmetadata", function () { meta(); syncPos(); });
+    audio.addEventListener("ratechange", syncPos);
     return true;
   }
 

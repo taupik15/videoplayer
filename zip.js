@@ -23,10 +23,21 @@
     return (value ^ 0xffffffff) >>> 0;
   }
 
+  function sanitizeEntryName(raw, fallbackIdx) {
+    var s = String(raw || ("file-" + fallbackIdx))
+      .replace(/\\/g, "/")
+      .replace(/[\x00-\x1f]/g, "")
+      .split("/")
+      .filter(function (seg) { return seg && seg !== "." && seg !== ".."; })
+      .join("/");
+    return s || ("file-" + fallbackIdx);
+  }
+
   async function create(entries) {
     if (!Array.isArray(entries) || !entries.length) throw new Error("ZIP harus berisi minimal satu file.");
-    if (entries.length > 65535) throw new Error("Jumlah file melampaui batas ZIP klasik.");
+    if (entries.length >= 65535) throw new Error("Jumlah file melampaui batas ZIP klasik.");
     var local = [], central = [], offset = 0, centralSize = 0;
+    var usedNames = Object.create(null);
     var now = new Date();
     var dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
     var dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -34,9 +45,18 @@
     for (var i = 0; i < entries.length; i++) {
       var blob = entries[i] && entries[i].blob;
       if (!(blob instanceof Blob)) throw new Error("Entri ZIP ke-" + (i + 1) + " bukan Blob.");
-      var name = new TextEncoder().encode(String(entries[i].name || "file-" + (i + 1)));
-      if (!name.length || name.length > 65535) throw new Error("Nama file ZIP tidak valid atau terlalu panjang.");
-      if (blob.size > 0xffffffff || offset > 0xffffffff) throw new Error("ZIP klasik tidak mendukung file atau offset di atas 4 GB.");
+      var cleanName = sanitizeEntryName(entries[i].name, i + 1);
+      var key = cleanName.toLowerCase();
+      if (usedNames[key]) {
+        var dup = ++usedNames[key];
+        var dot = cleanName.lastIndexOf(".");
+        cleanName = dot > 0 ? (cleanName.slice(0, dot) + "-" + dup + cleanName.slice(dot)) : (cleanName + "-" + dup);
+      } else {
+        usedNames[key] = 1;
+      }
+      var name = new TextEncoder().encode(cleanName);
+      if (!name.length || name.length >= 65535) throw new Error("Nama file ZIP tidak valid atau terlalu panjang.");
+      if (blob.size >= 0xffffffff || offset >= 0xffffffff) throw new Error("ZIP klasik tidak mendukung file atau offset di atas 4 GB.");
       var checksum = await crc32(blob), size = blob.size;
 
       var localHeader = [
@@ -55,7 +75,7 @@
       central.push.apply(central, centralHeader);
       offset += 30 + name.length + size;
       centralSize += 46 + name.length;
-      if (offset > 0xffffffff || centralSize > 0xffffffff) throw new Error("Ukuran batch melewati batas ZIP klasik 4 GB.");
+      if (offset >= 0xffffffff || centralSize >= 0xffffffff) throw new Error("Ukuran batch melewati batas ZIP klasik 4 GB.");
     }
 
     var end = [

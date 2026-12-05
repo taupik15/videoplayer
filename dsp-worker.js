@@ -2,7 +2,7 @@
    Worker khusus kerja CPU Spleeter (stft, istft) dan UVR/MDX-Net (mdxStft, mdxIstft), tanpa ONNX Runtime.
    Tanpa keadaan audio (stateless): aman dipakai ulang antar-PIECE dan antar-berkas dalam satu sesi model.
    Buffer besar dipindah (transfer), bukan disalin. Setiap balasan membawa id pesan. */
-importScripts("dsp.js?v=1054", "spleeter-stages.js?v=1054");
+importScripts("dsp.js?v=1055", "spleeter-stages.js?v=1055");
 /* Diagnostik saja: jam epoch Worker (timeOrigin + now) untuk memisahkan biaya pesan dari biaya hitung. */
 function epochNow() {
   try { if (self.performance && performance.timeOrigin) return performance.timeOrigin + performance.now(); } catch (e) {}

@@ -136,12 +136,14 @@
     }
     if (!trak) throw new Error("Trek video tidak ditemukan.");
     var mdhd = child(u, mdia, "mdhd");
+    if (!mdhd || payload(mdhd) + 24 > mdhd.end) throw new Error("Header waktu video (mdhd) tidak lengkap.");
     var ver = u[payload(mdhd)];
     var timescale = rd32(u, payload(mdhd) + (ver === 1 ? 20 : 12));
     if (!timescale) throw new Error("Skala waktu video nol.");
     var minf = child(u, mdia, "minf");
-    var stbl = child(u, minf, "stbl");
-    var stsd = child(u, stbl, "stsd");
+    var stbl = minf && child(u, minf, "stbl");
+    var stsd = stbl && child(u, stbl, "stsd");
+    if (!stbl || !stsd || payload(stsd) + 16 > stsd.end) throw new Error("Tabel deskripsi video (stsd) tidak lengkap.");
     var entry = payload(stsd) + 8;
     var codec = tp(u, entry + 4);
     if (codec !== "vp09") throw new Error("Preview WebM hanya untuk VP9, bukan " + codec.trim() + ".");
@@ -163,16 +165,20 @@
       }
     }
     var stts = child(u, stbl, "stts");
+    if (!stts || payload(stts) + 8 > stts.end) throw new Error("Tabel durasi frame (stts) tidak ditemukan.");
     var nDur = rd32(u, payload(stts) + 4);
+    if (payload(stts) + 8 + nDur * 8 > stts.end) throw new Error("Tabel durasi frame (stts) terpotong.");
     var counts = [], deltas = [];
     for (i = 0; i < nDur; i++) {
       counts.push(rd32(u, payload(stts) + 8 + i * 8));
       deltas.push(rd32(u, payload(stts) + 12 + i * 8));
     }
     var stsz = child(u, stbl, "stsz");
+    if (!stsz || payload(stsz) + 12 > stsz.end) throw new Error("Tabel ukuran frame (stsz) tidak ditemukan.");
     var uniform = rd32(u, payload(stsz) + 4);
     var nF = rd32(u, payload(stsz) + 8);
     if (!nF || nF > 2000000) throw new Error("Jumlah frame VP9 tidak masuk akal.");
+    if (!uniform && payload(stsz) + 12 + nF * 4 > stsz.end) throw new Error("Tabel ukuran frame (stsz) terpotong.");
     var sizes = new Uint32Array(nF);
     for (i = 0; i < nF; i++) sizes[i] = uniform || rd32(u, payload(stsz) + 12 + i * 4);
     var durations = new Float64Array(nF);
@@ -183,7 +189,9 @@
       left--;
     }
     var stsc = child(u, stbl, "stsc");
+    if (!stsc || payload(stsc) + 8 > stsc.end) throw new Error("Tabel chunk sampel (stsc) tidak ditemukan.");
     var nSc = rd32(u, payload(stsc) + 4);
+    if (payload(stsc) + 8 + nSc * 12 > stsc.end) throw new Error("Tabel chunk sampel (stsc) terpotong.");
     var first = [], per = [];
     for (i = 0; i < nSc; i++) {
       first.push(rd32(u, payload(stsc) + 8 + i * 12));
@@ -192,8 +200,9 @@
     var stco = child(u, stbl, "stco");
     var c64 = false;
     if (!stco) { stco = child(u, stbl, "co64"); c64 = true; }
-    if (!stco) throw new Error("Offset sampel video tidak ketemu.");
+    if (!stco || payload(stco) + 8 > stco.end) throw new Error("Offset sampel video tidak ketemu.");
     var nC = rd32(u, payload(stco) + 4);
+    if (payload(stco) + 8 + nC * (c64 ? 8 : 4) > stco.end) throw new Error("Tabel offset sampel video terpotong.");
     var offsets = new Float64Array(nF);
     var si = 0, ei = 0;
     for (var chunk = 0; chunk < nC && si < nF; chunk++) {
@@ -216,7 +225,10 @@
       if (!keys[0]) throw new Error("Frame pertama VP9 bukan keyframe. Preview tidak dapat dimulai dengan aman.");
     }
     var total = 0;
-    for (i = 0; i < nF; i++) total += sizes[i];
+    for (i = 0; i < nF; i++) {
+      if (offsets[i] + sizes[i] > file.size) throw new Error("Data frame VP9 terpotong melewati akhir berkas.");
+      total += sizes[i];
+    }
     if (total > 160 * 1024 * 1024) throw new Error("Video VP9 terlalu besar untuk preview di memori.");
     var frames = new Array(nF);
     i = 0;
@@ -242,7 +254,7 @@
       el(0x2AD7B1, u32(1000000)),
       el(0x4489, f64(durationMs)),
       el(0x4D80, str("VideoPlayer")),
-      el(0x5741, str("VideoPlayer 10.5.0"))
+      el(0x5741, str("VideoPlayer 10.23.7"))
     ]);
     var tracks = el(0x1654AE6B, el(0xAE, [
       el(0xD7, u8(1)),
@@ -258,21 +270,26 @@
     var cursor = prefix;
     var t = 0;
     var clusterStart = 0;
+    var clusterStartsWithKey = false;
     var blocks = [];
-    function flush(atMs) {
+    function flush(atMs, isKeyCluster) {
       if (!blocks.length) return;
       var cluster = el(0x1F43B675, [el(0xE7, uintMin(atMs))].concat(blocks));
-      cues.push({ time: atMs, pos: cursor });
+      if (isKeyCluster) cues.push({ time: atMs, pos: cursor });
       clusters.push(cluster);
       cursor += cluster.length;
       blocks = [];
     }
     for (var i = 0; i < samples.frames.length; i++) {
       var rel = Math.round(t * 1000) - clusterStart;
-      if (!blocks.length) clusterStart = Math.round(t * 1000);
-      if (blocks.length && (rel > 15000 || (samples.keys[i] && rel > 4000))) {
-        flush(clusterStart);
+      if (!blocks.length) {
         clusterStart = Math.round(t * 1000);
+        clusterStartsWithKey = !!samples.keys[i];
+      }
+      if (blocks.length && (rel > 15000 || (samples.keys[i] && rel > 4000))) {
+        flush(clusterStart, clusterStartsWithKey);
+        clusterStart = Math.round(t * 1000);
+        clusterStartsWithKey = !!samples.keys[i];
         rel = 0;
       }
       var frame = samples.frames[i];
@@ -288,7 +305,7 @@
       samples.frames[i] = null;
       t += samples.durations[i];
     }
-    flush(clusterStart);
+    flush(clusterStart, clusterStartsWithKey);
     var cuePoints = cues.map(function (cue) {
       return el(0xBB, [
         el(0xB3, uintMin(cue.time)),

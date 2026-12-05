@@ -56,12 +56,12 @@ async function topLevel(file) {
 function trakInfo(moov, tr) {
   var mdia = child(moov, tr, "mdia");
   var hd = mdia && child(moov, mdia, "hdlr");
-  var handler = hd ? tp(moov, hd.start + hd.hdr + 8) : "";
+  var handler = (hd && hd.start + hd.hdr + 12 <= hd.end) ? tp(moov, hd.start + hd.hdr + 8) : "";
   var codec = "";
   var minf = mdia && child(moov, mdia, "minf");
   var stbl = minf && child(moov, minf, "stbl");
   var sd = stbl && child(moov, stbl, "stsd");
-  if (sd) codec = tp(moov, sd.start + sd.hdr + 12);
+  if (sd && sd.start + sd.hdr + 16 <= sd.end) codec = tp(moov, sd.start + sd.hdr + 12);
   return { handler: handler, codec: codec };
 }
 
@@ -109,9 +109,14 @@ async function analyze(file) {
   });
   info.hasAudio = hasAudio;
   info.videoCodec = vcodec;
-  info.brand = ftyp ? tp(ftyp, 8) : "";
+  info.brand = (ftyp && ftyp.length >= 12) ? tp(ftyp, 8) : "";
   var bs = Infinity, be = 0;
   mdats.forEach(function (m) { bs = Math.min(bs, m.start); be = Math.max(be, m.end); });
+  if (moovB.start >= bs && moovB.end <= be) {
+    info.ok = false;
+    info.reason = "Struktur MP4 memiliki moov di antara dua mdat sehingga tidak bisa di-remux langsung. Ekspor audionya saja.";
+    return info;
+  }
   info.blockStart = bs; info.blockEnd = be;
   if (!hasVideo) { info.ok = false; info.reason = "Berkas ini tidak punya trek video."; return info; }
   if (VIDEO_OK.indexOf(vcodec) < 0) {
@@ -132,14 +137,18 @@ function shiftOffsets(trak, delta) {
       var b = l[i], bs = b.start + b.hdr;
       if (CONTAINERS[b.type]) walk(bs, b.end);
       else if (b.type === "stco") {
+        if (bs + 8 > b.end) throw new Error("Tabel offset stco terpotong.");
         var n = rd32(trak, bs + 4);
+        if (bs + 8 + n * 4 > b.end) throw new Error("Jumlah entri stco melebihi ukuran box.");
         for (var k = 0; k < n; k++) {
           var v = rd32(trak, bs + 8 + k * 4) + delta;
           if (v < 0 || v > 4294967295) throw new Error("Offset sampel di luar 4 GB. Berkas ini butuh co64 dan belum didukung.");
           wr32(trak, bs + 8 + k * 4, v);
         }
       } else if (b.type === "co64") {
+        if (bs + 8 > b.end) throw new Error("Tabel offset co64 terpotong.");
         var n2 = rd32(trak, bs + 4);
+        if (bs + 8 + n2 * 8 > b.end) throw new Error("Jumlah entri co64 melebihi ukuran box.");
         for (var k2 = 0; k2 < n2; k2++) {
           var o = bs + 8 + k2 * 8;
           var v2 = rd32(trak, o) * 4294967296 + rd32(trak, o + 4) + delta;
@@ -185,9 +194,11 @@ function remux(info, audio, brand) {
   var keptRanges = [];
   info.traks.forEach(function (t, i) {
     var tk = child(moov, t, "tkhd");
-    var ver = moov[tk.start + tk.hdr];
-    var id = rd32(moov, tk.start + tk.hdr + (ver === 1 ? 20 : 12));
-    if (id > maxId) maxId = id;
+    if (tk && tk.start + tk.hdr + 24 <= tk.end) {
+      var ver = moov[tk.start + tk.hdr];
+      var id = rd32(moov, tk.start + tk.hdr + (ver === 1 ? 20 : 12));
+      if (id > maxId) maxId = id;
+    }
     if (info.tracks[i].handler !== "soun") keptRanges.push(t);
   });
   var newId = maxId + 1;

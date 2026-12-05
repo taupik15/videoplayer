@@ -422,6 +422,16 @@
     } catch (e) { return false; }
   }
 
+  async function cleanupOrphanTempFiles() {
+    try {
+      if (typeof navigator === "undefined" || !navigator.storage || typeof navigator.storage.getDirectory !== "function") return 0;
+      var rootDir = await navigator.storage.getDirectory();
+      if (!rootDir || typeof rootDir.removeEntry !== "function") return 0;
+      await rootDir.removeEntry("videoplayer-tmp", { recursive: true });
+      return 1;
+    } catch (e) { return 0; }
+  }
+
   async function downloadPetikMedia(inspection, options, mode) {
     options = options || {};
     mode = mode === "audio" ? "audio" : "video";
@@ -869,6 +879,7 @@
     downloadVideo: downloadVideo,
     downloadAudio: downloadAudio,
     removeTemporaryFile: removeTemporaryFile,
+    cleanupOrphanTempFiles: cleanupOrphanTempFiles,
     cobaltPreview: cobaltPreview,
     cobaltDownload: cobaltDownload,
     fetchCobaltMedia: fetchCobaltMedia,

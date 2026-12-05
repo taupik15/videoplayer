@@ -9,6 +9,9 @@ var HEAD = 44;
 
 function wavHeader(frames, sr) {
   var dataBytes = frames * 4;
+  if (!Number.isSafeInteger(dataBytes) || dataBytes < 0 || dataBytes > 0xffffffff - 36) {
+    throw new Error("Ukuran WAV melampaui batas 4 GB standar RIFF 32-bit. Gunakan fitur pecah segmen atau format M4A/MP3.");
+  }
   var buf = new ArrayBuffer(44);
   var v = new DataView(buf);
   function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
@@ -271,7 +274,9 @@ function muxM4A(frames, asc, sr, opts) {
   var total = 0;
   for (var i = 0; i < frames.length; i++) {
     total += frames[i].length;
-    if (!Number.isSafeInteger(total) || total > 0xffffffff - 8) throw new Error("Data AAC melebihi ukuran mdat MP4 32-bit yang didukung.");
+    if (!Number.isSafeInteger(total) || total > 0xffffffff - 8 || offset + total > 0xffffffff) {
+      throw new Error("Data AAC melebihi batas offset/ukuran MP4 32-bit yang didukung.");
+    }
   }
   var mdatHead = new Uint8Array(8);
   mdatHead.set(u32(total + 8), 0);
