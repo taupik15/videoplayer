@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1064");
+importScripts("dsp.js?v=1066");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -189,12 +189,13 @@ async function onRelease() {
   self.postMessage({ op: "released" });
 }
 
-function buildSessionOpts(gpu, optLevel) {
+function buildSessionOpts(gpu, optLevel, nhwc) {
   if (gpu) {
-    /* WebGPU (terutama Safari/Metal): graphOptimizationLevel "basic" menghindari sisipan transpose layout CPU (NCHWc)
-       yang justru memperlambat inferensi di WebGPU. */
+    /* WebGPU (terutama Safari/Metal): graphOptimizationLevel "basic" menghindari sisipan transpose layout CPU (NCHWc).
+       Untuk MDX/UVR (TFC-TDF Conv2D), coba preferredLayout "NHWC" (jatuh kembali aman ke standar). Spleeter tetap standar. */
+    var gpuEp = nhwc ? { name: "webgpu", preferredLayout: "NHWC" } : "webgpu";
     return {
-      executionProviders: ["webgpu", "wasm"],
+      executionProviders: [gpuEp, "wasm"],
       graphOptimizationLevel: optLevel || "basic",
       enableCpuMemArena: false,
       enableMemPattern: false
@@ -221,20 +222,27 @@ function buildSessionOpts(gpu, optLevel) {
 
 async function createSessionWithFallback(bytes, gpu) {
   if (gpu) {
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic"));
+    if (kind === "mdx") {
+      try {
+        return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic", true));
+      } catch (eNhwc) {
+        return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic", false));
+      }
+    }
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(true, "basic", false));
   }
   if (isMobile) {
     try {
-      return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "extended"));
+      return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "extended", false));
     } catch (eExt) {
-      return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic"));
+      return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic", false));
     }
   }
   try {
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "all"));
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "all", false));
   } catch (eAll) {
     /* Jika optimasi graf "all" tidak didukung oleh suatu operator/browser, jatuh kembali ke "basic" (presisi tetap sama). */
-    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic"));
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(false, "basic", false));
   }
 }
 

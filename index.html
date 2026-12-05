@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1064"></script>
+<script src="theme.js?v=1066"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1064";
+var ASSET_V = "1066";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1008,16 +1008,16 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1064"></script>
-<script src="mp4mux.js?v=1064"></script>
-<script src="zip.js?v=1064"></script>
-<script src="vp9webm.js?v=1064"></script>
-<script src="petik.js?v=1064"></script>
-<script src="mobile.js?v=1064"></script>
-<script src="convenience.js?v=1064"></script>
-<script src="pipeline.js?v=1064"></script>
-<script src="dsp-pool.js?v=1064"></script>
-<script src="firstproc.js?v=1064"></script>
+<script src="exporter.js?v=1066"></script>
+<script src="mp4mux.js?v=1066"></script>
+<script src="zip.js?v=1066"></script>
+<script src="vp9webm.js?v=1066"></script>
+<script src="petik.js?v=1066"></script>
+<script src="mobile.js?v=1066"></script>
+<script src="convenience.js?v=1066"></script>
+<script src="pipeline.js?v=1066"></script>
+<script src="dsp-pool.js?v=1066"></script>
+<script src="firstproc.js?v=1066"></script>
 
 <script>
 (function () {
@@ -1162,18 +1162,41 @@ var MODELS = [
     id: "u9482", kind: "mdx", cfg: mdxCfg(6144, 2048, 1.035),
     label: "UVR 9482",
     bytesLabel: "28,3 MB",
-    note: "MDX-Net vokal. n_fft 6144, dim_f 2048, dim_t 256, hop 1024, compensate 1,035. Denoise UVR (lintasan kedua) mati.",
+    note: "MDX-Net vokal FP32. n_fft 6144, dim_f 2048, dim_t 256, hop 1024, compensate 1,035. Denoise UVR (lintasan kedua) mati.",
     parts: [
       { role: "main", label: "UVR_MDXNET_9482.onnx", bytes: 29704436, sha256: "f4f365207c56deb115bceedff3ad8fe98a751c745f9e370cecec6226b8b47184", url: "https://huggingface.co/seanghay/uvr_models/resolve/main/UVR_MDXNET_9482.onnx" }
+    ]
+  },
+  {
+    id: "u9482_16", kind: "mdx", cfg: mdxCfg(6144, 2048, 1.035),
+    label: "UVR 9482 fp16",
+    bytesLabel: "14,2 MB",
+    note: "MDX-Net vokal bobot float16 (setengah ukuran, input/output tetap float32). Lebih ringan dan cepat di WebGPU (terutama iPhone/Safari) dengan kualitas audio yang hampir identik.",
+    parts: [
+      { role: "main", label: "UVR_MDXNET_9482.fp16.onnx", bytes: 14871124, sha256: "9589279000cfd99067dfe5e66057156f64201899306d89d866c9538735d50be0", url: "models/UVR_MDXNET_9482.fp16.onnx" }
     ]
   },
   {
     id: "kim", kind: "mdx", cfg: mdxCfg(7680, 3072, 1.009),
     label: "Kim Vocal 2",
     bytesLabel: "63,7 MB",
-    note: "Model besar yang dapat memberi detail vokal lebih kaya pada sejumlah materi, tetapi biasanya lebih lambat dan berat. n_fft 7680, dim_f 3072, compensate 1,009. Audio panjang dapat memakan waktu dan memori.",
+    note: "Model besar FP32 yang dapat memberi detail vokal lebih kaya pada sejumlah materi, tetapi biasanya lebih lambat dan berat. n_fft 7680, dim_f 3072, compensate 1,009. Audio panjang dapat memakan waktu dan memori.",
     parts: [
       { role: "main", label: "Kim_Vocal_2.onnx", bytes: 66759214, sha256: "ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b", url: "https://huggingface.co/Blane187/all_public_uvr_models/resolve/main/Kim_Vocal_2.onnx" }
+    ]
+  },
+  {
+    id: "kim16", kind: "mdx", cfg: mdxCfg(7680, 3072, 1.009),
+    label: "Kim Vocal 2 fp16",
+    bytesLabel: "31,8 MB",
+    note: "Kim Vocal 2 bobot float16 (setengah ukuran & RAM, input/output tetap float32). Jauh lebih ringan di WebGPU dan cepat diunduh; kualitas vokal hampir identik dengan versi FP32.",
+    parts: [
+      {
+        role: "main", label: "Kim_Vocal_2.fp16.onnx", bytes: 33398584,
+        sha256: "4751039bb3c9424aab3405f9a4b67571823ed652eba76246c618343c162e82bb",
+        url: "models/Kim_Vocal_2.fp16.onnx",
+        urls: ["models/Kim_Vocal_2.fp16.onnx.part1", "models/Kim_Vocal_2.fp16.onnx.part2"]
+      }
     ]
   }
 ];
@@ -2354,35 +2377,50 @@ async function fetchPart(part, signal) {
     } else alreadyVerified = true;
   }
   if (!buf) {
-    var res = await fetch(part.url, { signal: signal });
-    if (!res.ok) throw new Error("Unduh gagal HTTP " + res.status + " untuk " + part.label);
-    var len = +res.headers.get("content-length") || part.bytes;
-    if (!res.body || !res.body.getReader) buf = await res.arrayBuffer();
-    else {
-      /* Alokasikan satu buffer model dengan ukuran pasti; hindari chunks -> Blob -> ArrayBuffer
-         yang menahan beberapa salinan file ONNX secara bersamaan pada Safari mobile. */
-      var rd = res.body.getReader(), target = new Uint8Array(part.bytes), got = 0;
-      try {
-        for (;;) {
-          if (signal && signal.aborted) throw new DOMException("Unduhan dibatalkan.", "AbortError");
-          var step = await rd.read();
-          if (step.done) break;
-          if (!step.value || !step.value.byteLength) continue;
-          if (got + step.value.byteLength > part.bytes) throw new Error("Ukuran unduhan " + part.label + " melebihi ukuran resmi " + part.bytes + " byte; stream dihentikan.");
-          target.set(step.value, got);
-          got += step.value.byteLength;
-          setStatus("Mengunduh " + part.label + "… " + (len ? Math.min(100, Math.round(got / len * 100)) + "%" : mb(got)));
-          setBar(len ? got / len : null);
+    var urls = (Array.isArray(part.urls) && part.urls.length) ? part.urls : [part.url];
+    /* Alokasikan satu buffer model dengan ukuran pasti; hindari chunks -> Blob -> ArrayBuffer
+       yang menahan beberapa salinan file ONNX secara bersamaan pada Safari mobile. */
+    var target = new Uint8Array(part.bytes), got = 0;
+    try {
+      for (var uIdx = 0; uIdx < urls.length; uIdx++) {
+        if (signal && signal.aborted) throw new DOMException("Unduhan dibatalkan.", "AbortError");
+        var res = await fetch(urls[uIdx], { signal: signal });
+        if (!res.ok) throw new Error("Unduh gagal HTTP " + res.status + " untuk " + part.label + (urls.length > 1 ? " (bagian " + (uIdx + 1) + "/" + urls.length + ")" : ""));
+        if (!res.body || !res.body.getReader) {
+          var chunk = new Uint8Array(await res.arrayBuffer());
+          if (got + chunk.byteLength > part.bytes) throw new Error("Ukuran unduhan " + part.label + " melebihi ukuran resmi " + part.bytes + " byte; dihentikan.");
+          target.set(chunk, got);
+          got += chunk.byteLength;
+          chunk = null;
+          setStatus("Mengunduh " + part.label + "… " + Math.min(100, Math.round(got / part.bytes * 100)) + "%");
+          setBar(got / part.bytes);
+        } else {
+          var rd = res.body.getReader();
+          try {
+            for (;;) {
+              if (signal && signal.aborted) throw new DOMException("Unduhan dibatalkan.", "AbortError");
+              var step = await rd.read();
+              if (step.done) break;
+              if (!step.value || !step.value.byteLength) continue;
+              if (got + step.value.byteLength > part.bytes) throw new Error("Ukuran unduhan " + part.label + " melebihi ukuran resmi " + part.bytes + " byte; stream dihentikan.");
+              target.set(step.value, got);
+              got += step.value.byteLength;
+              setStatus("Mengunduh " + part.label + "… " + Math.min(100, Math.round(got / part.bytes * 100)) + "%");
+              setBar(got / part.bytes);
+            }
+          } catch (rdErr) {
+            try { await rd.cancel(); } catch (e) {}
+            throw rdErr;
+          } finally { try { rd.releaseLock(); } catch (e) {} }
         }
-        if (got !== part.bytes) throw new Error("Ukuran unduhan " + part.label + " tidak lengkap: " + got + " dari " + part.bytes + " byte.");
-      } catch (err) {
-        try { await rd.cancel(); } catch (e) {}
-        target = null;
-        throw err;
-      } finally { try { rd.releaseLock(); } catch (e) {} }
-      buf = target.buffer;
+      }
+      if (got !== part.bytes) throw new Error("Ukuran unduhan " + part.label + " tidak lengkap: " + got + " dari " + part.bytes + " byte.");
+    } catch (err) {
       target = null;
+      throw err;
     }
+    buf = target.buffer;
+    target = null;
   }
   setStatus("Memvalidasi model " + part.label + "…");
   var check = alreadyVerified ? { sizeOk: true, hashOk: true } : await verify(buf);
@@ -4148,7 +4186,7 @@ async function prepareModel() {
     prepInfo.modelPrepMs = performance.now() - prepStartAt;
     prepInfo.warmMs = 0; prepInfo.warmNote = ""; prepInfo.dspNote = "";
     if ((model.kind === "spleeter" || model.kind === "mdx") && prepInfo.backend === "webgpu") {
-      var skipMobileKimWarm = IS_MOBILE && model.id === "kim";
+      var skipMobileKimWarm = IS_MOBILE && (model.id === "kim" || model.id === "kim16");
       if (!skipMobileKimWarm) {
         setStatus("Pemanasan WebGPU (sekali per sesi model)…");
         try {
