@@ -93,15 +93,23 @@ function isOrtPath(pathname) {
   }
 }
 
-async function handle(request, ortFile) {
-  var cache = await caches.open(CACHE_NAME);
-  if (ortFile) {
+function isModelPath(pathname) {
+  try {
+    return pathname.indexOf(new URL("models/", self.registration.scope).pathname) === 0;
+  } catch (error) {
+    return false;
+  }
+}
+
+async function handle(request, ortFile, skipSwCache) {
+  var cache = skipSwCache ? null : await caches.open(CACHE_NAME);
+  if (ortFile && cache) {
     var hit = await cache.match(request, { ignoreSearch: true });
     if (hit) return hit;
   }
   try {
     var response = await fetch(request);
-    var shouldCache = request.method === "GET" && response.status === 200 && response.type !== "opaque" && response.type !== "opaqueredirect";
+    var shouldCache = !skipSwCache && cache && request.method === "GET" && response.status === 200 && response.type !== "opaque" && response.type !== "opaqueredirect";
     var cacheCopy = shouldCache ? response.clone() : null;
     var out = wrap(response);
     if (cacheCopy && out !== response) {
@@ -109,8 +117,8 @@ async function handle(request, ortFile) {
     }
     return out;
   } catch (error) {
-    var cached = await cache.match(request, { ignoreSearch: true });
-    if (!cached && request.mode === "navigate") {
+    var cached = cache ? await cache.match(request, { ignoreSearch: true }) : null;
+    if (!cached && cache && request.mode === "navigate") {
       cached = await cache.match(new URL("index.html", self.registration.scope).href, { ignoreSearch: true })
         || await cache.match(self.registration.scope, { ignoreSearch: true });
     }
@@ -140,5 +148,5 @@ self.addEventListener("fetch", function (event) {
   if (request.destination === "video" || request.destination === "audio" || request.destination === "image") return;
   if (request.headers && request.headers.has("range")) return;
 
-  event.respondWith(handle(request, isOrtPath(url.pathname)));
+  event.respondWith(handle(request, isOrtPath(url.pathname), isModelPath(url.pathname)));
 });

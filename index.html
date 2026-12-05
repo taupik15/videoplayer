@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1066"></script>
+<script src="theme.js?v=1067"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1066";
+var ASSET_V = "1067";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -944,9 +944,9 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 <p id="spDepthNote" class="sub">Khusus pipeline Spleeter. Pilih 2 jendela bila tab mati di file sangat panjang. Hasil audio sama.</p>
 </div>
 <div class="gpu-row" id="uvrPipeRow">
-<div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR 9482</label>
+<div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR 9482 / fp16</label>
 <input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote"></div>
-<p id="uvrPipeNote" class="sub">Opsional untuk UVR + WebGPU. Di iPhone/Safari disarankan mati (bawaan) agar GPU tidak macet di tengah lagu; selisih waktu &lt;3% karena 96% kerja di GPU.</p>
+<p id="uvrPipeNote" class="sub">Opsional untuk UVR 9482 / fp16 + WebGPU. Kualitas audio identik.</p>
 <label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
 <select id="uvrDepth"><option value="3">3 chunk (cepat)</option><option value="2" selected>2 chunk (hemat memori, bawaan)</option></select></label>
 <p id="uvrDepthNote" class="sub">Khusus pipeline UVR bila dinyalakan. Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri. Hasil audio sama.</p>
@@ -1008,16 +1008,16 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1066"></script>
-<script src="mp4mux.js?v=1066"></script>
-<script src="zip.js?v=1066"></script>
-<script src="vp9webm.js?v=1066"></script>
-<script src="petik.js?v=1066"></script>
-<script src="mobile.js?v=1066"></script>
-<script src="convenience.js?v=1066"></script>
-<script src="pipeline.js?v=1066"></script>
-<script src="dsp-pool.js?v=1066"></script>
-<script src="firstproc.js?v=1066"></script>
+<script src="exporter.js?v=1067"></script>
+<script src="mp4mux.js?v=1067"></script>
+<script src="zip.js?v=1067"></script>
+<script src="vp9webm.js?v=1067"></script>
+<script src="petik.js?v=1067"></script>
+<script src="mobile.js?v=1067"></script>
+<script src="convenience.js?v=1067"></script>
+<script src="pipeline.js?v=1067"></script>
+<script src="dsp-pool.js?v=1067"></script>
+<script src="firstproc.js?v=1067"></script>
 
 <script>
 (function () {
@@ -1055,7 +1055,9 @@ function readPiece() {
 }
 function saveProcessSettings() {
   try {
+    var curM = (typeof currentModel === "function" && currentModel()) ? currentModel().id : "sp32";
     localStorage.setItem(PROCESS_SETTINGS_KEY, JSON.stringify({
+      model: curM,
       piece: $("pcsel").value, custom: $("pccustom").value, threads: threadEl.value,
       webgpu: gpuEl.checked ? "1" : "0",
       spPipe: spPipePref ? "1" : "0",
@@ -1072,6 +1074,11 @@ function restoreProcessSettings() {
   try { saved = JSON.parse(localStorage.getItem(PROCESS_SETTINGS_KEY) || "null"); } catch (e) {}
   var defaultKimMode = (navigator.hardwareConcurrency || 4) >= 4 ? "wasm-ext-4" : "wasm-ext-2";
   if (saved) {
+    if (saved.model != null && typeof modelEl !== "undefined" && modelEl) {
+      for (var mi = 0; mi < MODELS.length; mi++) {
+        if (MODELS[mi].id === String(saved.model)) { modelEl.selectedIndex = mi; break; }
+      }
+    }
     if (saved.piece != null && Array.prototype.some.call($("pcsel").options, function (o) { return o.value === String(saved.piece); })) $("pcsel").value = String(saved.piece);
     if (saved.custom != null) $("pccustom").value = saved.custom;
     if (saved.threads != null && Array.prototype.some.call(threadEl.options, function (o) { return o.value === String(saved.threads); })) threadEl.value = String(saved.threads);
@@ -1146,16 +1153,6 @@ var MODELS = [
     parts: [
       { role: "vocals", label: "vocals.fp16.onnx", bytes: 19681017, sha256: "24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/vocals.fp16.onnx" },
       { role: "guide", label: "accompaniment.fp16.onnx", bytes: 19681024, sha256: "d14cea55793cc531a5875f5f4da08207d1c5ab9292e8e0099a104eecb014fcc0", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/accompaniment.fp16.onnx" }
-    ]
-  },
-  {
-    id: "sp8", kind: "spleeter",
-    label: "Spleeter int8",
-    bytesLabel: "50 MB",
-    note: "Bobot uint8 (ConvInteger). Masukan dan keluaran tetap float32. Model pembanding internal dipakai hanya untuk mask vokal. Ukuran lebih kecil bukan jaminan lebih cepat.",
-    parts: [
-      { role: "vocals", label: "vocals.int8.onnx", bytes: 26238864, sha256: "6e9721864c0c1a6d86eaae92de71637b2daeb3df769c9c536053b46be8dd10aa", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-int8/resolve/main/vocals.int8.onnx" },
-      { role: "guide", label: "accompaniment.int8.onnx", bytes: 26238869, sha256: "53a96a0d1520b45b8f3cc53262e3725defb686fc3a17490932f050721f4583f1", url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-int8/resolve/main/accompaniment.int8.onnx" }
     ]
   },
   {
@@ -1304,7 +1301,7 @@ function kimMobilePref() {
   return (navigator.hardwareConcurrency || 4) >= 4 ? "wasm-ext-4" : "wasm-ext-2";
 }
 function isMobileKimGpuGuard(model) {
-  return !!(IS_MOBILE && model && model.id === "kim");
+  return !!(IS_MOBILE && model && (model.id === "kim" || model.id === "kim16"));
 }
 function effectiveGpuFlag(model) {
   var m = model || currentModel();
@@ -1356,7 +1353,7 @@ function syncPipeUi() {
   var locked = anyBusy();
   var isSp = m.kind === "spleeter";
   var isUvr = m.kind === "mdx";
-  var isKimMobile = IS_MOBILE && m.id === "kim";
+  var isKimMobile = isMobileKimGpuGuard(m);
   var spRow = $("spPipeRow"), uvrRow = $("uvrPipeRow"), kimRow = $("kimMobileRow");
   if (spRow) spRow.hidden = !isSp;
   if (uvrRow) uvrRow.hidden = !isUvr || isKimMobile;
@@ -1495,7 +1492,7 @@ function setupGpuSwitch() {
   if (kimModeEl) kimModeEl.onchange = function () {
     if (anyBusy()) { restoreProcessSettings(); return; }
     saveProcessSettings();
-    if ((worker || loadedKey) && currentModel().id === "kim") {
+    if ((worker || loadedKey) && isMobileKimGpuGuard(currentModel())) {
       killWorker();
       setStatus("Sesi Kim Vocal 2 dilepas karena Mode Kim berubah.");
       setBusy(false);
@@ -1606,7 +1603,11 @@ async function runGpuBench() {
   var out = $("gpuBenchOut");
   if (anyBusy() || gpuSupport.state !== "ok") return;
   if (!source) { out.textContent = "Pilih berkas audio dulu; uji memakai 15 detik dari tengah berkas."; return; }
-  var model = currentModel(), threads = threadEl.value | 0;
+  var model = currentModel(), threads = effectiveThreads(model);
+  if (isMobileKimGpuGuard(model)) {
+    out.textContent = "Uji WebGPU dilewati untuk " + model.label + " di perangkat mobile/iPhone karena aktivasi model ini melebihi batas memori WebGPU Safari. Pilih Spleeter atau UVR 9482 / fp16 untuk uji WebGPU.";
+    return;
+  }
   var total = source.samples;
   var ss = Math.max(0, Math.floor((total / 2) / SUB) * SUB);
   if (ss + 2 * SR > total) ss = 0;
@@ -1673,7 +1674,7 @@ MODELS.forEach(function (m) {
   o.textContent = m.label + " — " + m.bytesLabel;
   modelEl.appendChild(o);
 });
-modelEl.selectedIndex = 3;
+modelEl.selectedIndex = Math.max(0, modelIndexById("sp32"));
 setupThreadOptions();
 restoreProcessSettings();
 setupGpuSwitch();
@@ -1772,13 +1773,13 @@ function paintHeavyHint() {
   var pieceVal = pcs ? pcs.value : "2";
   var durSec = (source && source.samples) ? (source.samples / SR) : 0;
   var tips = [];
-  if (m && m.id === "kim") {
+  if (m && (m.id === "kim" || m.id === "kim16")) {
     if (IS_MOBILE) {
-      tips.push("Info Kim Vocal 2: di perangkat mobile/iPhone otomatis berjalan lewat WASM hemat memori (" + effectiveThreads(m) + " thread, extended) agar Safari tetap stabil. Kualitas FP32 identik; untuk audio panjang, segmen 1–2 menit disarankan.");
+      tips.push("Info " + m.label + ": di HP/iPhone otomatis berjalan lewat WASM (" + effectiveThreads(m) + " thread, extended) agar Safari stabil. Cocok untuk klip pendek atau PC/laptop; untuk lagu penuh di HP disarankan Spleeter atau UVR 9482 fp16 (43 dtk).");
     } else {
       var d3 = !!(uvrPipePref && uvrDepthEl && uvrDepthEl.value === "3");
       if (d3 || pieceVal === "0" || Number(pieceVal) >= 5) {
-        tips.push("Tips stabilitas Kim Vocal 2: model ini memakai memori besar. Untuk mencegah browser kehabisan memori, disarankan Buffer paralel UVR = 2 chunk dan segmen 1–2 menit.");
+        tips.push("Tips stabilitas " + m.label + ": model ini memakai memori besar. Untuk mencegah browser kehabisan memori, disarankan Buffer paralel UVR = 2 chunk dan segmen 1–2 menit.");
       }
     }
   } else if (IS_MOBILE && pieceVal === "0" && (durSec === 0 || durSec >= 240)) {
@@ -1847,6 +1848,7 @@ function renderList() {
 }
 
 modelEl.onchange = function () {
+  saveProcessSettings();
   applyPiece();
   syncPipeUi();
   if (loadedKey && loadedKey.split("|")[0] !== currentModel().id) {
