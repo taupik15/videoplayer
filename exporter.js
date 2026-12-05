@@ -299,17 +299,24 @@ function mp3Sink(host, sr, kbps) {
   var w = host.mp3Worker();
   function call(msg, transfer) {
     return new Promise(function (resolve, reject) {
+      function cleanup() { w.onmessage = null; w.onerror = null; }
       w.onmessage = function (e) {
-        if (e.data.op === "err") reject(new Error(e.data.message));
+        cleanup();
+        if (e.data && e.data.op === "err") reject(new Error(e.data.message));
         else resolve(e.data);
       };
-      w.onerror = function (e) { reject(new Error(e.message || "Worker MP3 gagal")); };
+      w.onerror = function (e) {
+        cleanup();
+        reject(new Error((e && e.message) || "Worker MP3 gagal"));
+      };
       w.postMessage(msg, transfer || []);
     });
   }
   var ready = call({ op: "init", sr: sr, kbps: kbps }).catch(function (e) {
     throw new Error("Encoder MP3 gagal dimuat. Butuh internet untuk memuat lamejs sekali. " + e.message);
   });
+  /* Cegah unhandled promise rejection jika proses dibatalkan sebelum push() pertama. */
+  ready.catch(function () {});
   return {
     push: async function (i16) {
       await ready;
@@ -321,7 +328,13 @@ function mp3Sink(host, sr, kbps) {
       var r = await call({ op: "finish" });
       return r.blob;
     },
-    abort: function () {}
+    abort: function () {
+      try {
+        w.onmessage = null;
+        w.onerror = null;
+        w.postMessage({ op: "abort" });
+      } catch (e) {}
+    }
   };
 }
 
@@ -359,13 +372,17 @@ function aacSink(sr, kbps) {
     push: async function (i16) {
       if (err) throw new Error("Encoder AAC gagal: " + (err.message || err));
       var n = i16.length >> 1;
+      if (n <= 0) return;
       var ad = new AudioData({
         format: "s16", sampleRate: sr, numberOfFrames: n, numberOfChannels: 2,
         timestamp: Math.round(done / sr * 1e6), data: i16.slice()
       });
       done += n;
-      enc.encode(ad);
-      ad.close();
+      try {
+        enc.encode(ad);
+      } finally {
+        try { ad.close(); } catch (e) {}
+      }
       while (enc.encodeQueueSize > 8 && !err) await sleep(5);
     },
     raw: raw,
@@ -375,7 +392,10 @@ function aacSink(sr, kbps) {
       var priming = Math.min(AAC_PRIMING, availableLead);
       return muxM4A(r.frames, r.asc, sr, { priming: priming });
     },
-    abort: function () { try { enc.close(); } catch (e) {} }
+    abort: function () {
+      frames.length = 0;
+      try { enc.close(); } catch (e) {}
+    }
   };
 }
 
@@ -393,7 +413,8 @@ async function readTrackRange(pieces, starts, from, to) {
     if (b <= a) continue;
     var blob = await pieces[i].getBlob();
     var ab = await blob.slice(HEAD + (a - starts[i]) * 4, HEAD + (b - starts[i]) * 4).arrayBuffer();
-    out.set(new Int16Array(ab), (a - from) * 2);
+    var evenBytes = ab.byteLength & ~1;
+    if (evenBytes > 0) out.set(new Int16Array(ab, 0, evenBytes >> 1), (a - from) * 2);
   }
   return out;
 }
@@ -514,7 +535,9 @@ async function run(opts) {
     fadeInSamples: Math.max(0, Math.round(opts.fadeInSamples || 0)),
     fadeOutSamples: Math.max(0, Math.round(opts.fadeOutSamples || 0)) });
   var simpleVocal = trimStart === 0 && trimEnd === 0
-    && (opts.vocalGain == null || Number(opts.vocalGain) === 1) && !(opts.fadeInSamples || opts.fadeOutSamples);
+    && (opts.vocalGain == null || Number(opts.vocalGain) === 1)
+    && !(Number(opts.originalGain) > 0)
+    && !(opts.fadeInSamples || opts.fadeOutSamples);
 
   for (var k = 0; k < nSeg; k++) {
     if (opts.shouldStop && opts.shouldStop()) return { stopped: true, done: k, n: nSeg };

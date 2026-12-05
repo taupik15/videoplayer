@@ -21,11 +21,13 @@ var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 /* Berkas kecil yang disimpan saat install. Yang gagal diambil dilewati (tidak membatalkan install).
    ort/*.wasm sengaja tidak di sini: disimpan otomatis saat pertama dipakai (11 MB dan 22 MB). */
-var PRECACHE = [
+var PRECACHE_STATIC = [
   "./", "index.html", "manifest.webmanifest",
-  "theme.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
-  "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js", "lib/lame.min.js",
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
+];
+var PRECACHE_SCRIPTS = [
+  "theme.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
+  "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js"
 ];
 
 function wrap(response) {
@@ -45,7 +47,9 @@ function wrap(response) {
 
 async function precache() {
   var cache = await caches.open(CACHE_NAME);
-  await Promise.all(PRECACHE.map(async function (path) {
+  var q = CACHE_VERSION && CACHE_VERSION !== "0" ? "?v=" + encodeURIComponent(CACHE_VERSION) : "";
+  var list = PRECACHE_STATIC.concat(PRECACHE_SCRIPTS.map(function (p) { return p + q; }));
+  await Promise.all(list.map(async function (path) {
     try {
       var request = new Request(new URL(path, self.registration.scope).href, { cache: "reload" });
       var response = await fetch(request);
@@ -97,9 +101,11 @@ async function handle(request, ortFile) {
   }
   try {
     var response = await fetch(request);
+    var shouldCache = request.method === "GET" && response.status === 200 && response.type !== "opaque" && response.type !== "opaqueredirect";
+    var cacheCopy = shouldCache ? response.clone() : null;
     var out = wrap(response);
-    if (request.method === "GET" && response.status === 200 && out !== response) {
-      cache.put(request, out.clone()).catch(function () {});
+    if (cacheCopy && out !== response) {
+      cache.put(request, wrap(cacheCopy)).catch(function () {});
     }
     return out;
   } catch (error) {
@@ -116,6 +122,7 @@ async function handle(request, ortFile) {
 
 self.addEventListener("fetch", function (event) {
   var request = event.request;
+  if (request.method !== "GET") return;
   if (request.cache === "only-if-cached" && request.mode !== "same-origin") return;
 
   var url;

@@ -127,6 +127,7 @@
       };
 
       w.onerror = function (ev) {
+        if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
         if (dead || gen !== generation) return;
         var e = new Error((ev && ev.message) || ("Worker DSP " + role + " gagal dimuat"));
         e.dsp = true;
@@ -208,9 +209,12 @@
       teardownWorkers(err);
     }
 
+    var pingTimeoutMs = typeof opt.pingTimeoutMs === "number" && opt.pingTimeoutMs > 0 ? opt.pingTimeoutMs : 15000;
     function pingOne(rpc) {
       var sentE = epochNow();
-      return rpc.call({ op: "ping" }).then(function (m) {
+      var timer = null;
+      var pingP = rpc.call({ op: "ping" }).then(function (m) {
+        if (timer) { clearTimeout(timer); timer = null; }
         var arrE = epochNow();
         return {
           readyMs: nn(now() - rpc.createAt),
@@ -218,6 +222,20 @@
           outMs: nn(m.wIn != null && sentE != null ? m.wIn - sentE : null),
           backMs: nn(m.wOut != null && arrE != null ? arrE - m.wOut : null)
         };
+      }, function (err) {
+        if (timer) { clearTimeout(timer); timer = null; }
+        throw err;
+      });
+      return new Promise(function (resolve, reject) {
+        timer = setTimeout(function () {
+          timer = null;
+          var te = new Error("Worker DSP " + rpc.role + " melewati batas waktu handshake (" + pingTimeoutMs + " ms).");
+          te.dsp = true;
+          te.role = rpc.role;
+          onWorkerFailure(rpc.generation, "worker-" + rpc.role + "-ping-timeout", te);
+          reject(te);
+        }, pingTimeoutMs);
+        pingP.then(resolve, reject);
       });
     }
 

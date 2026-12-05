@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1034"></script>
+<script src="theme.js?v=1054"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1053";
+var ASSET_V = "1054";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1001,16 +1001,16 @@ Model Spleeter, UVR_MDXNET_9482, dan Kim Vocal 2. Spleeter memakai model pemband
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1023"></script>
-<script src="mp4mux.js?v=1023"></script>
-<script src="zip.js?v=1023"></script>
-<script src="vp9webm.js?v=1023"></script>
-<script src="petik.js?v=1052"></script>
-<script src="mobile.js?v=1023"></script>
-<script src="convenience.js?v=1043"></script>
-<script src="pipeline.js?v=1032"></script>
-<script src="dsp-pool.js?v=1035"></script>
-<script src="firstproc.js?v=1053"></script>
+<script src="exporter.js?v=1054"></script>
+<script src="mp4mux.js?v=1054"></script>
+<script src="zip.js?v=1054"></script>
+<script src="vp9webm.js?v=1054"></script>
+<script src="petik.js?v=1054"></script>
+<script src="mobile.js?v=1054"></script>
+<script src="convenience.js?v=1054"></script>
+<script src="pipeline.js?v=1054"></script>
+<script src="dsp-pool.js?v=1054"></script>
+<script src="firstproc.js?v=1054"></script>
 
 <script>
 (function () {
@@ -1800,6 +1800,7 @@ function disposeDspPool(reason) {
     try { dspPool.dispose(reason || "dispose"); } catch (e) {}
   }
 }
+var workerInitKey = "";
 function killWorker() {
   pending = null;
   if (worker) {
@@ -1811,6 +1812,7 @@ function killWorker() {
   disposeDspPool("kill-worker");
   uvrLastChunk = null;
   loadedKey = "";
+  workerInitKey = "";
   prepInfo = null;
   if (typeof paintModelSession === "function") paintModelSession();
 }
@@ -1818,14 +1820,14 @@ function killWorker() {
 function openFallbackDb() {
   if (fallbackDbPromise) return fallbackDbPromise;
   fallbackDbPromise = new Promise(function (resolve, reject) {
-    if (!self.indexedDB) { reject(new Error("IndexedDB tidak tersedia.")); return; }
+    if (!self.indexedDB) { fallbackDbPromise = null; reject(new Error("IndexedDB tidak tersedia.")); return; }
     var req = indexedDB.open("pemutar-v2-fallback", 1);
     req.onupgradeneeded = function () {
       var db = req.result;
       if (!db.objectStoreNames.contains("pieces")) db.createObjectStore("pieces");
     };
     req.onsuccess = function () { resolve(req.result); };
-    req.onerror = function () { reject(req.error || new Error("IndexedDB gagal dibuka.")); };
+    req.onerror = function () { fallbackDbPromise = null; reject(req.error || new Error("IndexedDB gagal dibuka.")); };
   });
   return fallbackDbPromise;
 }
@@ -2031,6 +2033,7 @@ async function decodeTo44100(buf) {
     var ctx = new OfflineAudioContext(2, 1, SR);
     var audio = await ctx.decodeAudioData(bytes.slice(0));
     if (audio.sampleRate === SR) return audio;
+    return wrapResampled(audio);
   } catch (e1) {
     try {
       var ctx2 = new OfflineAudioContext(2, 1, 48000);
@@ -2041,7 +2044,6 @@ async function decodeTo44100(buf) {
       throw new Error("Browser tidak bisa membaca audio ini. " + (e2 && e2.message || e2));
     }
   }
-  return wrapResampled(await new OfflineAudioContext(2, 1, 48000).decodeAudioData(bytes.slice(0)));
 }
 function copyInto(dstL, dstR, dstAt, srcL, srcR, srcAt, count) {
   var n = count;
@@ -2069,12 +2071,12 @@ async function readMp4(mp, from, len) {
   var srcR = audio.numberOfChannels > 1 ? audio.getChannelData(1) : srcL;
   var i0 = Math.round((t0 - f0 * frameDur) * SR);
   copyInto(L, R, 0, srcL, srcR, i0, len);
-  if (audio._resampled || mp.rate !== SR) source.resampled = true;
+  if (source && (audio._resampled || mp.rate !== SR)) source.resampled = true;
   return { l: L, r: R };
 }
 function takeHeld(held, from, len) {
   var L = new Float32Array(len), R = new Float32Array(len);
-  if (from < held.l.length) {
+  if (held && held.l && from < held.l.length) {
     var n = Math.min(len, held.l.length - from);
     L.set(held.l.subarray(from, from + n));
     R.set(held.r.subarray(from, from + n));
@@ -2084,8 +2086,8 @@ function takeHeld(held, from, len) {
 
 async function preflightDuration(file) {
   var url = URL.createObjectURL(file);
+  var el = document.createElement(file.type && file.type.indexOf("video/") === 0 ? "video" : "audio");
   try {
-    var el = document.createElement(file.type && file.type.indexOf("video/") === 0 ? "video" : "audio");
     el.preload = "metadata";
     el.muted = true;
     var duration = await new Promise(function (resolve) {
@@ -2104,7 +2106,10 @@ async function preflightDuration(file) {
       throw new Error("Durasi berkas non-MP4 sekitar " + clock(duration) + ". Batas setelah decode pada perangkat ini adalah " + (MAX_HOLD / SR / 60) + " menit. Untuk audio yang lebih panjang, gunakan MP4/MOV dengan audio AAC.");
     }
     return duration;
-  } finally { URL.revokeObjectURL(url); }
+  } finally {
+    try { el.removeAttribute("src"); el.load(); } catch (e) {}
+    URL.revokeObjectURL(url);
+  }
 }
 
 async function openFile(file) {
@@ -2120,7 +2125,8 @@ async function openFile(file) {
     return {
       name: file.name, file: file, samples: samples, pieces: piecesN, resampled: mp.rate !== SR,
       note: "MP4/MOV " + (mp.mp3 ? "MP3" : "AAC") + ", " + clock(samples / SR) + ", " + piecesN + " pecahan. Skala trek " + mp.rate + " Hz.",
-      read: function (from, len) { return readMp4(mp, from, len); }
+      read: function (from, len) { return mp ? readMp4(mp, from, len) : Promise.resolve({ l: new Float32Array(len), r: new Float32Array(len) }); },
+      release: function () { mp = null; }
     };
   }
   if (file.size > MAX_FULL) {
@@ -2138,9 +2144,10 @@ async function openFile(file) {
   if (heldL.length < SR / 5) throw new Error("Audio terlalu pendek.");
   var n = heldL.length, piecesN2 = Math.ceil(n / PIECE);
   return {
-    name: file.name, samples: n, pieces: piecesN2, resampled: !!whole._resampled,
+    name: file.name, file: file, samples: n, pieces: piecesN2, resampled: !!whole._resampled,
     note: "Audio non-MP4 di-decode utuh (" + clock(n / SR) + ", " + piecesN2 + " bagian).",
-    read: function (from, len) { return Promise.resolve(takeHeld({ l: heldL, r: heldR }, from, len)); }
+    read: function (from, len) { return Promise.resolve(takeHeld(heldL ? { l: heldL, r: heldR } : null, from, len)); },
+    release: function () { heldL = null; heldR = null; }
   };
 }
 
@@ -2544,6 +2551,8 @@ function revokeAllDownloadUrls() {
 function releaseSourceBuffers(src) {
   if (!src || typeof src !== "object") return;
   try {
+    if (typeof src.release === "function") src.release();
+    src.read = null; src.file = null;
     src.pcm = null; src.L = null; src.R = null; src.buf = null;
     src.channels = null; src.audioBuffer = null; src.mp = null;
   } catch (e) {}
@@ -2599,7 +2608,9 @@ function isPlayGestureErr(e) {
   var m = e && e.message ? String(e.message) : "";
   return n === "AbortError" || n === "NotAllowedError" || /operation was aborted|not allowed|user gesture|autoplay/i.test(m);
 }
+var playRecToken = 0;
 async function playRec(rec) {
+  var myToken = ++playRecToken;
   var a = $("player");
   try {
     a.pause();
@@ -2608,13 +2619,16 @@ async function playRec(rec) {
     if (pv && !pv.paused) { try { pv.pause(); } catch (e) {} }
     if (va && !va.paused) { try { va.pause(); } catch (e) {} }
     var blob = await playableBlob(rec);
+    if (myToken !== playRecToken) return;
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     audioUrl = URL.createObjectURL(blob);
     a.src = audioUrl;
     a.load();
     await a.play();
+    if (myToken !== playRecToken) return;
     setErr(null);
   } catch (e) {
+    if (myToken !== playRecToken) return;
     if (isPlayGestureErr(e)) {
       setErr(null);
       setStatus("Audio vokal siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis.");
@@ -2928,7 +2942,12 @@ $("batchStart").onclick = async function () {
         if (lastProcessingSummary) batchFileTimes.push({ name: file.name, elapsedMs: lastProcessingSummary.elapsedMs, completed: lastProcessingSummary.completed, size: file.size });
         var doneSamples = pieces.reduce(function (sum, p) { return sum + p.samples; }, 0);
         if (!batchStop && doneSamples >= source.samples - SR / 2) {
-          var vocalWav = await makeVocalWavBlob();
+          var vocalWavLazy = await makeVocalWavBlob();
+          /* Salin isi WAV dari OPFS/IDB ke Blob mandiri sebelum clearStore() menghapus berkas sementara. */
+          var vocalWavBuf = await vocalWavLazy.arrayBuffer();
+          var vocalWav = new Blob([vocalWavBuf], { type: "audio/wav" });
+          vocalWavBuf = null;
+          vocalWavLazy = null;
           var entryPrefix = String(i + 1).padStart(2, "0") + "-" + safeFileBase(file.name);
           entries.push({ name: entryPrefix + "-vokal.wav", blob: vocalWav });
           entriesBytes += vocalWav.size || 0;
@@ -3961,8 +3980,16 @@ async function prepareModel() {
   var model = currentModel();
   var threads = threadEl.value | 0;
   var useGpu = gpuFlag();
+  var nextInitKey = threads + "|" + useGpu;
+  var reuseWorker = !!(worker && workerInitKey === nextInitKey);
   setBusy(true); setErr(null); setWarn("");
-  killWorker();
+  if (!reuseWorker) {
+    killWorker();
+  } else {
+    loadedKey = "";
+    prepInfo = null;
+    uvrLastChunk = null;
+  }
   var pool = getDspPool();
   if (pool) pool.resetSessionStats();
   modelFetchController = new AbortController();
@@ -3979,34 +4006,57 @@ async function prepareModel() {
     });
   }
   try {
-    worker = new Worker("worker.js?v=" + ASSET_V);
-    worker.onmessage = onWorkerMessage;
-    worker.onerror = function (e) {
-      var err = new Error(e.message || "Worker gagal dimuat");
-      if (pending) { pending.reject(err); pending = null; }
-      else setErr(err);
-    };
-    var ready = waitOp("inited");
-    worker.postMessage({ op: "init", threads: threads, webgpu: useGpu === "1" });
-    var info = await ready;
-    if (info.dsp) setStatus("DSP baik. Mengunduh model…");
-    var fetched = [];
+    if (!reuseWorker) {
+      worker = new Worker("worker.js?v=" + ASSET_V);
+      worker.onmessage = onWorkerMessage;
+      worker.onerror = function (e) {
+        var err = new Error(e.message || "Worker gagal dimuat");
+        if (pending) { pending.reject(err); pending = null; }
+        else setErr(err);
+      };
+      var ready = waitOp("inited");
+      worker.postMessage({ op: "init", threads: threads, webgpu: useGpu === "1", mobile: IS_MOBILE });
+      var info = await ready;
+      workerInitKey = nextInitKey;
+      if (info.dsp) setStatus("DSP baik. Mengunduh model…");
+    } else {
+      setStatus("Menggunakan ulang Worker runtime. Mengunduh model…");
+    }
     var expectedModelBytes = model.parts.reduce(function (sum, part) { return sum + part.bytes; }, 0);
     if (IS_MOBILE && expectedModelBytes >= 60000000) setWarn("Model ini membutuhkan alokasi WASM besar. Tutup tab/aplikasi lain sebelum menyiapkan model. Kualitas dan presisi model tidak diubah.");
-    for (var i = 0; i < model.parts.length; i++) {
-      var part = await fetchPart(model.parts[i], modelFetchController.signal);
-      fetched.push(part);
+    if (model.parts.length > 1) {
+      /* Muat bagian model secara berurutan (fetch -> transfer -> buat sesi -> bebaskan buffer) agar RAM puncak mobile/iOS turun ~30%. */
+      var began = waitOp("loadBegan");
+      worker.postMessage({ op: "loadBegin", kind: model.kind, cfg: model.cfg || null });
+      await began;
+      for (var i = 0; i < model.parts.length; i++) {
+        var part = await fetchPart(model.parts[i], modelFetchController.signal);
+        setStatus((useGpu === "1" ? "Membuat sesi (WebGPU, cadangan WASM) " : "Membuat sesi WASM ") + (i + 1) + "/" + model.parts.length + "…");
+        var partWait = waitOp("partLoaded");
+        worker.postMessage({ op: "loadPart", part: part }, [part.buf]);
+        part.buf = null;
+        await partWait;
+      }
+      var committed = waitOp("loaded");
+      worker.postMessage({ op: "loadCommit" });
+      prepInfo = await committed;
+    } else {
+      var fetched = [];
+      for (var j = 0; j < model.parts.length; j++) {
+        var singlePart = await fetchPart(model.parts[j], modelFetchController.signal);
+        fetched.push(singlePart);
+      }
+      /* Transfer the already-verified ArrayBuffers directly; avoid a second full model copy. */
+      var xfer = fetched.map(function (p) { return p.buf; });
+      var loaded = waitOp("loaded");
+      worker.postMessage({ op: "load", kind: model.kind, cfg: model.cfg || null, parts: fetched }, xfer);
+      setStatus(useGpu === "1" ? "Membuat sesi (WebGPU, cadangan WASM)…" : "Membuat sesi WASM…");
+      prepInfo = await loaded;
+      fetched.forEach(function (p) { p.buf = null; });
     }
-    /* Transfer the already-verified ArrayBuffers directly; avoid a second full model copy. */
-    var xfer = fetched.map(function (p) { return p.buf; });
-    var loaded = waitOp("loaded");
-    worker.postMessage({ op: "load", kind: model.kind, cfg: model.cfg || null, parts: fetched }, xfer);
-    setStatus(useGpu === "1" ? "Membuat sesi (WebGPU, cadangan WASM)…" : "Membuat sesi WASM…");
-    prepInfo = await loaded;
-    fetched.forEach(function (p) { p.buf = null; });
     prepInfo.modelPrepMs = performance.now() - prepStartAt;
     prepInfo.warmMs = 0; prepInfo.warmNote = ""; prepInfo.dspNote = "";
-    if (model.kind === "spleeter" && prepInfo.backend === "webgpu") {
+    if ((model.kind === "spleeter" || model.kind === "mdx") && prepInfo.backend === "webgpu") {
       setStatus("Pemanasan WebGPU (sekali per sesi model)…");
       try {
         var warmWait = waitOp("warmed");
@@ -4033,22 +4083,6 @@ async function prepareModel() {
         } else {
           prepInfo.dspNote = "pemanasan gagal (" + (dspFailMsg || "galat tidak diketahui") + "); jalur cadangan dipakai bila perlu";
         }
-      }
-    } else if (model.kind === "mdx" && prepInfo.backend === "webgpu" && earlyDspPromise) {
-      var uvrModelDoneAt = performance.now();
-      if (pool.getState() === "creating") setStatus("Menunggu Worker DSP siap…");
-      var uvrDspRes = await earlyDspPromise;
-      if (stopFlag || (modelFetchController && modelFetchController.signal.aborted)) {
-        var ce2 = new Error("Persiapan model dibatalkan."); ce2.cancel = true; throw ce2;
-      }
-      pool.recordModelOverlap(prepStartAt, uvrModelDoneAt);
-      var uSnap = pool.snapshot();
-      if (uvrDspRes && uvrDspRes.ok && uSnap.prep && uSnap.prep.ok) {
-        prepInfo.dspNote = uSnap.prep.readyBeforeModel
-          ? "siap sebelum model selesai (tertutup pemuatan model)"
-          : "siap (tambahan tunggu " + num((uSnap.prep.addedWaitMs || 0) / 1000, 2) + " dtk)";
-      } else {
-        prepInfo.dspNote = "pemanasan gagal (" + (dspFailMsg || "galat tidak diketahui") + "); jalur cadangan dipakai bila perlu";
       }
     } else if (earlyDspPromise) {
       /* WebGPU tidak aktif penuh (jatuh ke WASM): hentikan pool DSP. */
@@ -4184,7 +4218,7 @@ async function runSpleeterPiecePipelined(o) {
   var times = o.times, subCount = Math.ceil(o.len / o.SUBm), lastInferEnd = 0;
   var modelBytes = (prepInfo && prepInfo.modelBytes) || 0, meta = {};
   times.pipe = 1;
-  var pipeDepth = spDepthEl.value === "2" ? 2 : 3;
+  var pipeDepth = (IS_MOBILE || spDepthEl.value === "2") ? 2 : 3;
   var finishedOk = false, pieceErrored = false;
   try {
     var r = await SpPipeline.run({
@@ -4872,7 +4906,8 @@ if ($("xAntiClipBtn")) {
     var sug = antiClipSuggestion();
     if (!sug || !$("xvgain")) return;
     $("xvgain").value = String(sug.pct);
-    saveExportSettings();
+    saveX();
+    updateGainLabels();
     updateExportUi();
     $("xst").textContent = "Volume ekspor diatur ke " + sug.pct + "% (" + num(sug.actDb, 1) + " dB) untuk mencegah kliping. Hasil vokal mentah tetap asli.";
   };
@@ -5527,9 +5562,19 @@ function releaseAllObjectUrls() {
   if (typeof revokeVideoUrl === "function") { revokeVideoUrl("orig"); revokeVideoUrl("res"); }
   if (typeof revokePreviewUrl === "function") {
     if (typeof linkPreviewObjectUrl !== "undefined" && linkPreviewObjectUrl) { revokePreviewUrl(linkPreviewObjectUrl); linkPreviewObjectUrl = ""; }
+    if (typeof linkPreviewCompatUrl !== "undefined" && linkPreviewCompatUrl) { revokePreviewUrl(linkPreviewCompatUrl); linkPreviewCompatUrl = ""; }
+    if (typeof linkPreviewAudioUrl !== "undefined" && linkPreviewAudioUrl) { revokePreviewUrl(linkPreviewAudioUrl); linkPreviewAudioUrl = ""; }
+    if (typeof videoPreviewCompatUrl !== "undefined" && videoPreviewCompatUrl) { revokePreviewUrl(videoPreviewCompatUrl); videoPreviewCompatUrl = ""; }
+    if (typeof videoPreviewAudioUrl !== "undefined" && videoPreviewAudioUrl) { revokePreviewUrl(videoPreviewAudioUrl); videoPreviewAudioUrl = ""; }
     if (typeof remoteVocalPreviewUrl !== "undefined" && remoteVocalPreviewUrl) { revokePreviewUrl(remoteVocalPreviewUrl); remoteVocalPreviewUrl = ""; }
   }
+  var va = $("vviewAudio");
+  if (va && va._vpPreviewObjectUrl) { try { URL.revokeObjectURL(va._vpPreviewObjectUrl); } catch (e) {} va._vpPreviewObjectUrl = ""; }
   if (typeof revokeAllDownloadUrls === "function") revokeAllDownloadUrls();
+  if (typeof notifier !== "undefined" && notifier && notifier.ac) {
+    try { notifier.ac.close(); } catch (e) {}
+    notifier.ac = null;
+  }
 }
 window.addEventListener("pagehide", releaseAllObjectUrls);
 
@@ -5882,9 +5927,17 @@ var notifier = VPM.createNotifier({
   beep: function (ok) {
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     if (!notifier.ac) notifier.ac = new AC();
-    var ac = notifier.ac, o = ac.createOscillator(), g = ac.createGain();
-    o.frequency.value = ok ? 880 : 440; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination);
-    o.start(); o.stop(ac.currentTime + 0.18);
+    var ac = notifier.ac;
+    function playTone() {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = ok ? 880 : 440; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + 0.18);
+    }
+    if (ac.state === "suspended" && typeof ac.resume === "function") {
+      ac.resume().then(playTone).catch(function () {});
+    } else {
+      playTone();
+    }
   }
 });
 function anyActive() { return !!(busy || batchBusy || exportBusy || linkBusy || videoExporting); }

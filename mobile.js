@@ -16,15 +16,22 @@
   function createWakeLock(env) {
     var nav = env.nav, doc = env.doc;
     var supported = !!(nav && nav.wakeLock && typeof nav.wakeLock.request === "function");
-    var sentinel = null, requesting = false, state = supported ? "idle" : "unsupported";
+    var sentinel = null, requesting = false, wanted = false, state = supported ? "idle" : "unsupported";
     var wasActive = false, failed = false;
 
     async function acquire() {
-      if (!supported || sentinel || requesting) return;
+      if (!supported || sentinel || requesting || !wanted) return;
       if (doc && doc.hidden) return; /* request saat tab tersembunyi pasti ditolak; tunggu visibilitychange */
       requesting = true;
       try {
         var s = await nav.wakeLock.request("screen");
+        if (!wanted) {
+          /* Aktivitas sudah berhenti saat request masih berjalan: segera lepaskan agar tidak bocor. */
+          if (s && typeof s.release === "function") { try { await s.release(); } catch (e0) {} }
+          state = "idle";
+          requesting = false;
+          return;
+        }
         sentinel = s;
         failed = false;
         state = "held";
@@ -36,12 +43,13 @@
         }
       } catch (e) {
         failed = true;
-        state = "denied";
+        state = wanted ? "denied" : "idle";
       }
       requesting = false;
     }
 
     async function release() {
+      wanted = false;
       var s = sentinel;
       sentinel = null;
       if (s && typeof s.release === "function") { try { await s.release(); } catch (e) {} }
@@ -54,16 +62,18 @@
       /* Dipanggil berkala dengan status aktivitas. Tidak pernah melempar galat dan tidak menghalangi proses. */
       sync: async function (active) {
         if (!supported) return;
+        wanted = !!active;
         if (active) {
           /* Gagal sekali: jangan coba terus tiap detik; coba lagi saat aktivitas baru atau tab kembali aktif. */
           if (!wasActive) failed = false;
           if (!failed) await acquire();
-        } else if (sentinel || state !== "idle") {
+        } else if (sentinel || requesting || state !== "idle") {
           await release();
         }
         wasActive = !!active;
       },
       onVisible: async function (active) {
+        wanted = !!active;
         if (active && !sentinel) { failed = false; await acquire(); }
       },
       note: function () {
@@ -160,7 +170,13 @@
     handler("pause", function () { audio.pause(); });
     handler("seekbackward", function (d) { seekBy(-((d && d.seekOffset) || 10)); });
     handler("seekforward", function (d) { seekBy((d && d.seekOffset) || 10); });
-    handler("seekto", function (d) { if (d && isFinite(d.seekTime)) audio.currentTime = d.seekTime; });
+    handler("seekto", function (d) {
+      if (d && isFinite(d.seekTime)) {
+        var t = Math.max(0, d.seekTime);
+        if (isFinite(audio.duration)) t = Math.min(audio.duration, t);
+        audio.currentTime = t;
+      }
+    });
     audio.addEventListener("play", meta);
     audio.addEventListener("loadedmetadata", meta);
     return true;

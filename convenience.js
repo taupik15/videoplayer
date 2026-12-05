@@ -5,7 +5,7 @@
   "use strict";
 
   /* ---------- 1. Drag & drop / tempel: validasi tipe sama dengan <input accept> ---------- */
-  var ACCEPT_EXT = /\.(mp4|mov|m4a|wav|mp3|aac|m4v)$/i;
+  var ACCEPT_EXT = /\.(mp4|mov|m4a|wav|mp3|aac|m4v|flac)$/i;
   function isAcceptedFile(f) {
     if (!f) return false;
     var t = String(f.type || "");
@@ -54,7 +54,7 @@
     raw.forEach(function (r) {
       if (!r || typeof r !== "object" || out.length >= PRESET_MAX) return;
       var name = cleanPresetName(r.name);
-      if (!name || !r.model || !/^[1-3]$/.test(String(r.threads)) || r.piece == null) return;
+      if (!name || !r.model || !/^[1-8]$/.test(String(r.threads)) || r.piece == null) return;
       if (out.some(function (x) { return samePresetName(x.name, name); })) return;
       var o = { id: String(r.id || ("p" + out.length + Date.now())), name: name, model: String(r.model), threads: String(r.threads), piece: String(r.piece) };
       if (o.piece === "custom") o.custom = String(r.custom == null ? "3" : r.custom);

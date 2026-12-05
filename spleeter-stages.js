@@ -15,8 +15,10 @@
     var Dsp = dsp();
     var win = Dsp.hannPeriodic(N);
     var t0 = performance.now();
-    var left = Dsp.stftCenterFalse(L, N, HOP, win);
-    var right = Dsp.stftCenterFalse(R, N, HOP, win);
+    var st = Dsp.stftCenterFalseStereo
+      ? Dsp.stftCenterFalseStereo(L, R, N, HOP, win)
+      : { left: Dsp.stftCenterFalse(L, N, HOP, win), right: Dsp.stftCenterFalse(R, N, HOP, win) };
+    var left = st.left, right = st.right;
     var stftMs = performance.now() - t0;
     var frames = left.frames;
     if (frames !== right.frames) throw new Error("Jumlah bingkai kiri dan kanan berbeda");
@@ -26,13 +28,14 @@
     var mag = new Float32Array(2 * splits * 512 * 1024);
     for (var c = 0; c < 2; c++) {
       var spec = c === 0 ? left : right;
+      var sRe = spec.real, sIm = spec.imag, bins = spec.bins;
       for (var t = 0; t < frames; t++) {
         var s = (t / 512) | 0, ti = t % 512;
         var dst = ((c * splits + s) * 512 + ti) * 1024;
-        var src = t * spec.bins;
+        var src = t * bins;
         for (var f = 0; f < 1024; f++) {
-          var re = spec.real[src + f], im = spec.imag[src + f];
-          mag[dst + f] = Math.hypot(re, im);
+          var re = sRe[src + f], im = sIm[src + f];
+          mag[dst + f] = Math.sqrt(re * re + im * im);
         }
       }
     }
@@ -46,22 +49,30 @@
     var t0 = performance.now();
     for (var ch = 0; ch < 2; ch++) {
       var sp = ch === 0 ? left : right;
+      var spRe = sp.real, spIm = sp.imag, bins = sp.bins;
       for (var t2 = 0; t2 < frames; t2++) {
         var s2 = (t2 / 512) | 0, ti2 = t2 % 512;
         var base = ((ch * splits + s2) * 512 + ti2) * 1024;
-        var sb = t2 * sp.bins;
+        var sb = t2 * bins;
         for (var f2 = 0; f2 < 1024; f2++) {
           var vv = vData[base + f2], aa = guideData[base + f2];
           var v2 = vv * vv, a2 = aa * aa;
           var msk = (v2 + 5e-11) / (v2 + a2 + 1e-10);
-          sp.real[sb + f2] *= msk;
-          sp.imag[sb + f2] *= msk;
+          if (!isFinite(msk)) msk = 0;
+          spRe[sb + f2] *= msk;
+          spIm[sb + f2] *= msk;
         }
-        for (var f3 = 1024; f3 < sp.bins; f3++) { sp.real[sb + f3] = 0; sp.imag[sb + f3] = 0; }
+        for (var f3 = 1024; f3 < bins; f3++) { spRe[sb + f3] = 0; spIm[sb + f3] = 0; }
       }
     }
-    var yL = Dsp.istftCenterFalse(left.real, left.imag, frames, N, HOP, win);
-    var yR = Dsp.istftCenterFalse(right.real, right.imag, frames, N, HOP, win);
+    var yL, yR;
+    if (Dsp.istftCenterFalseStereo) {
+      var ys = Dsp.istftCenterFalseStereo(left.real, left.imag, right.real, right.imag, frames, N, HOP, win);
+      yL = ys.l; yR = ys.r;
+    } else {
+      yL = Dsp.istftCenterFalse(left.real, left.imag, frames, N, HOP, win);
+      yR = Dsp.istftCenterFalse(right.real, right.imag, frames, N, HOP, win);
+    }
     var istftMs = performance.now() - t0;
     var outL = new Float32Array(n), outR = new Float32Array(n);
     var copyN = Math.min(n, yL.length, yR.length);

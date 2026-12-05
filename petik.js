@@ -579,10 +579,10 @@
     if (typeof value !== "string" || !value || value.length > 8192) return "";
     try {
       var parsed = new URL(value, base);
-      var host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+      var host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
       if (parsed.protocol !== "https:" || !host || parsed.username || parsed.password) return "";
-      if (host === "localhost" || /\.(local|localhost|internal|test)$/.test(host)) return "";
-      if (/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(host) || host === "::1") return "";
+      if (host === "localhost" || BLOCKED_WEB_SUFFIXES.some(function (suf) { return host.slice(-suf.length) === suf; })) return "";
+      if (isNonPublicIpHost(host)) return "";
       return parsed.href;
     } catch (e) { return ""; }
   }
@@ -657,7 +657,6 @@
       return { url: previewUrl, base: base, serverIndex: index, status: payload.status || "unknown" };
     } catch (error) {
       if (parentSignal && parentSignal.aborted) throw error;
-      if (timeout.signal.aborted && parentSignal && parentSignal.aborted) throw error;
       throw new Error("Cobalt " + (index + 1) + ": " + String(error && error.message || error).slice(0, 220));
     } finally { timeout.done(); }
   }
@@ -671,7 +670,8 @@
     var index = Number(serverIndex);
     if (!Number.isInteger(index) || index < 0 || index >= endpoints.length) throw new Error("Server Cobalt tidak valid.");
     var base = endpoints[index];
-    var mode = options.mode === "video" ? "auto" : "audio";
+    var requestedMode = options.mode === "video" ? "video" : "audio";
+    var downloadMode = requestedMode === "video" ? "auto" : "audio";
     var quality = String(options.quality || "max");
     if (["max", "4320", "2160", "1440", "1080", "720", "480", "360", "240", "144"].indexOf(quality) < 0) quality = "max";
     var format = options.audioFormat || "best";
@@ -692,12 +692,12 @@
       if (!rootData || (!rootData.cobalt && !Array.isArray(services))) throw new Error("Endpoint bukan layanan Cobalt yang dikenali.");
       var body = {
         url: route.url,
-        downloadMode: mode,
+        downloadMode: downloadMode,
         filenameStyle: "pretty",
         alwaysProxy: true,
         disableMetadata: false
       };
-      if (mode === "audio") {
+      if (requestedMode === "audio") {
         body.audioFormat = format;
         body.audioBitrate = String(options.audioBitrate || "128");
       } else {
@@ -721,12 +721,14 @@
       var mediaUrl = "", filename = String(payload.filename || "");
       if ((payload.status === "tunnel" || payload.status === "redirect") && payload.url) mediaUrl = payload.url;
       if (!mediaUrl && payload.status === "picker" && Array.isArray(payload.picker)) {
-        var chosen = payload.picker.find(function (item) { return item && item.url && (mode !== "audio" || /audio/i.test(String(item.type || ""))); });
+        var chosen = payload.picker.find(function (item) {
+          return item && item.url && (requestedMode !== "audio" ? /video/i.test(String(item.type || "video")) : /audio/i.test(String(item.type || "")));
+        }) || payload.picker.find(function (item) { return item && item.url; });
         if (chosen) { mediaUrl = chosen.url; filename = chosen.filename || filename; }
       }
       mediaUrl = safePreviewMediaUrl(mediaUrl, base);
-      if (!mediaUrl) throw new Error("Cobalt tidak mengembalikan URL media " + (mode === "audio" ? "audio" : "video") + " yang valid.");
-      return { url: mediaUrl, base: base, serverIndex: index, mode: mode, filename: filename, platform: route.platform, quality: quality, payload: payload };
+      if (!mediaUrl) throw new Error("Cobalt tidak mengembalikan URL media " + (requestedMode === "audio" ? "audio" : "video") + " yang valid.");
+      return { url: mediaUrl, base: base, serverIndex: index, mode: requestedMode, downloadMode: downloadMode, filename: filename, platform: route.platform, quality: quality, payload: payload };
     } catch (error) {
       if (options.signal && options.signal.aborted) throw error;
       throw new Error("Cobalt " + (index + 1) + ": " + String(error && error.message || error).slice(0, 240));
@@ -738,7 +740,7 @@
     if (!task || !task.url || !task.mode) throw new Error("Tugas media Cobalt tidak lengkap.");
     var safe = safePreviewMediaUrl(task.url, task.base || "https://cobalt.invalid");
     if (!safe) throw new Error("URL media Cobalt tidak aman.");
-    var mode = task.mode === "video" ? "video" : "audio";
+    var mode = (options.mode === "video" || task.mode === "video" || task.mode === "auto") ? "video" : "audio";
     var maxBytes = options.maxBytes > 0 ? options.maxBytes : (mode === "video" ? 180 : 96) * 1024 * 1024;
     var timeout = timeoutController(options.signal || null, options.timeoutMs || 20 * 60 * 1000);
     try {

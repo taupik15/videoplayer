@@ -13,10 +13,17 @@
     var finished = true, prev = null, nextA = null, inFlight = 0, maxInFlight = 0;
     function begin() { inFlight++; if (inFlight > maxInFlight) maxInFlight = inFlight; }
     function guard(p) { p.catch(function () {}); return p; }
-    if (o.subCount > 0) { begin(); nextA = guard(o.launchStft(0)); }
-    for (var s = 0; s < o.subCount; s++) {
+    if (o.subCount > 0) {
       await o.beforeWindow();
-      if (o.shouldStop()) { finished = false; break; }
+      if (o.shouldStop()) { finished = false; return { finished: finished, maxInFlight: maxInFlight }; }
+      begin();
+      nextA = guard(o.launchStft(0));
+    }
+    for (var s = 0; s < o.subCount; s++) {
+      if (s > 0) {
+        await o.beforeWindow();
+        if (o.shouldStop()) { finished = false; break; }
+      }
       var a = await nextA;
       if (!a) { finished = false; break; }
       if (depth === 2 && prev) {

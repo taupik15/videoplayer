@@ -2,7 +2,7 @@
    Worker khusus kerja CPU Spleeter (stft, istft) dan UVR/MDX-Net (mdxStft, mdxIstft), tanpa ONNX Runtime.
    Tanpa keadaan audio (stateless): aman dipakai ulang antar-PIECE dan antar-berkas dalam satu sesi model.
    Buffer besar dipindah (transfer), bukan disalin. Setiap balasan membawa id pesan. */
-importScripts("dsp.js?v=1038", "spleeter-stages.js?v=1038");
+importScripts("dsp.js?v=1054", "spleeter-stages.js?v=1054");
 /* Diagnostik saja: jam epoch Worker (timeOrigin + now) untuk memisahkan biaya pesan dari biaya hitung. */
 function epochNow() {
   try { if (self.performance && performance.timeOrigin) return performance.timeOrigin + performance.now(); } catch (e) {}
@@ -45,8 +45,12 @@ self.onmessage = function (ev) {
       var xR = m.r instanceof Float32Array ? m.r : new Float32Array(m.r);
       var inp = new Float32Array(4 * cfg.F * cfg.T);
       var t0 = performance.now();
-      Dsp.mdxStft(xL, cfg, pack.win, inp, 0);
-      Dsp.mdxStft(xR, cfg, pack.win, inp, 1);
+      if (Dsp.mdxStftStereo) {
+        Dsp.mdxStftStereo(xL, xR, cfg, pack.win, inp);
+      } else {
+        Dsp.mdxStft(xL, cfg, pack.win, inp, 0);
+        Dsp.mdxStft(xR, cfg, pack.win, inp, 1);
+      }
       var stftMs = performance.now() - t0;
       self.postMessage({ op: "mdxStft", id: m.id, inp: inp, stftMs: stftMs, wIn: wIn, wOut: epochNow() }, [inp.buffer]);
     } else if (m.op === "mdxIstft") {
@@ -54,8 +58,14 @@ self.onmessage = function (ev) {
       var pack2 = getMdxPack(cfg2);
       var spec = m.spec instanceof Float32Array ? m.spec : new Float32Array(m.spec);
       var t1 = performance.now();
-      var segL = Dsp.mdxIstft(spec, 0, cfg2, pack2.win, pack2.env);
-      var segR = Dsp.mdxIstft(spec, 1, cfg2, pack2.win, pack2.env);
+      var segL, segR;
+      if (Dsp.mdxIstftStereo) {
+        var ms = Dsp.mdxIstftStereo(spec, cfg2, pack2.win, pack2.env);
+        segL = ms.l; segR = ms.r;
+      } else {
+        segL = Dsp.mdxIstft(spec, 0, cfg2, pack2.win, pack2.env);
+        segR = Dsp.mdxIstft(spec, 1, cfg2, pack2.win, pack2.env);
+      }
       var istftMs = performance.now() - t1;
       self.postMessage({ op: "mdxIstft", id: m.id, l: segL, r: segR, istftMs: istftMs, wIn: wIn, wOut: epochNow() }, [segL.buffer, segR.buffer]);
     } else {

@@ -24,13 +24,18 @@ onmessage = function (e) {
       }
       postMessage({ op: "ok" });
     } else if (m.op === "finish") {
+      if (!enc) throw new Error("Encoder MP3 belum diinisialisasi");
       var f = enc.flush();
       if (f.length) out.push(new Uint8Array(f));
       var blob = new Blob(out, { type: "audio/mpeg" });
       out = []; enc = null;
       postMessage({ op: "done", blob: blob });
+    } else if (m.op === "abort") {
+      out = []; enc = null;
+      postMessage({ op: "ok" });
     }
   } catch (err) {
+    out = []; enc = null;
     postMessage({ op: "err", message: String((err && err.message) || err) });
   }
 };

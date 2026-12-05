@@ -7,7 +7,7 @@
    batas bagian global menjaga hasil konsisten melintasi pecahan yang dipilih.
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
-importScripts("dsp.js?v=1038");
+importScripts("dsp.js?v=1054");
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -26,6 +26,7 @@ function importOrt(file) {
   throw last;
 }
 var useGpu = false;
+var isMobile = false;
 var gpuState = { requested: false, note: "" };
 var currentBackend = "wasm";
 var sessions = [];
@@ -34,15 +35,28 @@ var cfg = null;
 var modelBytes = 0;
 var threadsRequested = 1;
 var cancelFlag = false;
+var msgSeq = 0;
+var cancelAtSeq = 0;
+var opQueue = Promise.resolve();
 var currentStage = "inisialisasi worker";
 /* Cache satu chunk MDX (10.19.3): chunk di batas dua jendela runRange dipakai ulang, bukan dihitung dua kali.
    Hanya aktif bila pesan membawa runId (satu nilai per proses), dan dikosongkan bila sesi berubah. */
 var chunkCache = null;
+var seqLoadState = null;
+
+function formatOomMessage(e) {
+  var raw = (e && (e.message || String(e))) || "Error tidak dikenal";
+  if (/out of memory|memory access out of bounds|allocation failed|oom/i.test(raw) && !/kehabisan memori saat/i.test(raw)) {
+    var runtimeLabel = currentBackend === "webgpu" ? "WebGPU/WASM" : "WASM";
+    return runtimeLabel + " kehabisan memori saat " + currentStage + ". Tutup tab/aplikasi lain, lalu muat ulang halaman dan coba lagi. Model dan presisi tidak diturunkan. Detail: " + raw;
+  }
+  return raw;
+}
 
 function fail(e) {
   self.postMessage({
     op: "error",
-    message: (e && (e.message || String(e))) || "Error tidak dikenal",
+    message: formatOomMessage(e),
     stack: (e && e.stack) || "",
     cancel: !!(e && e.cancel),
     stage: currentStage
@@ -54,6 +68,14 @@ function checkCancel() {
   var e = new Error("Dihentikan.");
   e.cancel = true;
   throw e;
+}
+
+function beginOpCancelState(mySeq) {
+  if (cancelAtSeq >= mySeq) {
+    cancelFlag = true;
+    checkCancel();
+  }
+  cancelFlag = false;
 }
 
 function envInfo() {
@@ -72,17 +94,24 @@ function envInfo() {
 self.onmessage = function (ev) {
   var m = ev.data;
   if (!m) return;
-  if (m.op === "cancel") { cancelFlag = true; return; }
-  var job;
-  if (m.op === "init") job = onInit(m);
-  else if (m.op === "load") job = onLoad(m);
-  else if (m.op === "runRange") job = onRunRange(m);
-  else if (m.op === "inferSp") job = onInferSp(m);
-  else if (m.op === "inferMdx") job = onInferMdx(m);
-  else if (m.op === "warmSp") job = onWarmSp();
-  else if (m.op === "release") job = onRelease();
-  else return;
-  Promise.resolve(job).catch(fail);
+  if (m.op === "cancel") {
+    cancelFlag = true;
+    cancelAtSeq = msgSeq;
+    return;
+  }
+  var mySeq = ++msgSeq;
+  opQueue = opQueue.then(function () {
+    if (m.op === "init") return onInit(m, mySeq);
+    if (m.op === "load") return onLoad(m, mySeq);
+    if (m.op === "loadBegin") return onLoadBegin(m, mySeq);
+    if (m.op === "loadPart") return onLoadPart(m, mySeq);
+    if (m.op === "loadCommit") return onLoadCommit(mySeq);
+    if (m.op === "runRange") return onRunRange(m, mySeq);
+    if (m.op === "inferSp") return onInferSp(m, mySeq);
+    if (m.op === "inferMdx") return onInferMdx(m, mySeq);
+    if (m.op === "warmSp") return onWarmSp(mySeq);
+    if (m.op === "release") return onRelease();
+  }).catch(fail);
 };
 
 async function probeGpu() {
@@ -100,13 +129,15 @@ async function probeGpu() {
   }
 }
 
-async function onInit(m) {
+async function onInit(m, mySeq) {
   currentStage = "inisialisasi WASM/ONNX Runtime";
-  cancelFlag = false;
-  var note = Dsp.selfTest();
+  beginOpCancelState(mySeq);
+  isMobile = !!m.mobile;
+  var note = m.skipSelfTest ? "dsp-ok" : Dsp.selfTest();
   threadsRequested = m.threads | 0;
+  var maxThreads = isMobile ? 4 : 8;
   if (threadsRequested < 1) threadsRequested = 1;
-  if (threadsRequested > 4) threadsRequested = 4;
+  if (threadsRequested > maxThreads) threadsRequested = maxThreads;
   gpuState = { requested: !!m.webgpu, note: "" };
   useGpu = false;
   if (gpuState.requested) {
@@ -145,6 +176,7 @@ async function dropSessions() {
   var old = sessions;
   sessions = [];
   chunkCache = null;
+  seqLoadState = null;
   for (var i = 0; i < old.length; i++) {
     try { await old[i].session.release(); } catch (e) {}
   }
@@ -157,50 +189,115 @@ async function onRelease() {
   self.postMessage({ op: "released" });
 }
 
-async function onLoad(m) {
+function buildSessionOpts(gpu, optLevel) {
+  return {
+    executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"],
+    graphOptimizationLevel: optLevel || "all",
+    enableCpuMemArena: !isMobile,
+    enableMemPattern: true
+  };
+}
+
+async function createSessionWithFallback(bytes, gpu) {
+  try {
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(gpu, "all"));
+  } catch (eAll) {
+    /* Jika optimasi graf "all" tidak didukung oleh suatu operator/browser, jatuh kembali ke "basic" (presisi tetap sama). */
+    return await ort.InferenceSession.create(bytes, buildSessionOpts(gpu, "basic"));
+  }
+}
+
+async function createPartSession(part, idx, state) {
+  checkCancel();
+  currentStage = "membuat sesi " + (state.gpuStillOk ? "WebGPU" : "WASM") + " untuk " + (part.label || part.role || (idx + 1));
+  modelBytes += part.buf.byteLength;
+  var bytes = new Uint8Array(part.buf);
+  var session = null;
+  if (state.gpuStillOk) {
+    try {
+      session = await createSessionWithFallback(bytes, true);
+      state.backends.push("webgpu");
+    } catch (gpuErr) {
+      /* Sesi GPU gagal: bagian ini dan sisanya dibuat ulang dengan WASM dari buffer yang sama. */
+      state.gpuStillOk = false;
+      state.fallbackNote = "Sesi WebGPU gagal (" + ((gpuErr && gpuErr.message) || gpuErr) + "); memakai WASM.";
+      checkCancel();
+      currentStage = "membuat sesi WASM (cadangan) untuk " + (part.label || part.role || (idx + 1));
+    }
+  }
+  if (!session) {
+    session = await createSessionWithFallback(bytes, false);
+    state.backends.push("wasm");
+  }
+  sessions.push({ role: part.role, session: session });
+  part.buf = null;
+}
+
+function finishLoadState(state) {
+  var gpuCount = state.backends.filter(function (b) { return b === "webgpu"; }).length;
+  currentBackend = gpuCount === 0 ? "wasm" : (gpuCount === state.backends.length ? "webgpu" : "mixed");
+  if (state.fallbackNote) gpuState.note = (gpuState.note ? gpuState.note + " " : "") + state.fallbackNote;
+  var info = envInfo();
+  info.op = "loaded";
+  info.backend = currentBackend;
+  info.backends = state.backends;
+  info.gpuNote = gpuState.note;
+  info.loadMs = performance.now() - state.t0;
+  info.modelBytes = modelBytes;
+  info.inputs = sessions.map(function (s) {
+    return { role: s.role, input: s.session.inputNames[0], output: s.session.outputNames[0] };
+  });
+  self.postMessage(info);
+}
+
+/* Muat berurutan (10.24.0): menerima 1 bagian ONNX per pesan agar RAM puncak di iOS Safari/mobile turun ~30%. */
+async function onLoadBegin(m, mySeq) {
   chunkCache = null;
   currentStage = "persiapan sesi model ONNX";
+  beginOpCancelState(mySeq);
   await dropSessions();
   kind = m.kind;
   cfg = m.cfg || null;
   modelBytes = 0;
-  function sessionOpts(gpu) {
-    return {
-      executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"],
-      graphOptimizationLevel: "basic",
-      enableCpuMemArena: false,
-      enableMemPattern: false
-    };
+  seqLoadState = { gpuStillOk: useGpu, backends: [], fallbackNote: "", t0: performance.now(), count: 0 };
+  self.postMessage({ op: "loadBegan" });
+}
+
+async function onLoadPart(m, mySeq) {
+  beginOpCancelState(mySeq);
+  if (!seqLoadState) throw new Error("Sesi muat berurutan belum dimulai");
+  try {
+    await createPartSession(m.part, seqLoadState.count++, seqLoadState);
+    checkCancel();
+  } catch (loadErr) {
+    await dropSessions();
+    if (m && m.part) m.part.buf = null;
+    kind = null; cfg = null; modelBytes = 0;
+    throw loadErr;
   }
-  var gpuStillOk = useGpu;
-  var backends = [];
-  var fallbackNote = "";
-  var t0 = performance.now();
+  self.postMessage({ op: "partLoaded", index: seqLoadState.count - 1 });
+}
+
+async function onLoadCommit(mySeq) {
+  beginOpCancelState(mySeq);
+  if (!seqLoadState) throw new Error("Sesi muat berurutan belum dimulai");
+  var st = seqLoadState;
+  seqLoadState = null;
+  finishLoadState(st);
+}
+
+async function onLoad(m, mySeq) {
+  chunkCache = null;
+  currentStage = "persiapan sesi model ONNX";
+  beginOpCancelState(mySeq);
+  await dropSessions();
+  kind = m.kind;
+  cfg = m.cfg || null;
+  modelBytes = 0;
+  var state = { gpuStillOk: useGpu, backends: [], fallbackNote: "", t0: performance.now() };
   try {
     for (var i = 0; i < m.parts.length; i++) {
-      checkCancel();
-      var part = m.parts[i];
-      currentStage = "membuat sesi " + (gpuStillOk ? "WebGPU" : "WASM") + " untuk " + (part.label || part.role || (i + 1));
-      modelBytes += part.buf.byteLength;
-      var session = null;
-      if (gpuStillOk) {
-        try {
-          session = await ort.InferenceSession.create(new Uint8Array(part.buf), sessionOpts(true));
-          backends.push("webgpu");
-        } catch (gpuErr) {
-          /* Sesi GPU gagal: bagian ini dan sisanya dibuat ulang dengan WASM dari buffer yang sama. */
-          gpuStillOk = false;
-          fallbackNote = "Sesi WebGPU gagal (" + ((gpuErr && gpuErr.message) || gpuErr) + "); memakai WASM.";
-          checkCancel();
-          currentStage = "membuat sesi WASM (cadangan) untuk " + (part.label || part.role || (i + 1));
-        }
-      }
-      if (!session) {
-        session = await ort.InferenceSession.create(new Uint8Array(part.buf), sessionOpts(false));
-        backends.push("wasm");
-      }
-      sessions.push({ role: part.role, session: session });
-      part.buf = null;
+      await createPartSession(m.parts[i], i, state);
     }
     checkCancel();
   } catch (loadErr) {
@@ -210,31 +307,15 @@ async function onLoad(m) {
       for (var j = 0; j < m.parts.length; j++) if (m.parts[j]) m.parts[j].buf = null;
     }
     kind = null; cfg = null; modelBytes = 0;
-    if (loadErr && /out of memory|memory access out of bounds|allocation failed/i.test(String(loadErr.message || loadErr))) {
-      loadErr.message = "WASM kehabisan memori saat " + currentStage + ". Tutup tab/aplikasi lain, lalu muat ulang halaman dan coba lagi. Model dan presisi tidak diturunkan. Detail: " + loadErr.message;
-    }
     throw loadErr;
   }
-  var gpuCount = backends.filter(function (b) { return b === "webgpu"; }).length;
-  currentBackend = gpuCount === 0 ? "wasm" : (gpuCount === backends.length ? "webgpu" : "mixed");
-  if (fallbackNote) gpuState.note = (gpuState.note ? gpuState.note + " " : "") + fallbackNote;
-  var info = envInfo();
-  info.op = "loaded";
-  info.backend = currentBackend;
-  info.backends = backends;
-  info.gpuNote = gpuState.note;
-  info.loadMs = performance.now() - t0;
-  info.modelBytes = modelBytes;
-  info.inputs = sessions.map(function (s) {
-    return { role: s.role, input: s.session.inputNames[0], output: s.session.outputNames[0] };
-  });
-  self.postMessage(info);
+  finishLoadState(state);
 }
 
-async function onRunRange(m) {
+async function onRunRange(m, mySeq) {
   currentStage = "inferensi Vocal Remover";
   if (!sessions.length) throw new Error("Model belum dimuat di Worker");
-  cancelFlag = false;
+  beginOpCancelState(mySeq);
   /* Buffers are transferred from the main thread; reuse them instead of copying. */
   var L = m.l instanceof Float32Array ? m.l : new Float32Array(m.l);
   var R = m.r instanceof Float32Array ? m.r : new Float32Array(m.r);
@@ -270,10 +351,10 @@ async function onRunRange(m) {
 /* Pipeline DSP-GPU (10.20.1): hanya inferensi Spleeter (vokal lalu pembanding, urutan dan masukan sama seperti runSpleeterInner).
    STFT dan masker+ISTFT dikerjakan di dsp-worker.js. Keluaran model disalin (slice) sebelum dipindah ke halaman:
    buffer ORT tidak boleh ditransfer karena pada backend WASM ia bisa berupa memori heap WASM. */
-async function onInferSp(m) {
+async function onInferSp(m, mySeq) {
   currentStage = "inferensi Spleeter (pipeline)";
   if (!sessions.length || kind !== "spleeter") throw new Error("Model Spleeter belum dimuat di Worker");
-  cancelFlag = false;
+  beginOpCancelState(mySeq);
   var mag = m.mag instanceof Float32Array ? m.mag : new Float32Array(m.mag);
   var splits = m.splits | 0;
   if (!(splits > 0) || mag.length !== 2 * splits * 512 * 1024) throw new Error("Bentuk masukan Spleeter tidak sah");
@@ -284,14 +365,14 @@ async function onInferSp(m) {
   }
   if (!vSess || !guideSess) throw new Error("Model Spleeter tidak lengkap (vokal dan model pembanding internal)");
   var shape = [2, splits, 512, 1024];
-  var vInput = null, vRes = null, vT = null, gInput = null, gRes = null, gT = null;
+  var magInput = null, vRes = null, vT = null, gRes = null, gT = null;
   var vOut = null, gOut = null, vocalMs = 0, guideMs = 0, t0;
   try {
     checkCancel();
     self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · inferensi vokal (" + splits + " split)" });
     t0 = performance.now();
-    vInput = new ort.Tensor("float32", mag, shape);
-    vRes = await vSess.run({ [vSess.inputNames[0]]: vInput });
+    magInput = new ort.Tensor("float32", mag, shape);
+    vRes = await vSess.run({ [vSess.inputNames[0]]: magInput });
     vocalMs = performance.now() - t0;
     vT = vRes[vSess.outputNames[0]];
     vOut = vT.data.slice();
@@ -300,8 +381,7 @@ async function onInferSp(m) {
     checkCancel();
     self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · pembanding mask vokal" });
     t0 = performance.now();
-    gInput = new ort.Tensor("float32", mag, shape);
-    gRes = await guideSess.run({ [guideSess.inputNames[0]]: gInput });
+    gRes = await guideSess.run({ [guideSess.inputNames[0]]: magInput });
     guideMs = performance.now() - t0;
     gT = gRes[guideSess.outputNames[0]];
     gOut = gT.data.slice();
@@ -310,6 +390,8 @@ async function onInferSp(m) {
   } finally {
     try { if (vT) vT.dispose(); } catch (e3) {}
     try { if (gT) gT.dispose(); } catch (e4) {}
+    try { if (magInput) magInput.dispose(); } catch (e5) {}
+    magInput = null;
   }
   if (vOut.length !== gOut.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
   self.postMessage({
@@ -321,10 +403,10 @@ async function onInferSp(m) {
 
 /* Pipeline DSP-GPU UVR/MDX-Net (10.21.4): inferensi 1 chunk MDX-Net [1, 4, F, T] pada WebGPU.
    mdxStft dan mdxIstft dikerjakan di dsp-worker.js agar tumpang tindih dengan GPU. */
-async function onInferMdx(m) {
+async function onInferMdx(m, mySeq) {
   currentStage = "inferensi UVR (pipeline)";
   if (!sessions.length || kind !== "mdx" || !cfg) throw new Error("Model UVR belum dimuat di Worker");
-  cancelFlag = false;
+  beginOpCancelState(mySeq);
   var inp = m.inp instanceof Float32Array ? m.inp : new Float32Array(m.inp);
   var expectLen = 4 * cfg.F * cfg.T;
   if (inp.length !== expectLen) throw new Error("Bentuk masukan UVR tidak sah");
@@ -353,30 +435,48 @@ async function onInferMdx(m) {
     backend: currentBackend, spec: out
   }, [out.buffer]);
 }
-/* Pemanasan WebGPU (10.20.1): satu inferensi masukan nol pada bentuk jendela penuh ([2, 2, 512, 1024]) untuk model vokal
-   dan pembanding, supaya kompilasi shader terjadi saat persiapan, bukan di proses pertama. Hasil dibuang; tidak ada keadaan
-   yang berubah. Kegagalan tidak fatal: dilaporkan lewat note dan sesi tetap dipakai. */
-async function onWarmSp() {
+/* Pemanasan WebGPU (10.20.1 + 10.24.0): satu inferensi masukan nol pada bentuk jendela penuh
+   untuk Spleeter ([2, 2, 512, 1024]) atau MDX/UVR ([1, 4, F, T]), supaya kompilasi shader terjadi
+   saat persiapan, bukan di proses pertama. Hasil dibuang; tidak ada keadaan yang berubah. */
+async function onWarmSp(mySeq) {
   var t0 = performance.now(), note = "";
-  if (kind !== "spleeter" || currentBackend !== "webgpu" || sessions.length < 2) {
+  beginOpCancelState(mySeq);
+  if (currentBackend !== "webgpu" || !sessions.length) {
+    self.postMessage({ op: "warmed", ms: 0, skipped: true, note: "" });
+    return;
+  }
+  var shape = null, len = 0;
+  if (kind === "spleeter" && sessions.length >= 2) {
+    shape = [2, 2, 512, 1024];
+    len = 2 * 2 * 512 * 1024;
+  } else if (kind === "mdx" && cfg && cfg.F && cfg.T) {
+    shape = [1, 4, cfg.F, cfg.T];
+    len = 4 * cfg.F * cfg.T;
+  } else {
     self.postMessage({ op: "warmed", ms: 0, skipped: true, note: "" });
     return;
   }
   currentStage = "pemanasan sesi WebGPU";
-  var shape = [2, 2, 512, 1024];
-  for (var i = 0; i < sessions.length; i++) {
-    var sess = sessions[i].session, input = null, res = null, outT = null;
-    try {
-      input = new ort.Tensor("float32", new Float32Array(2 * 2 * 512 * 1024), shape);
-      res = await sess.run({ [sess.inputNames[0]]: input });
-      outT = res[sess.outputNames[0]];
-      if (outT) { var warmData = outT.data; warmData = null; }
-    } catch (e) {
-      note = "Pemanasan gagal (" + ((e && e.message) || e) + "); sesi tetap dipakai.";
-    } finally {
-      try { if (outT) outT.dispose(); } catch (e5) {}
-      outT = null; res = null; input = null;
+  var input = null;
+  try {
+    input = new ort.Tensor("float32", new Float32Array(len), shape);
+    for (var i = 0; i < sessions.length; i++) {
+      checkCancel();
+      var sess = sessions[i].session, res = null, outT = null;
+      try {
+        res = await sess.run({ [sess.inputNames[0]]: input });
+        outT = res[sess.outputNames[0]];
+        if (outT) { var warmData = outT.data; warmData = null; }
+      } catch (e) {
+        note = "Pemanasan gagal (" + ((e && e.message) || e) + "); sesi tetap dipakai.";
+      } finally {
+        try { if (outT) outT.dispose(); } catch (e5) {}
+        outT = null; res = null;
+      }
     }
+  } finally {
+    try { if (input) input.dispose(); } catch (e6) {}
+    input = null;
   }
   self.postMessage({ op: "warmed", ms: performance.now() - t0, skipped: false, note: note });
 }
@@ -410,8 +510,12 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
       var inp = new Float32Array(4 * cfg.F * cfg.T);
       note(inp.byteLength + xL.byteLength + xR.byteLength + outL.byteLength * 4 + cacheBytes);
       var t0 = performance.now();
-      Dsp.mdxStft(xL, cfg, pack.win, inp, 0);
-      Dsp.mdxStft(xR, cfg, pack.win, inp, 1);
+      if (Dsp.mdxStftStereo) {
+        Dsp.mdxStftStereo(xL, xR, cfg, pack.win, inp);
+      } else {
+        Dsp.mdxStft(xL, cfg, pack.win, inp, 0);
+        Dsp.mdxStft(xR, cfg, pack.win, inp, 1);
+      }
       stftMs += performance.now() - t0;
       done++;
       self.postMessage({
@@ -427,8 +531,13 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
         ot = res[session.outputNames[0]];
         var spec = ot.data;
         t0 = performance.now();
-        segL = Dsp.mdxIstft(spec, 0, cfg, pack.win, pack.env);
-        segR = Dsp.mdxIstft(spec, 1, cfg, pack.win, pack.env);
+        if (Dsp.mdxIstftStereo) {
+          var ms = Dsp.mdxIstftStereo(spec, cfg, pack.win, pack.env);
+          segL = ms.l; segR = ms.r;
+        } else {
+          segL = Dsp.mdxIstft(spec, 0, cfg, pack.win, pack.env);
+          segR = Dsp.mdxIstft(spec, 1, cfg, pack.win, pack.env);
+        }
         istftMs += performance.now() - t0;
       } finally {
         /* Selalu lepaskan tensor keluaran (juga saat error) agar buffer ORT tidak menumpuk. */
@@ -473,12 +582,17 @@ async function runSpleeterRange(L, R, bufStart, outStart, outLen, note, m) {
 }
 
 async function runSpleeter(L, R, note, m) {
-  var vTensor = null, guideTensor = null;
+  var vTensor = null, guideTensor = null, magInput = null;
   try {
-    return await runSpleeterInner(L, R, note, m, function (a, b) { if (a !== undefined) vTensor = a; if (b !== undefined) guideTensor = b; });
+    return await runSpleeterInner(L, R, note, m, function (a, b, c) {
+      if (a !== undefined) vTensor = a;
+      if (b !== undefined) guideTensor = b;
+      if (c !== undefined) magInput = c;
+    });
   } finally {
     try { if (vTensor) vTensor.dispose(); } catch (e) {}
     try { if (guideTensor) guideTensor.dispose(); } catch (e) {}
+    try { if (magInput) magInput.dispose(); } catch (e) {}
   }
 }
 
@@ -488,8 +602,10 @@ async function runSpleeterInner(L, R, note, m, hold) {
   checkCancel();
   self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · STFT" });
   var t0 = performance.now();
-  var left = Dsp.stftCenterFalse(L, N, hop, win);
-  var right = Dsp.stftCenterFalse(R, N, hop, win);
+  var st = Dsp.stftCenterFalseStereo
+    ? Dsp.stftCenterFalseStereo(L, R, N, hop, win)
+    : { left: Dsp.stftCenterFalse(L, N, hop, win), right: Dsp.stftCenterFalse(R, N, hop, win) };
+  var left = st.left, right = st.right;
   var stftMs = performance.now() - t0;
   var frames = left.frames;
   if (frames !== right.frames) throw new Error("Jumlah bingkai kiri dan kanan berbeda");
@@ -499,13 +615,14 @@ async function runSpleeterInner(L, R, note, m, hold) {
   var mag = new Float32Array(2 * splits * 512 * 1024);
   for (var c = 0; c < 2; c++) {
     var spec = c === 0 ? left : right;
+    var sRe = spec.real, sIm = spec.imag, bins = spec.bins;
     for (var t = 0; t < frames; t++) {
       var s = (t / 512) | 0, ti = t % 512;
       var dst = ((c * splits + s) * 512 + ti) * 1024;
-      var src = t * spec.bins;
+      var src = t * bins;
       for (var f = 0; f < 1024; f++) {
-        var re = spec.real[src + f], im = spec.imag[src + f];
-        mag[dst + f] = Math.hypot(re, im);
+        var re = sRe[src + f], im = sIm[src + f];
+        mag[dst + f] = Math.sqrt(re * re + im * im);
       }
     }
   }
@@ -520,53 +637,64 @@ async function runSpleeterInner(L, R, note, m, hold) {
   checkCancel();
   self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · inferensi vokal (" + splits + " split)" });
   t0 = performance.now();
-  var vInput = new ort.Tensor("float32", mag, shape);
-  var vRes = await vSess.run({ [vSess.inputNames[0]]: vInput });
-  vInput = null;
+  var magInput = new ort.Tensor("float32", mag, shape);
+  hold(undefined, undefined, magInput);
+  var vRes = await vSess.run({ [vSess.inputNames[0]]: magInput });
   var vocalMs = performance.now() - t0;
   var vTensor = vRes[vSess.outputNames[0]];
-  hold(vTensor, undefined);
+  hold(vTensor, undefined, undefined);
   /* Keep the ORT-owned output buffer; copying it doubles peak mobile RAM. */
   var vData = vTensor.data;
   vRes = null;
   checkCancel();
   self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · pembanding mask vokal" });
   t0 = performance.now();
-  var guideInput = new ort.Tensor("float32", mag, shape);
-  var guideRes = await guideSess.run({ [guideSess.inputNames[0]]: guideInput });
-  guideInput = null;
+  var guideRes = await guideSess.run({ [guideSess.inputNames[0]]: magInput });
   var guideMs = performance.now() - t0;
+  /* Lepaskan tensor masukan dan buffer mag segera setelah kedua inferensi selesai. */
+  try { magInput.dispose(); } catch (e0) {}
+  hold(undefined, undefined, null);
+  magInput = null;
+  mag = null;
   var guideTensor = guideRes[guideSess.outputNames[0]];
-  hold(undefined, guideTensor);
+  hold(undefined, guideTensor, undefined);
   var guideData = guideTensor.data;
   guideRes = null;
   if (vData.length !== guideData.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
   t0 = performance.now();
   for (var ch = 0; ch < 2; ch++) {
     var sp = ch === 0 ? left : right;
+    var spRe = sp.real, spIm = sp.imag, bins2 = sp.bins;
     for (var t2 = 0; t2 < frames; t2++) {
       var s2 = (t2 / 512) | 0, ti2 = t2 % 512;
       var base = ((ch * splits + s2) * 512 + ti2) * 1024;
-      var sb = t2 * sp.bins;
+      var sb = t2 * bins2;
       for (var f2 = 0; f2 < 1024; f2++) {
         var vv = vData[base + f2], aa = guideData[base + f2];
         var v2 = vv * vv, a2 = aa * aa;
         var msk = (v2 + 5e-11) / (v2 + a2 + 1e-10);
-        sp.real[sb + f2] *= msk;
-        sp.imag[sb + f2] *= msk;
+        if (!isFinite(msk)) msk = 0;
+        spRe[sb + f2] *= msk;
+        spIm[sb + f2] *= msk;
       }
-      for (var f3 = 1024; f3 < sp.bins; f3++) { sp.real[sb + f3] = 0; sp.imag[sb + f3] = 0; }
+      for (var f3 = 1024; f3 < bins2; f3++) { spRe[sb + f3] = 0; spIm[sb + f3] = 0; }
     }
   }
   try { vTensor.dispose(); } catch (e3) {}
   try { guideTensor.dispose(); } catch (e4) {}
+  hold(null, null, undefined);
   vData = null;
   guideData = null;
   vTensor = null;
   guideTensor = null;
-  mag = null;
-  var yL = Dsp.istftCenterFalse(left.real, left.imag, frames, N, hop, win);
-  var yR = Dsp.istftCenterFalse(right.real, right.imag, frames, N, hop, win);
+  var yL, yR;
+  if (Dsp.istftCenterFalseStereo) {
+    var ys = Dsp.istftCenterFalseStereo(left.real, left.imag, right.real, right.imag, frames, N, hop, win);
+    yL = ys.l; yR = ys.r;
+  } else {
+    yL = Dsp.istftCenterFalse(left.real, left.imag, frames, N, hop, win);
+    yR = Dsp.istftCenterFalse(right.real, right.imag, frames, N, hop, win);
+  }
   var istftMs = performance.now() - t0;
   var n = L.length;
   var outL = new Float32Array(n), outR = new Float32Array(n);
