@@ -64,10 +64,11 @@
     return out;
   }
   /* Simpan: nama sama (tanpa membedakan huruf besar/kecil) memperbarui preset lama. */
+  var presetSeq = 0;
   function upsertPreset(list, preset) {
     var name = cleanPresetName(preset.name);
     if (!name) return { list: list, status: "empty" };
-    var item = { id: preset.id || ("p" + Date.now().toString(36)), name: name, model: String(preset.model), threads: String(preset.threads), piece: String(preset.piece) };
+    var item = { id: preset.id || ("p" + Date.now().toString(36) + "_" + (++presetSeq).toString(36)), name: name, model: String(preset.model), threads: String(preset.threads), piece: String(preset.piece) };
     if (item.piece === "custom") item.custom = String(preset.custom == null ? "3" : preset.custom);
     copyOptPerf(item, preset);
     var next = list.slice(), idx = -1;
@@ -76,6 +77,26 @@
     if (next.length >= PRESET_MAX) return { list: list, status: "full" };
     next.push(item);
     return { list: next, status: "added", item: item };
+  }
+  /* Perbarui preset yang sedang dipilih berdasarkan ID (termasuk bila namanya diganti). */
+  function updatePresetById(list, id, preset) {
+    var name = cleanPresetName(preset && preset.name);
+    if (!name) return { list: list, status: "empty" };
+    var next = (list || []).slice(), targetIdx = -1, conflictIdx = -1;
+    next.forEach(function (x, i) {
+      if (x.id === id) targetIdx = i;
+      else if (samePresetName(x.name, name)) conflictIdx = i;
+    });
+    if (targetIdx < 0) return { list: list, status: "missing" };
+    if (conflictIdx >= 0) return { list: list, status: "conflict" };
+    var item = {
+      id: id, name: name, model: String(preset.model),
+      threads: String(preset.threads), piece: String(preset.piece)
+    };
+    if (item.piece === "custom") item.custom = String(preset.custom == null ? "3" : preset.custom);
+    copyOptPerf(item, preset);
+    next[targetIdx] = item;
+    return { list: next, status: "updated", item: item };
   }
   function removePreset(list, id) { return list.filter(function (x) { return x.id !== id; }); }
   function presetMatch(list, sel) {
@@ -96,11 +117,10 @@
   function presetText(preset, modelLabel, pieceLabel, count, perfLabel) {
     if (!preset) {
       return count
-        ? "Pilihan manual. Pilih preset di atas, atau atur model, performa, dan segmen lalu simpan sebagai preset baru."
-        : "Belum ada preset. Atur model, performa (WebGPU/pipeline), dan segmen sesuai keinginan, lalu tekan Simpan sebagai preset.";
+        ? "Mode manual aktif. Pilih preset tersimpan, atau tekan Buat preset untuk menyimpan setelan ini."
+        : "Belum ada preset tersimpan. Atur model & performa sesuai kebutuhan, lalu tekan Buat preset.";
     }
-    return "Preset " + preset.name + ": " + modelLabel + (perfLabel ? " (" + perfLabel + ")" : "") + ", " + preset.threads + " thread, segmen " + pieceLabel
-      + ". Tetap bisa diubah manual kapan saja.";
+    return "Preset " + preset.name + " aktif: " + modelLabel + (perfLabel ? " · " + perfLabel : "") + " · " + preset.threads + " thread · Segmen " + pieceLabel + ".";
   }
 
   /* ---------- 3. Pemutar hasil: putar berurutan, ulang bagian ---------- */
@@ -167,7 +187,7 @@
   var api = {
     isAcceptedFile: isAcceptedFile, classifyFiles: classifyFiles, validUrl: validUrl, extractPaste: extractPaste,
     PRESET_MAX: PRESET_MAX, PRESET_NAME_MAX: PRESET_NAME_MAX, cleanPresetName: cleanPresetName, normalizePresets: normalizePresets,
-    upsertPreset: upsertPreset, removePreset: removePreset, presetMatch: presetMatch, presetText: presetText,
+    upsertPreset: upsertPreset, updatePresetById: updatePresetById, removePreset: removePreset, presetMatch: presetMatch, presetText: presetText,
     nextPlayback: nextPlayback, RATES: RATES, cleanRate: cleanRate,
     absoluteTime: absoluteTime, locatePiece: locatePiece,
     moveItem: moveItem, summarizeBatch: summarizeBatch, friendlyHint: friendlyHint
