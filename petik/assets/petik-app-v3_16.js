@@ -114,6 +114,9 @@
   function fileUrlForBase(rawUrl, base) {
     const serviceBase = apiBase(base);
     const parsed = new URL(rawUrl, serviceBase || window.location.href);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('Protokol URL unduhan tidak valid.');
+    }
     if (serviceBase && isPetikBase(serviceBase) && /^\/api\/file\/[^/]+\/?$/.test(parsed.pathname)) {
       return `${serviceBase}${parsed.pathname}`;
     }
@@ -431,10 +434,12 @@
     if (typeof value !== 'string' || !value || value.length > 8192) return '';
     try {
       const parsed = new URL(value);
-      const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
-      if (!['http:', 'https:'].includes(parsed.protocol) || !host || parsed.username || parsed.password) return '';
-      if (host === 'localhost' || /\.(local|localhost|internal|test)$/.test(host)) return '';
-      if (/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(host) || host === '::1') return '';
+      const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+      const bare = host.replace(/^\[|\]$/g, '');
+      if (!['http:', 'https:'].includes(parsed.protocol) || !bare || parsed.username || parsed.password) return '';
+      if (bare === 'localhost' || /\.(local|localhost|internal|test|localdomain|lan|corp|intranet)$/.test(bare)) return '';
+      if (/^(0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.)/.test(bare)) return '';
+      if (bare.includes(':') && (bare === '::' || bare === '::1' || bare.startsWith('::ffff:') || /^(fe[89ab]|fc|fd|ff)/i.test(bare))) return '';
       return parsed.href;
     } catch { return ''; }
   }
