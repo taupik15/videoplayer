@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1079"></script>
+<script src="theme.js?v=1080"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.24.5 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.24.6 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1079";
+var ASSET_V = "1080";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1109,7 +1109,7 @@ pre.diag{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywh
 </div>
 <canvas id="remotePreviewCanvas" class="video-preview" hidden aria-label="Preview video tautan, mengikuti sumber preview atas"></canvas>
 <video id="vview" class="video-preview" controls playsinline preload="metadata"></video>
-<audio id="vviewAudio" preload="metadata" hidden></audio>
+<audio id="vviewAudio" preload="auto" hidden></audio>
 <div id="remotePlaybackControls" class="remote-playback-controls" hidden aria-label="Kontrol pemutaran preview bawah">
   <div class="remote-playback-actions">
     <button id="remoteSeekBack" type="button" class="ghost" aria-label="Mundur 10 detik">−10 dtk</button>
@@ -1191,7 +1191,7 @@ pre.diag{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywh
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.24.5</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.24.6</p>
 Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -1234,7 +1234,7 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <h3>Model</h3>
 <p>Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Semua berjalan lokal di perangkat lewat ONNX Runtime Web (WebGPU atau WASM).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.24.5.</p>
+<p id="guideVersion">VideoPlayer versi 10.24.6.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1424,16 +1424,16 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1079"></script>
-<script src="mp4mux.js?v=1079"></script>
-<script src="zip.js?v=1079"></script>
-<script src="vp9webm.js?v=1079"></script>
-<script src="petik.js?v=1079"></script>
-<script src="mobile.js?v=1079"></script>
-<script src="convenience.js?v=1079"></script>
-<script src="pipeline.js?v=1079"></script>
-<script src="dsp-pool.js?v=1079"></script>
-<script src="firstproc.js?v=1079"></script>
+<script src="exporter.js?v=1080"></script>
+<script src="mp4mux.js?v=1080"></script>
+<script src="zip.js?v=1080"></script>
+<script src="vp9webm.js?v=1080"></script>
+<script src="petik.js?v=1080"></script>
+<script src="mobile.js?v=1080"></script>
+<script src="convenience.js?v=1080"></script>
+<script src="pipeline.js?v=1080"></script>
+<script src="dsp-pool.js?v=1080"></script>
+<script src="firstproc.js?v=1080"></script>
 
 <script>
 (function () {
@@ -3357,7 +3357,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.24.5 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.24.6 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
@@ -3396,7 +3396,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.24.5",
+        version: "10.24.6",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -4633,32 +4633,51 @@ async function refreshRemoteVocalPreview() {
 }
 
 function bindRemoteVocalPreviewAudio() {
-  var top = $("petikPreviewVideo"), audio = $("vviewAudio");
+  var top = $("petikPreviewVideo"), audio = $("vviewAudio"), sideAudio = $("petikPreviewAudio");
   if (!top || !audio || !remoteVocalPreviewUrl) return false;
   unbindRemoteVocalPreviewAudio();
   top.muted = true;
+  if (sideAudio) { try { sideAudio.pause(); sideAudio.muted = true; } catch (e) {} }
   audio.muted = false;
   audio.volume = top.volume;
   audio.playbackRate = top.playbackRate || 1;
+  var lastSyncAt = 0;
   function sync(force) {
     if (audio.readyState < 1 || !isFinite(top.currentTime)) return;
+    if (!force && (top.paused || audio.paused || top.seeking || audio.seeking)) return;
     var target = Math.max(0, top.currentTime || 0);
     if (isFinite(audio.duration) && audio.duration > 0) target = Math.min(target, Math.max(0, audio.duration - 0.04));
-    if (force || Math.abs((audio.currentTime || 0) - target) > 0.28) {
+    var drift = Math.abs((audio.currentTime || 0) - target);
+    var now = performance.now();
+    if (force) {
+      if (drift > 0.08) {
+        lastSyncAt = now;
+        try { audio.currentTime = target; } catch (e) {}
+      }
+      return;
+    }
+    if (drift > 0.55 && now - lastSyncAt >= 1200) {
+      lastSyncAt = now;
       try { audio.currentTime = target; } catch (e) {}
     }
   }
   function startAudio() {
+    if (sideAudio) { try { sideAudio.pause(); sideAudio.muted = true; } catch (e) {} }
     sync(true);
     audio.volume = top.volume;
     audio.playbackRate = top.playbackRate || 1;
-    var p = audio.play(); if (p && p.catch) p.catch(function () {});
+    if (audio.paused) {
+      var p = audio.play(); if (p && p.catch) p.catch(function () {});
+    }
   }
   function onMetadata() { sync(true); if (!top.paused && !top.ended) startAudio(); }
   var bindings = {
     play: startAudio,
+    playing: startAudio,
+    waiting: function () { try { audio.pause(); } catch (e) {} },
+    stalled: function () { try { audio.pause(); } catch (e) {} },
     pause: function () { try { audio.pause(); } catch (e) {} },
-    seeking: function () { sync(true); },
+    seeking: function () { try { audio.pause(); } catch (e) {} },
     seeked: function () { sync(true); if (!top.paused && !top.ended) startAudio(); },
     timeupdate: function () { sync(false); },
     ratechange: function () { audio.playbackRate = top.playbackRate || 1; },
@@ -4673,14 +4692,15 @@ function bindRemoteVocalPreviewAudio() {
 }
 
 $("remoteAudioSource").onclick = function () {
-  var top = $("petikPreviewVideo"), audio = $("vviewAudio");
+  var top = $("petikPreviewVideo"), audio = $("vviewAudio"), sideAudio = $("petikPreviewAudio");
   if (top) top.muted = false;
+  if (sideAudio) sideAudio.muted = false;
   unbindRemoteVocalPreviewAudio();
   if (audio) { try { audio.pause(); } catch (e) {} }
   remoteAudioMode = "source";
   $("remoteAudioSource").setAttribute("aria-pressed", "true");
   $("remoteAudioVocal").setAttribute("aria-pressed", "false");
-  $("remotePreviewNote").textContent = "Audio asli dari preview atas dipilih. Gambar preview bawah tetap mengikuti video yang sama.";
+  $("remotePreviewNote").textContent = "Audio asli dari preview atas dipilih. Pemutar video tetap sama tanpa unduh ulang.";
 };
 $("remoteAudioVocal").onclick = function () {
   if (!remoteVocalPreviewUrl || !remoteVideo || videoFile) return;
@@ -4688,18 +4708,22 @@ $("remoteAudioVocal").onclick = function () {
   if (!top || !audio) return;
   remoteAudioMode = "vocal";
   bindRemoteVocalPreviewAudio();
-  /* Start the sidecar at the exact frame position immediately; don't wait for the next
-     timeupdate event (which may be several hundred milliseconds later on mobile Safari). */
-  if (audio.readyState >= 1 && isFinite(top.currentTime)) {
-    var vocalStart = Math.max(0, top.currentTime || 0);
-    if (isFinite(audio.duration) && audio.duration > 0) vocalStart = Math.min(vocalStart, Math.max(0, audio.duration - 0.04));
-    try { audio.currentTime = vocalStart; } catch (e) {}
-  }
   $("remoteAudioSource").setAttribute("aria-pressed", "false");
   $("remoteAudioVocal").setAttribute("aria-pressed", "true");
-  $("remotePreviewNote").textContent = "Audio hasil Vocal Remover dipilih. Gunakan kontrol preview atas atau bawah; audio akan mengikuti posisi video.";
-  var ap = audio.play(); if (ap && ap.catch) ap.catch(function () {});
-  if (top.paused) { var vp = top.play(); if (vp && vp.catch) vp.catch(function () {}); }
+  $("remotePreviewNote").textContent = "Audio hasil Vocal Remover dipilih. Gunakan kontrol pemutar video; audio vokal akan mengikuti posisi video.";
+  if (top.paused) {
+    /* Let the single play event start and sync the vocal track once without double-seeking. */
+    var vp = top.play(); if (vp && vp.catch) vp.catch(function () {});
+  } else {
+    if (audio.readyState >= 1 && isFinite(top.currentTime)) {
+      var vocalStart = Math.max(0, top.currentTime || 0);
+      if (isFinite(audio.duration) && audio.duration > 0) vocalStart = Math.min(vocalStart, Math.max(0, audio.duration - 0.04));
+      if (Math.abs((audio.currentTime || 0) - vocalStart) > 0.08) {
+        try { audio.currentTime = vocalStart; } catch (e) {}
+      }
+    }
+    var ap = audio.play(); if (ap && ap.catch) ap.catch(function () {});
+  }
 };
 
 function populateVideoQualityOptions(result) {
