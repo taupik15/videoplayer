@@ -1,20 +1,17 @@
-# VideoPlayer v10.24.3 — Vocal Remover + Petik Downloader
+# VideoPlayer v10.24.4 — Vocal Remover + Petik Downloader
 
-Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.3 under `petik/`. They remain separate pages, not an iframe and not merged application code.
+Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.4 under `petik/`. They remain separate pages, not an iframe and not merged application code.
 
-## Highlights (v10.24.3 · ASSET_V 1077)
+## Highlights (v10.24.4 · ASSET_V 1078)
 
-- **Petik Gallery Quality Filtering & Localization (`v10.24.3`)**:
-  - Gallery format and resolution pickers in `petik/` now dynamically filter options based on selected item capabilities and server `mediaOutputOptions` (`petik/assets/petik-app-v3_16.js?v=3.17.3`).
-  - Localized preview toggle (`Tampilkan pratinjau` / `Sembunyikan pratinjau`) and synced companion metadata (`petik/VERSION.txt` → `v3.17.3`).
-- **Vocal Remover UX Polish & Accessibility (`v10.24.3`)**:
-  - `Ekstrak Audio` button (`#petikImport`) automatically updates to `Ekstrak Ulang Audio` after audio extraction succeeds for the active link, and resets when the URL changes or clears.
-  - Sticky bottom action bar (`#actionBar`) follows the active source tab when no source is loaded (`File Lokal` → `Pilih berkas`, `Dari Tautan` → `Periksa link`, `Batch` → `Tambah file`).
-  - User presets now save and restore `kimMobileMode` (backwards-compatible with older presets).
-  - Added `role="button"` and descriptive `aria-label` attributes to the 4-step `#steps` indicator for screen-reader accessibility.
-- **Full Offline MP3 Export (`v10.24.3`)**:
-  - Added `lib/lame.min.js` (`lamejs@1.2.1`) to `PRECACHE_STATIC` in `coi-serviceworker.js` so MP3 export works 100% offline even on first offline launch (COOP/COEP headers and `/petik/` exclusion remain untouched).
-  - Non-intrusive PWA update notification banner (`#pwaUpdateBar`) prevents unexpected mid-job reloads.
+- **Petik Capability Filtering & Gallery ID Consistency (`v10.24.4` / Petik `v3.17.4`)**:
+  - Petik caches server `/health` capabilities (`mediaOutputOptions` & `ffmpegAvailable`) and applies them to both **Gallery** (`openGallerySettings`) and **single-video/audio** (`openSaveDialog`) format pickers, while always preserving safe `original`/`max`/`best` defaults.
+  - Unified Gallery media ID fallback (`mediaItemId`) across `renderGallery`, selection counts, and `openGallerySettings` so items without explicit numeric `id` stay consistent.
+- **Sticky Action Bar & Offline MP3 Cache Diagnostics (`v10.24.4`)**:
+  - Extended `hideDuplicateCta` in `index.html` to also avoid duplicate CTAs on **Dari Tautan** (`#petikInspect`/`#petikImport`) and **Batch** (`#batchFiles`) tabs when those controls are already visible on screen.
+  - Diagnostics now verifies `caches.match("lib/lame.min.js")` and reports whether the local MP3 encoder is cached for offline use.
+- **Vocal Remover UX Polish, Accessibility & Full Offline MP3 (`v10.24.3`)**:
+  - `Ekstrak Audio` switches to `Ekstrak Ulang Audio` after active link extraction succeeds; sticky action bar follows active source tab; presets save/restore `kimMobileMode`; `#steps` includes `role="button"` + `aria-label`; `lib/lame.min.js` is precached in `coi-serviceworker.js` (COOP/COEP headers and `/petik/` exclusion untouched).
 - **Expanded Platform Support & Complete UI/UX Redesign (`v10.24.0`–`v10.24.2`)**:
   - First-class support for Twitch, Bluesky, Bilibili, Streamable, `lnkd.in`, and generic web fallback, plus per-platform quality memory (`petik.platformPrefs`).
   - Unified `Vocal · Petik · Panduan · Pengaturan` navigation (responsive down to `<=440px` iPhone screens), separated model-readiness vs audio-processing status panels, 4-group Performance & Diagnostics, 5-group Settings, and unified Light Cream / Beige / Brown visual system.
@@ -26,8 +23,8 @@ Static browser application for GitHub Pages (no Node.js, no build step). It prov
 
 ```text
 videoplayer/
-  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1077)
-  VERSION.txt                # VideoPlayer 10.24.3
+  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1078)
+  VERSION.txt                # VideoPlayer 10.24.4
   coi-serviceworker.js       # COEP/COOP + offline cache incl. lib/lame.min.js (excludes /petik/)
   worker.js / dsp.js / dsp-worker.js / dsp-pool.js / pipeline.js / spleeter-stages.js
   exporter.js / encoder.js / mp4mux.js / vp9webm.js / zip.js
@@ -37,7 +34,7 @@ videoplayer/
   models/                    # Local FP16 ONNX models (UVR 9482, UVR 9703, Kim Vocal 2)
   ort/                       # Local ONNX Runtime Web WASM & WebGPU bundles
   icons/                     # VideoPlayer PWA icons
-  petik/                     # Standalone Petik Website (v3.17.3)
+  petik/                     # Standalone Petik Website (v3.17.4)
     VERSION.txt
     index.html
     favicon.svg
@@ -65,4 +62,4 @@ videoplayer/
 
 1. Extract the release ZIP (Full or Patch).
 2. Upload the contents into the root of `taupik15/videoplayer` (keeping `lib/`, `petik/`, `models/`, and `ort/` at the repo root).
-3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1077` activates cleanly.
+3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1078` activates cleanly.

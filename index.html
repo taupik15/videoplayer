@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1077"></script>
+<script src="theme.js?v=1078"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.24.3 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.24.4 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1077";
+var ASSET_V = "1078";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1180,7 +1180,7 @@ pre.diag{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywh
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.24.3</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.24.4</p>
 Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -1223,7 +1223,7 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <h3>Model</h3>
 <p>Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Semua berjalan lokal di perangkat lewat ONNX Runtime Web (WebGPU atau WASM).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.24.3.</p>
+<p id="guideVersion">VideoPlayer versi 10.24.4.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1413,16 +1413,16 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1077"></script>
-<script src="mp4mux.js?v=1077"></script>
-<script src="zip.js?v=1077"></script>
-<script src="vp9webm.js?v=1077"></script>
-<script src="petik.js?v=1077"></script>
-<script src="mobile.js?v=1077"></script>
-<script src="convenience.js?v=1077"></script>
-<script src="pipeline.js?v=1077"></script>
-<script src="dsp-pool.js?v=1077"></script>
-<script src="firstproc.js?v=1077"></script>
+<script src="exporter.js?v=1078"></script>
+<script src="mp4mux.js?v=1078"></script>
+<script src="zip.js?v=1078"></script>
+<script src="vp9webm.js?v=1078"></script>
+<script src="petik.js?v=1078"></script>
+<script src="mobile.js?v=1078"></script>
+<script src="convenience.js?v=1078"></script>
+<script src="pipeline.js?v=1078"></script>
+<script src="dsp-pool.js?v=1078"></script>
+<script src="firstproc.js?v=1078"></script>
 
 <script>
 (function () {
@@ -3324,16 +3324,34 @@ function medianOf(a) {
   var m = b.length >> 1;
   return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
 }
+var mp3CacheState = "checking";
+function checkMp3OfflineCache() {
+  if (typeof caches === "undefined" || !caches || typeof caches.match !== "function") {
+    mp3CacheState = "unsupported";
+    return;
+  }
+  caches.match("lib/lame.min.js").then(function (hit) {
+    var next = hit ? "cached" : "missing";
+    if (mp3CacheState !== next) {
+      mp3CacheState = next;
+      if (typeof paintDiag === "function") paintDiag();
+    }
+  }).catch(function () {
+    mp3CacheState = "error";
+  });
+}
+setTimeout(checkMp3OfflineCache, 1200);
 function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.24.3 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.24.4 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
   L.push("Thread diminta: " + effectiveThreads(currentModel()) + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
   L.push("crossOriginIsolated: " + !!self.crossOriginIsolated + " · SharedArrayBuffer: " + (typeof SharedArrayBuffer === "function") + " · logical processor: " + (navigator.hardwareConcurrency || "tidak dilaporkan"));
+  L.push("Encoder MP3 lokal (lib/lame.min.js): " + (mp3CacheState === "cached" ? "siap offline (tersimpan di cache)" : (mp3CacheState === "missing" ? "belum di-cache (muat ulang sekali saat online)" : (mp3CacheState === "checking" ? "memeriksa cache…" : "Cache API tidak tersedia"))));
   if (navigator.deviceMemory) L.push("RAM perangkat (dibulatkan browser): ≥ " + navigator.deviceMemory + " GB");
   if (self.performance && performance.memory) L.push("JS heap halaman: " + mb(performance.memory.usedJSHeapSize) + " / batas " + mb(performance.memory.jsHeapSizeLimit));
   if (prepInfo) L.push("Model termuat: " + mb(prepInfo.modelBytes) + " dalam " + num(prepInfo.loadMs / 1000, 1) + " dtk");
@@ -3366,7 +3384,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.24.3",
+        version: "10.24.4",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -6598,7 +6616,7 @@ function initHistoryUi() {
 }
 
 /* ===== Fase B: lapisan UI alur/bar aksi/menu. Tidak mengubah logika proses, DSP, atau ekspor. ===== */
-var flowReady = false, flowScrolled = false, inlinePickVisible = false, inlinePrimaryVisible = false;
+var flowReady = false, flowScrolled = false, inlinePickVisible = false, inlineLinkInspectVisible = false, inlineLinkImportVisible = false, inlineBatchVisible = false, inlinePrimaryVisible = false;
 function isComplete() { return pieces.length > 0 && !busy && !resumeValid(); }
 function anyBusy() { return !!(busy || batchBusy || exportBusy || linkBusy || videoExporting); }
 function setIfChanged(el, prop, val) { if (el && el[prop] !== val) el[prop] = val; }
@@ -6682,6 +6700,8 @@ function updateActionBar() {
   if ($("abFill").style.width !== w) $("abFill").style.width = w;
   var hideDuplicateCta = !anyBusy() && (
     (mode === "pick" && (typeof activeSrcTab === "undefined" || activeSrcTab === "local") && inlinePickVisible) ||
+    (mode === "pick-link" && typeof activeSrcTab !== "undefined" && activeSrcTab === "link" && (linkInspection ? inlineLinkImportVisible : inlineLinkInspectVisible)) ||
+    (mode === "pick-batch" && typeof activeSrcTab !== "undefined" && activeSrcTab === "batch" && inlineBatchVisible) ||
     ((mode === "go" || mode === "resume") && inlinePrimaryVisible)
   );
   if (barEl) barEl.classList.toggle("is-inline-cta", !!hideDuplicateCta);
@@ -6742,11 +6762,17 @@ function initFlowUi() {
       var ctaObs = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) {
           if (en.target.id === "localDropBox") inlinePickVisible = en.isIntersecting;
+          else if (en.target.id === "petikInspect") inlineLinkInspectVisible = en.isIntersecting;
+          else if (en.target.id === "petikImport") inlineLinkImportVisible = en.isIntersecting;
+          else if (en.target.id === "batchFiles") inlineBatchVisible = en.isIntersecting;
           else if (en.target.id === "primaryActionsWrap") inlinePrimaryVisible = en.isIntersecting;
         });
         scheduleUiSync();
       }, { threshold: 0.65 });
       if ($("localDropBox")) ctaObs.observe($("localDropBox"));
+      if ($("petikInspect")) ctaObs.observe($("petikInspect"));
+      if ($("petikImport")) ctaObs.observe($("petikImport"));
+      if ($("batchFiles")) ctaObs.observe($("batchFiles"));
       if ($("primaryActionsWrap")) ctaObs.observe($("primaryActionsWrap"));
     } catch (e) {}
   }

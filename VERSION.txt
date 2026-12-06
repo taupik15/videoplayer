@@ -1,1 +1,1 @@
-VideoPlayer 10.24.3
+VideoPlayer 10.24.4
