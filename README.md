@@ -1,9 +1,12 @@
-# VideoPlayer v10.24.0 — Vocal Remover + Petik Downloader
+# VideoPlayer v10.24.1 — Vocal Remover + Petik Downloader
 
-Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.1 under `petik/`. They remain separate pages, not an iframe and not merged application code.
+Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.2 under `petik/`. They remain separate pages, not an iframe and not merged application code.
 
-## Highlights (v10.24.0 · ASSET_V 1074)
+## Highlights (v10.24.1 · ASSET_V 1075)
 
+- **Expanded Platform Support & Per-Platform Memory (`v10.24.1`)**:
+  - Added first-class support for **Twitch**, **Bluesky**, **Bilibili**, and **Streamable** (plus `lnkd.in` & generic web fallback) in both Vocal Remover's *Dari Tautan* (`petik.js`) and Petik Downloader (`petik/assets/petik-app-v3_16.js?v=3.17.2`).
+  - Petik now remembers preferred Video/Audio mode and quality per platform (`petik.platformPrefs`) automatically when switching links.
 - **Complete UI/UX Redesign (Roadmap Tahap 1–10, Zero Performance/Quality Loss)**:
   - **4-Menu Navigation & 4-Step Flow**: Unified `Vocal · Petik · Panduan · Pengaturan` navigation, clickable 4-step progress bar (`Sumber → Pengaturan → Proses → Hasil & Ekspor`), separated model-readiness vs audio-processing status panels, and smart sticky action bar.
   - **Presets & Model Summary**: Create, edit (`updatePresetById`), rename with conflict detection, and delete presets cleanly; live model readiness badges (cached / active / error).

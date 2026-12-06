@@ -90,6 +90,10 @@
     snapchat: ["snapchat.com"],
     dailymotion: ["dailymotion.com", "dai.ly"],
     linkedin: ["linkedin.com", "lnkd.in"],
+    twitch: ["twitch.tv", "clips.twitch.tv"],
+    bluesky: ["bsky.app"],
+    bilibili: ["bilibili.com", "b23.tv", "bilibili.tv"],
+    streamable: ["streamable.com"],
     spotify: ["spotify.com", "spotify.link"],
     apple: ["music.apple.com", "itunes.apple.com", "apple.co"]
   };
@@ -148,8 +152,40 @@
     }
   }
 
+  function unwrapShareAndGoogleUrl(raw) {
+    var text = String(raw || "").trim().replace(/^['"]+|['"]+$/g, "");
+    if (!text) return "";
+    if (!/^https?:\/\//i.test(text)) {
+      var m = text.match(/https?:\/\/[^\s<>"']+/i);
+      if (m) text = m[0].replace(/[.,;:!?)\]}"']+$/, "");
+    }
+    for (var step = 0; step < 2; step++) {
+      if (!/^https?:\/\//i.test(text)) break;
+      var p;
+      try { p = new URL(text); } catch (e) { break; }
+      var h = p.hostname.toLowerCase().replace(/\.+$/, "");
+      if (!/^(?:[a-z0-9-]+\.)*google\.[a-z.]{2,10}$/.test(h)) break;
+      var target = "";
+      ["q", "url", "u", "uddg"].some(function (k) {
+        var v = (p.searchParams.get(k) || "").trim();
+        if (/^https?:\/\//i.test(v)) { target = v; return true; }
+        return false;
+      });
+      if (!target && p.pathname.indexOf("/amp/s/") === 0) {
+        var rest = p.pathname.slice(7).replace(/^\/+/, "");
+        if (rest) target = "https://" + rest + (p.search || "");
+      } else if (!target && p.pathname.indexOf("/amp/") === 0) {
+        var rest2 = p.pathname.slice(5).replace(/^\/+/, "");
+        if (rest2 && rest2.split("/")[0].indexOf(".") > 0) target = "https://" + rest2 + (p.search || "");
+      }
+      if (!target) break;
+      text = target;
+    }
+    return text;
+  }
+
   function normaliseUrl(raw) {
-    var value = String(raw || "").trim();
+    var value = unwrapShareAndGoogleUrl(raw);
     if (!value) throw new Error("Masukkan tautan video terlebih dahulu.");
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value) && !/^https?:\/\//i.test(value)) {
       throw new Error("Hanya tautan HTTP/HTTPS yang didukung.");
