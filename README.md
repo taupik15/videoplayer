@@ -1,9 +1,13 @@
-# VideoPlayer v10.24.4 — Vocal Remover + Petik Downloader
+# VideoPlayer v10.24.5 — Vocal Remover + Petik Downloader
 
 Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.4 under `petik/`. They remain separate pages, not an iframe and not merged application code.
 
-## Highlights (v10.24.4 · ASSET_V 1078)
+## Highlights (v10.24.5 · ASSET_V 1079)
 
+- **Unified Native Video Preview & Segmented Audio Switcher (`v10.24.5`)**:
+  - Lower video preview before `Unduh Video` now docks the native `<video controls>` player from the top preview (0 extra download, 0 canvas redraw loop, native iOS controls/PiP/fullscreen, with 1-tap toggle to move preview back to top or down).
+  - Long single-piece vocal results (20+ min on iPhone/Safari) reuse the single IndexedDB Blob directly (0 MB extra RAM copy), unlocking **Hasil Vokal** preview immediately.
+  - Unified segmented **Audio Asli | Hasil Vokal** buttons in all video preview modes (before and after `Unduh Video`, as well as local video), replacing the old `<select>` dropdown.
 - **Petik Capability Filtering & Gallery ID Consistency (`v10.24.4` / Petik `v3.17.4`)**:
   - Petik caches server `/health` capabilities (`mediaOutputOptions` & `ffmpegAvailable`) and applies them to both **Gallery** (`openGallerySettings`) and **single-video/audio** (`openSaveDialog`) format pickers, while always preserving safe `original`/`max`/`best` defaults.
   - Unified Gallery media ID fallback (`mediaItemId`) across `renderGallery`, selection counts, and `openGallerySettings` so items without explicit numeric `id` stay consistent.
@@ -23,8 +27,8 @@ Static browser application for GitHub Pages (no Node.js, no build step). It prov
 
 ```text
 videoplayer/
-  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1078)
-  VERSION.txt                # VideoPlayer 10.24.4
+  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1079)
+  VERSION.txt                # VideoPlayer 10.24.5
   coi-serviceworker.js       # COEP/COOP + offline cache incl. lib/lame.min.js (excludes /petik/)
   worker.js / dsp.js / dsp-worker.js / dsp-pool.js / pipeline.js / spleeter-stages.js
   exporter.js / encoder.js / mp4mux.js / vp9webm.js / zip.js
@@ -62,4 +66,4 @@ videoplayer/
 
 1. Extract the release ZIP (Full or Patch).
 2. Upload the contents into the root of `taupik15/videoplayer` (keeping `lib/`, `petik/`, `models/`, and `ort/` at the repo root).
-3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1078` activates cleanly.
+3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1079` activates cleanly.
