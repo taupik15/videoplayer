@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1076"></script>
+<script src="theme.js?v=1077"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.24.2 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.24.3 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1076";
+var ASSET_V = "1077";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -823,10 +823,10 @@ pre.diag{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywh
 <p class="sub">Pisahkan vokal dari berkas audio, video, atau tautan langsung di browser Anda.</p>
 </header>
 <ol class="steps" id="steps" aria-label="Tahap pemisahan vokal" role="list">
-<li data-step="source" data-target="sourceCard" data-state="current" aria-current="step" tabindex="0"><span class="step-dot" aria-hidden="true">1</span><span>Sumber</span></li>
-<li data-step="setup" data-target="setupCard" data-state="todo" tabindex="0"><span class="step-dot" aria-hidden="true">2</span><span>Pengaturan</span></li>
-<li data-step="process" data-target="processCard" data-state="todo" tabindex="0"><span class="step-dot" aria-hidden="true">3</span><span>Proses</span></li>
-<li data-step="result" data-target="resultCard" data-state="todo" tabindex="0"><span class="step-dot" aria-hidden="true">4</span><span>Hasil &amp; Ekspor</span></li>
+<li data-step="source" data-target="sourceCard" data-state="current" aria-current="step" role="button" tabindex="0" aria-label="Langkah 1: Sumber audio"><span class="step-dot" aria-hidden="true">1</span><span>Sumber</span></li>
+<li data-step="setup" data-target="setupCard" data-state="todo" role="button" tabindex="0" aria-label="Langkah 2: Pengaturan model dan preset"><span class="step-dot" aria-hidden="true">2</span><span>Pengaturan</span></li>
+<li data-step="process" data-target="processCard" data-state="todo" role="button" tabindex="0" aria-label="Langkah 3: Proses pemisahan vokal"><span class="step-dot" aria-hidden="true">3</span><span>Proses</span></li>
+<li data-step="result" data-target="resultCard" data-state="todo" role="button" tabindex="0" aria-label="Langkah 4: Hasil dan ekspor"><span class="step-dot" aria-hidden="true">4</span><span>Hasil &amp; Ekspor</span></li>
 </ol>
 <p id="iso" class="sub"></p>
 
@@ -1180,7 +1180,7 @@ pre.diag{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywh
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.24.2</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.24.3</p>
 Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -1223,7 +1223,7 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <h3>Model</h3>
 <p>Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Semua berjalan lokal di perangkat lewat ONNX Runtime Web (WebGPU atau WASM).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.24.2.</p>
+<p id="guideVersion">VideoPlayer versi 10.24.3.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1413,16 +1413,16 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1076"></script>
-<script src="mp4mux.js?v=1076"></script>
-<script src="zip.js?v=1076"></script>
-<script src="vp9webm.js?v=1076"></script>
-<script src="petik.js?v=1076"></script>
-<script src="mobile.js?v=1076"></script>
-<script src="convenience.js?v=1076"></script>
-<script src="pipeline.js?v=1076"></script>
-<script src="dsp-pool.js?v=1076"></script>
-<script src="firstproc.js?v=1076"></script>
+<script src="exporter.js?v=1077"></script>
+<script src="mp4mux.js?v=1077"></script>
+<script src="zip.js?v=1077"></script>
+<script src="vp9webm.js?v=1077"></script>
+<script src="petik.js?v=1077"></script>
+<script src="mobile.js?v=1077"></script>
+<script src="convenience.js?v=1077"></script>
+<script src="pipeline.js?v=1077"></script>
+<script src="dsp-pool.js?v=1077"></script>
+<script src="firstproc.js?v=1077"></script>
 
 <script>
 (function () {
@@ -1654,7 +1654,7 @@ var dspPool = null;
 var source = null, pieces = [], busy = false, stopFlag = false, audioUrl = "";
 var batchQueue = [], batchBusy = false, batchStop = false, batchPaused = false, batchPauseResolver = null, batchEta = null;
 var modelUsed = "", modelFetchController = null, fallbackDbPromise = null;
-var linkBusy = false, linkCancellable = false, linkController = null, linkInspection = null, linkPreviewUrl = "";
+var linkBusy = false, linkCancellable = false, linkController = null, linkInspection = null, linkPreviewUrl = "", linkAudioExtractedUrl = "";
 var remoteVideo = null, remoteDownloadController = null, remoteTempSource = null, remoteAudioPrepared = false, remoteLinkResultPendingDownload = false;
 var linkPreviewController = null, linkPreviewTimer = 0, linkPreviewToken = 0, linkCobaltIndex = 0, linkPreviewObjectUrl = "";
 var linkPreviewCompatUrl = "", linkPreviewAudioUrl = "";
@@ -2211,6 +2211,7 @@ function setupGpuSwitch() {
     if (typeof paintDetail === "function") paintDetail();
     if (typeof paintQuickSummary === "function") paintQuickSummary();
     if (typeof paintHeavyHint === "function") paintHeavyHint();
+    if (typeof paintPreset === "function") paintPreset();
     paintDiag();
   };
   /* Hemat memori: sesi GPU dilepas saat tab ke latar belakang dan tidak ada proses berjalan. */
@@ -2732,6 +2733,7 @@ async function clearStore() {
 async function clearAudioWorkspace() {
   releaseSourceBuffers(source);
   source = null;
+  linkAudioExtractedUrl = "";
   modelUsed = "";
   lastProcessingSummary = null;
   if (typeof lastBatchZip !== "undefined" && lastBatchZip) {
@@ -3326,7 +3328,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.24.2 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.24.3 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
@@ -3364,7 +3366,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.24.2",
+        version: "10.24.3",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -3989,7 +3991,11 @@ function updatePetikUi() {
   if ($("petikClear")) $("petikClear").disabled = locked || !$("petikUrl").value.trim();
   if ($("petikInspect")) $("petikInspect").disabled = locked || !$("petikUrl").value.trim();
   if ($("petikCancel")) $("petikCancel").hidden = !linkCancellable;
-  if ($("petikImport")) $("petikImport").disabled = locked || !linkInspection;
+  if ($("petikImport")) {
+    $("petikImport").disabled = locked || !linkInspection;
+    var extractedSameLink = !!(source && linkInspection && linkInspection.route && linkAudioExtractedUrl && linkAudioExtractedUrl === linkInspection.route.url);
+    $("petikImport").textContent = extractedSameLink ? "Ekstrak Ulang Audio" : "Ekstrak Audio";
+  }
   if ($("file")) $("file").disabled = busy || linkBusy || batchBusy;
   if ($("batchStart")) $("batchStart").disabled = batchBusy || busy || linkBusy || exportBusy || !batchQueue.length;
   if ($("batchFiles")) $("batchFiles").disabled = batchBusy || busy || linkBusy || exportBusy;
@@ -4816,6 +4822,7 @@ async function extractPetikAudio() {
     $("petikStatus").textContent = "Audio diterima (" + mb(extracted.bytes) + "). Memasukkannya ke Vocal Remover…";
     var ok = await importSourceFile(extracted.file, "Tautan · " + linkInspection.route.platform, { keepVideo: true });
     if (!ok) throw new Error("Audio dari tautan diterima, tetapi browser gagal membaca format audionya.");
+    linkAudioExtractedUrl = (linkInspection && linkInspection.route && linkInspection.route.url) || "";
     /* Importing audio must not clear the remote video preview; rebind it after the
        Vocal Remover source is ready in case the lower player was still loading. */
     syncRemotePreviewToLower();
@@ -4843,22 +4850,23 @@ $("petikPaste").onclick = async function () {
     return;
   }
   $("petikUrl").value = pasted.trim();
-  linkInspection = null; clearPetikPreview(); $("petikError").textContent = "";
+  linkInspection = null; linkAudioExtractedUrl = ""; clearPetikPreview(); $("petikError").textContent = "";
   $("petikStatus").textContent = "Tautan ditempel. Memeriksa metadata dan menyiapkan preview…";
   updatePetikUi();
   await inspectPetikLink();
 };
 $("petikClear").onclick = async function () {
   if (linkBusy || busy || exportBusy || batchBusy) return;
-  $("petikUrl").value = ""; linkInspection = null;
+  $("petikUrl").value = ""; linkInspection = null; linkAudioExtractedUrl = "";
   try { await clearAudioWorkspace(); } catch (e) {}
   clearPetikPreview(); clearVideo();
   $("petikError").textContent = ""; $("petikStatus").textContent = "Kolom tautan dibersihkan.";
   updatePetikUi(); updateExportUi();
 };
 $("petikUrl").addEventListener("input", function () {
-  if (linkInspection) {
+  if (linkInspection || linkAudioExtractedUrl) {
     linkInspection = null;
+    linkAudioExtractedUrl = "";
     clearPetikPreview();
   }
   $("petikError").textContent = "";
@@ -6645,7 +6653,18 @@ function updateActionBar() {
   else if (linkBusy && !$("petikCancel").hidden) { mode = "petikCancel"; label = "Batalkan"; }
   else if (linkBusy) { mode = "wait"; label = "Memuat…"; disabled = true; }
   else if (!$("resume").hidden && !$("go").disabled) { mode = "resume"; label = "Lanjutkan"; }
-  else if (!source) { mode = "pick"; label = "Pilih file"; }
+  else if (!source) {
+    if (typeof activeSrcTab !== "undefined" && activeSrcTab === "link") {
+      mode = "pick-link";
+      label = linkInspection ? "Ekstrak Audio" : "Periksa link";
+    } else if (typeof activeSrcTab !== "undefined" && activeSrcTab === "batch") {
+      mode = "pick-batch";
+      label = "Tambah file";
+    } else {
+      mode = "pick";
+      label = "Pilih berkas";
+    }
+  }
   else if (isComplete()) { mode = "export"; label = "Lihat Hasil"; }
   else { mode = "go"; label = "Mulai Pisahkan Vokal"; disabled = $("go").disabled; }
   if (main.getAttribute("data-mode") !== mode) main.setAttribute("data-mode", mode);
@@ -6679,6 +6698,22 @@ function initFlowUi() {
   $("abMain").onclick = function () {
     var mode = this.getAttribute("data-mode");
     if (mode === "pick") { if (typeof selectSourceTab === "function") selectSourceTab("local"); $("file").click(); return; }
+    if (mode === "pick-link") {
+      if (typeof selectSourceTab === "function") selectSourceTab("link");
+      if (linkInspection && $("petikImport") && !$("petikImport").disabled) { $("petikImport").click(); return; }
+      var urlEl = $("petikUrl");
+      if (urlEl && urlEl.value.trim() && $("petikInspect") && !$("petikInspect").disabled) { $("petikInspect").click(); return; }
+      if (urlEl) {
+        try { urlEl.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+        urlEl.focus();
+      }
+      return;
+    }
+    if (mode === "pick-batch") {
+      if (typeof selectSourceTab === "function") selectSourceTab("batch");
+      if ($("batchFiles") && !$("batchFiles").disabled) $("batchFiles").click();
+      return;
+    }
     if (mode === "export") {
       var rc = $("resultCard"), ec = $("exportCard");
       var dest = (rc && !rc.hidden) ? rc : ec;
@@ -7164,7 +7199,8 @@ function presetSelState() {
     spPipe: spPipePref ? "1" : "0",
     spDepth: spDepthEl ? String(spDepthEl.value) : "3",
     uvrPipe: uvrPipePref ? "1" : "0",
-    uvrDepth: uvrDepthEl ? String(uvrDepthEl.value) : "2"
+    uvrDepth: uvrDepthEl ? String(uvrDepthEl.value) : "2",
+    kimMobileMode: kimModeEl ? String(kimModeEl.value) : "wasm-ext-4"
   };
 }
 var presetDelTimer = 0;
@@ -7215,6 +7251,9 @@ function applyPreset(id) {
     var wantGpu = p.webgpu === "1";
     if (gpuEl.checked !== wantGpu) { gpuEl.checked = wantGpu; gpuEl.onchange(); }
   }
+  if (p.kimMobileMode != null && kimModeEl && ["wasm-ext-4", "wasm-ext-2", "webgpu-force"].indexOf(p.kimMobileMode) >= 0) {
+    if (kimModeEl.value !== p.kimMobileMode) { kimModeEl.value = p.kimMobileMode; kimModeEl.onchange(); }
+  }
   if (p.spPipe != null) spPipePref = p.spPipe === "1";
   if (p.spDepth != null && ["2", "3"].indexOf(p.spDepth) >= 0 && spDepthEl) spDepthEl.value = p.spDepth;
   if (p.uvrPipe != null) uvrPipePref = p.uvrPipe === "1";
@@ -7261,7 +7300,8 @@ function commitPresetName() {
   var st = presetSelState();
   var payload = {
     name: name, model: st.model, threads: st.threads, piece: st.piece, custom: st.custom,
-    webgpu: st.webgpu, spPipe: st.spPipe, spDepth: st.spDepth, uvrPipe: st.uvrPipe, uvrDepth: st.uvrDepth
+    webgpu: st.webgpu, spPipe: st.spPipe, spDepth: st.spDepth, uvrPipe: st.uvrPipe, uvrDepth: st.uvrDepth,
+    kimMobileMode: st.kimMobileMode
   };
   var r;
   if (presetEditMode === "edit" && presetEditingId && typeof VPC.updatePresetById === "function") {

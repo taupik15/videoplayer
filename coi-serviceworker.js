@@ -23,6 +23,7 @@ var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
    ort/*.wasm sengaja tidak di sini: disimpan otomatis saat pertama dipakai (11 MB dan 22 MB). */
 var PRECACHE_STATIC = [
   "./", "index.html", "manifest.webmanifest",
+  "lib/lame.min.js",
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 var PRECACHE_SCRIPTS = [
