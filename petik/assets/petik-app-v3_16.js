@@ -6,16 +6,18 @@
   const API_YT = 'https://petik-universal-api-i3u5.onrender.com';
   const COBALT_APIS = ['https://rue-cobalt.xenon.zone', 'https://cobaltapi.cjs.nz'];
   const PIPED_APIS = ['https://api.piped.private.coffee'];
-  const STORAGE = { api: 'petik.api', history: 'petik.history', prefs: 'petik.prefs' };
+  const STORAGE = { api: 'petik.api', history: 'petik.history', prefs: 'petik.prefs', platformPrefs: 'petik.platformPrefs' };
   const LABELS = {
     youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok',
     twitter: 'X', reddit: 'Reddit', vimeo: 'Vimeo', pinterest: 'Pinterest',
-    soundcloud: 'SoundCloud', spotify: 'Spotify', applemusic: 'Apple Music', telegram: 'Telegram', threads: 'Threads', snapchat: 'Snapchat', dailymotion: 'Dailymotion', linkedin: 'LinkedIn', other: 'Tautan'
+    soundcloud: 'SoundCloud', spotify: 'Spotify', applemusic: 'Apple Music', telegram: 'Telegram', threads: 'Threads', snapchat: 'Snapchat', dailymotion: 'Dailymotion', linkedin: 'LinkedIn',
+    twitch: 'Twitch', bluesky: 'Bluesky', bilibili: 'Bilibili', streamable: 'Streamable', other: 'Tautan'
   };
   const SERVICE_MAP = {
     youtube: 'youtube', instagram: 'instagram', facebook: 'facebook', tiktok: 'tiktok',
     twitter: 'twitter', reddit: 'reddit', vimeo: 'vimeo', pinterest: 'pinterest',
-    soundcloud: 'soundcloud', spotify: 'spotify', applemusic: 'applemusic', telegram: 'telegram', threads: 'threads', snapchat: 'snapchat', dailymotion: 'dailymotion', linkedin: 'linkedin'
+    soundcloud: 'soundcloud', spotify: 'spotify', applemusic: 'applemusic', telegram: 'telegram', threads: 'threads', snapchat: 'snapchat', dailymotion: 'dailymotion', linkedin: 'linkedin',
+    twitch: 'twitch', bluesky: 'bluesky', bilibili: 'bilibili', streamable: 'streamable'
   };
   const DEFAULT_QUALITY = [
     { id: 'max', label: 'Terbaik yang tersedia' }, { id: '1080', label: 'Maksimal 1080p' },
@@ -60,12 +62,26 @@
       return { mode: value?.mode === 'audio' ? 'audio' : 'video', quality: current ? String(value?.quality || 'max') : 'max', videoFormat: current ? String(value?.videoFormat || 'original') : 'original', audioFormat: current ? String(value?.audioFormat || 'original') : 'original', audioQuality: current ? String(value?.audioQuality || 'best') : 'best' };
     } catch { return { mode: 'video', quality: 'max', videoFormat: 'original', audioFormat: 'original', audioQuality: 'best' }; }
   }
+  function readPlatformPrefs() {
+    try {
+      const parsed = JSON.parse(safeStorageGet(STORAGE.platformPrefs, '{}'));
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  }
   const initialPreferences = readPreferences();
   const state = {
     mode: initialPreferences.mode, busy: false, media: null, candidates: [], apiIndex: -1,
-    downloadController: null, inspectController: null, previewOpen: false, selectedQuality: initialPreferences.quality, videoFormat: initialPreferences.videoFormat, audioFormat: initialPreferences.audioFormat, audioQuality: initialPreferences.audioQuality, gallerySettings: null, selectedMedia: new Set(), history: readHistory(), currentTask: 0, lastApiUsed: '', downloadErrors: []
+    downloadController: null, inspectController: null, previewOpen: false, selectedQuality: initialPreferences.quality, videoFormat: initialPreferences.videoFormat, audioFormat: initialPreferences.audioFormat, audioQuality: initialPreferences.audioQuality, gallerySettings: null, selectedMedia: new Set(), history: readHistory(), currentTask: 0, lastApiUsed: '', downloadErrors: [], lastDetectedPlatform: ''
   };
-  function savePreferences() { safeStorageSet(STORAGE.prefs, JSON.stringify({ version: 2, mode: state.mode, quality: state.selectedQuality, videoFormat: state.videoFormat, audioFormat: state.audioFormat, audioQuality: state.audioQuality })); }
+  function savePreferences() {
+    safeStorageSet(STORAGE.prefs, JSON.stringify({ version: 2, mode: state.mode, quality: state.selectedQuality, videoFormat: state.videoFormat, audioFormat: state.audioFormat, audioQuality: state.audioQuality }));
+    const activePlat = state.media?.platform || (ui.url?.value ? platformOf(normaliseUrl(ui.url.value)) : '');
+    if (activePlat && activePlat !== 'other') {
+      const map = readPlatformPrefs();
+      map[activePlat] = { mode: state.mode, quality: state.selectedQuality };
+      safeStorageSet(STORAGE.platformPrefs, JSON.stringify(map));
+    }
+  }
   function saveHistory(item) {
     state.history = [item, ...state.history.filter((entry) => entry.url !== item.url)].slice(0, 12);
     safeStorageSet(STORAGE.history, JSON.stringify(state.history));
@@ -74,6 +90,32 @@
   function normaliseUrl(value) {
     let text = String(value || '').trim().replace(/^['"]+|['"]+$/g, '');
     if (!text) return '';
+    if (!/^https?:\/\//i.test(text)) {
+      const m = text.match(/https?:\/\/[^\s<>"']+/i);
+      if (m) text = m[0].replace(/[.,;:!?)\]}"']+$/, '');
+    }
+    for (let step = 0; step < 2; step++) {
+      if (!/^https?:\/\//i.test(text)) break;
+      try {
+        const p = new URL(text);
+        const h = p.hostname.toLowerCase().replace(/\.+$/, '');
+        if (!/^(?:[a-z0-9-]+\.)*google\.[a-z.]{2,10}$/.test(h)) break;
+        let target = '';
+        for (const key of ['q', 'url', 'u', 'uddg']) {
+          const cand = (p.searchParams.get(key) || '').trim();
+          if (/^https?:\/\//i.test(cand)) { target = cand; break; }
+        }
+        if (!target && p.pathname.startsWith('/amp/s/')) {
+          const rest = p.pathname.slice(7).replace(/^\/+/, '');
+          if (rest) target = `https://${rest}${p.search || ''}`;
+        } else if (!target && p.pathname.startsWith('/amp/')) {
+          const rest = p.pathname.slice(5).replace(/^\/+/, '');
+          if (rest && rest.split('/')[0].includes('.')) target = `https://${rest}${p.search || ''}`;
+        }
+        if (!target) break;
+        text = target;
+      } catch { break; }
+    }
     if (!/^https?:\/\//i.test(text)) text = `https://${text}`;
     try { const url = new URL(text); if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) return ''; return url.toString(); }
     catch { return ''; }
@@ -103,7 +145,11 @@
       if (domain('threads.net') || domain('threads.com')) return 'threads';
       if (domain('snapchat.com')) return 'snapchat';
       if (host === 'dai.ly' || domain('dailymotion.com')) return 'dailymotion';
-      if (domain('linkedin.com')) return 'linkedin';
+      if (host === 'lnkd.in' || domain('linkedin.com')) return 'linkedin';
+      if (domain('twitch.tv')) return 'twitch';
+      if (domain('bsky.app')) return 'bluesky';
+      if (host === 'b23.tv' || domain('bilibili.com') || domain('bilibili.tv')) return 'bilibili';
+      if (domain('streamable.com')) return 'streamable';
       return 'other';
     } catch { return 'other'; }
   }
@@ -160,7 +206,7 @@
   function renderPlatforms() {
     // SoundCloud, Spotify, and Apple Music stay available through URL detection,
     // but are intentionally omitted from the visible platform-chip list.
-    const visible = ['youtube','instagram','facebook','tiktok','twitter','reddit','vimeo','pinterest','telegram','threads','snapchat','dailymotion','linkedin'];
+    const visible = ['youtube','instagram','facebook','tiktok','twitter','reddit','vimeo','pinterest','telegram','threads','snapchat','dailymotion','linkedin','twitch','bluesky','bilibili','streamable'];
     $('platform-list').innerHTML = visible.map((key) => `<span class="platform-chip">${escapeHtml(LABELS[key])}</span>`).join('');
   }
   function escapeHtml(value) {
@@ -170,6 +216,18 @@
     const url = normaliseUrl(ui.url.value);
     const platform = url ? platformOf(url) : 'other';
     ui.detected.textContent = url && platform !== 'other' ? `Terdeteksi: ${LABELS[platform]}` : '';
+    if (platform !== 'other' && platform !== state.lastDetectedPlatform) {
+      state.lastDetectedPlatform = platform;
+      if (!state.busy && !state.media) {
+        const saved = readPlatformPrefs()[platform];
+        if (saved && (saved.mode === 'audio' || saved.mode === 'video') && saved.mode !== state.mode && typeof setMode === 'function') {
+          setMode(saved.mode);
+        }
+        if (saved && saved.quality) state.selectedQuality = String(saved.quality);
+      }
+    } else if (platform === 'other') {
+      state.lastDetectedPlatform = '';
+    }
     if (platform === 'youtube') warmUp('youtube');
   }
   function timeoutSignal(ms) { return AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined; }
@@ -464,7 +522,7 @@
     return safeDirectUrl(candidate);
   }
   // ---- v3.8: buka aplikasi platform & unduhan lewat browser ---------------------
-  const PLATFORM_NAMES = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', twitter: 'X', reddit: 'Reddit', vimeo: 'Vimeo', pinterest: 'Pinterest', soundcloud: 'SoundCloud', spotify: 'Spotify', applemusic: 'Apple Music', telegram: 'Telegram', threads: 'Threads', snapchat: 'Snapchat', dailymotion: 'Dailymotion', linkedin: 'LinkedIn' };
+  const PLATFORM_NAMES = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', twitter: 'X', reddit: 'Reddit', vimeo: 'Vimeo', pinterest: 'Pinterest', soundcloud: 'SoundCloud', spotify: 'Spotify', applemusic: 'Apple Music', telegram: 'Telegram', threads: 'Threads', snapchat: 'Snapchat', dailymotion: 'Dailymotion', linkedin: 'LinkedIn', twitch: 'Twitch', bluesky: 'Bluesky', bilibili: 'Bilibili', streamable: 'Streamable' };
   // Tautan postingan asli yang dirapikan agar iOS/Android membukanya di aplikasi (universal link).
   function appOpenUrl(media) {
     const raw = String(media?.url || '').trim();
