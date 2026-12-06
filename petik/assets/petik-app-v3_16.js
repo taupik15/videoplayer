@@ -682,7 +682,7 @@
       ui.imagePreview.removeAttribute('src');
     }
     ui.previewToggle.hidden = !canPreview;
-    ui.previewToggle.textContent = state.previewOpen ? 'Hide Preview' : 'Show Preview';
+    ui.previewToggle.textContent = state.previewOpen ? 'Sembunyikan pratinjau' : 'Tampilkan pratinjau';
     ui.previewToggle.setAttribute('aria-expanded', String(state.previewOpen));
 
     const thumbnail = safeDirectUrl(data.thumbnail || singleItem?.thumbnail || (singleType === 'photo' ? singleDirect : ''));
@@ -889,7 +889,7 @@
       ui.preview.hidden = true;
       ui.previewPanel.hidden = true;
       ui.previewToggle.hidden = true;
-      ui.previewToggle.textContent = 'Show Preview';
+      ui.previewToggle.textContent = 'Tampilkan pratinjau';
       ui.previewToggle.setAttribute('aria-expanded', 'false');
       ui.directLink.hidden = true;
       ui.directLink.removeAttribute('href');
@@ -1368,6 +1368,29 @@
       }
     }
   }
+  function filterSelectByAllowed(selectEl, allowedValues, maxNumeric) {
+    if (!selectEl) return;
+    const allowSet = Array.isArray(allowedValues) && allowedValues.length
+      ? new Set(allowedValues.map((v) => String(v).toLowerCase()))
+      : null;
+    let firstValid = null;
+    Array.from(selectEl.options || []).forEach((opt) => {
+      const val = String(opt.value || '').toLowerCase();
+      let ok = true;
+      if (allowSet && !allowSet.has(val)) ok = false;
+      if (ok && Number.isFinite(maxNumeric) && maxNumeric > 0 && /^\d+$/.test(val)) {
+        if (Number(val) > maxNumeric) ok = false;
+      }
+      opt.hidden = !ok;
+      opt.disabled = !ok;
+      if (ok && firstValid === null) firstValid = opt.value;
+    });
+    const curOpt = selectEl.options[selectEl.selectedIndex];
+    if ((!curOpt || curOpt.disabled) && firstValid !== null) {
+      selectEl.value = firstValid;
+    }
+  }
+
   function openGallerySettings() {
     const selected = galleryMediaItems().filter((item) => state.selectedMedia.has(Number(item.id)));
     if (!selected.length) { setStatus('Pilih minimal satu media.', 'error'); return; }
@@ -1378,6 +1401,25 @@
       return;
     }
     const types = new Set(eligible.map(typeOf));
+    const srvOpts = state.media?.data?.mediaOutputOptions || null;
+    const videoHeights = eligible
+      .filter((it) => typeOf(it) === 'video')
+      .map((it) => Number(it.height || it.maxHeight || 0))
+      .filter((h) => Number.isFinite(h) && h > 0);
+    const maxVideoHeight = videoHeights.length ? Math.max(...videoHeights) : 0;
+    const photoSides = eligible
+      .filter((it) => typeOf(it) === 'photo')
+      .map((it) => Math.max(Number(it.width || 0), Number(it.height || 0)))
+      .filter((s) => Number.isFinite(s) && s > 0);
+    const maxPhotoSide = photoSides.length ? Math.max(...photoSides) : 0;
+
+    filterSelectByAllowed(ui.galleryPhotoFormat, srvOpts?.photoFormats, 0);
+    filterSelectByAllowed(ui.galleryPhotoResolution, srvOpts?.photoMaxSidePixels, maxPhotoSide);
+    filterSelectByAllowed(ui.galleryVideoFormat, srvOpts?.videoFormats, 0);
+    filterSelectByAllowed(ui.galleryVideoQuality, srvOpts?.videoMaxHeight, maxVideoHeight);
+    filterSelectByAllowed(ui.galleryAudioFormat, srvOpts?.audioFormats, 0);
+    filterSelectByAllowed(ui.galleryAudioQuality, srvOpts?.audioBitrateKbps, 0);
+
     ui.photoSettings.hidden = state.mode !== 'video' || !types.has('photo');
     ui.videoSettings.hidden = state.mode !== 'video' || !types.has('video');
     ui.audioSettings.hidden = state.mode !== 'audio' || !(types.has('video') || types.has('audio'));
