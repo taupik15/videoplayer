@@ -175,7 +175,20 @@
   // Render Free tidur setelah ~15 menit tanpa pemakaian. Anggap sebuah server perlu bangun
   // kalau belum pernah terbukti hidup atau sudah lebih dari 10 menit sejak terakhir.
   const apiReady = {};
-  function markReady(base) { if (base) apiReady[base] = Date.now(); }
+  const apiHealthData = {};
+  function markReady(base, healthData) {
+    if (!base) return;
+    apiReady[base] = Date.now();
+    if (healthData && typeof healthData === 'object') apiHealthData[base] = healthData;
+  }
+  function activeServerCapabilities() {
+    const base = apiBase(state.media?.base || state.lastApiUsed || petikApi(state.media?.platform || 'social'));
+    const health = (base && apiHealthData[base]) || null;
+    const opts = state.media?.data?.mediaOutputOptions || health?.mediaOutputOptions || null;
+    const ffmpegKnown = typeof health?.ffmpegAvailable === 'boolean';
+    const ffmpegAvailable = ffmpegKnown ? health.ffmpegAvailable : true;
+    return { opts, ffmpegKnown, ffmpegAvailable };
+  }
   function mayBeAsleep(base) { return !apiReady[base] || Date.now() - apiReady[base] > 10 * 60 * 1000; }
   const warmPromises = {};
   // Server YouTube hanya dibangunkan saat tautan YouTube ditempel, supaya jam Render Free tidak terbuang.
@@ -186,7 +199,7 @@
     warmPromises[base] = fetch(`${base}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(100000) })
       .then(async (response) => {
         const data = await parseJson(response);
-        if (response.ok && data?.status === 'healthy') markReady(base);
+        if (response.ok && data?.status === 'healthy') markReady(base, data);
       })
       .catch(() => { /* diam saja; Ambil tetap mencoba API berikutnya */ })
       .finally(() => { delete warmPromises[base]; });
@@ -414,6 +427,9 @@
     if (Array.isArray(data.mediaItems)) return data.mediaItems;
     return Array.isArray(data.photoItems) ? data.photoItems.map((item) => ({ ...item, type: 'photo', kind: 'image' })) : [];
   }
+  function mediaItemId(item, index) {
+    return Number(item?.id) || index + 1;
+  }
   function renderGallery() {
     const items = galleryMediaItems();
     if (items.length <= 1) {
@@ -426,16 +442,16 @@
     const photos = items.filter((item) => typeOf(item) === 'photo').length;
     const videos = items.filter((item) => typeOf(item) === 'video').length;
     const audios = items.filter((item) => typeOf(item) === 'audio').length;
-    const selectedCount = items.filter((item) => state.selectedMedia.has(Number(item.id))).length;
+    const selectedCount = items.filter((item, index) => state.selectedMedia.has(mediaItemId(item, index))).length;
     const limit = state.media.data.mediaLimit || state.media.data.galleryLimit || 20;
     ui.galleryInfo.textContent = `${items.length} media ditemukan · ${photos} foto · ${videos} video · ${audios} audio. Maksimal ${limit} media per proses.`;
     ui.galleryCount.textContent = `${selectedCount} dari ${items.length} dipilih`;
-    const actionableCount = items.filter((item) => {
+    const actionableCount = items.filter((item, index) => {
       const type = typeOf(item);
-      return state.selectedMedia.has(Number(item.id)) && (state.mode === 'audio' ? ['video', 'audio'].includes(type) : ['photo', 'video'].includes(type));
+      return state.selectedMedia.has(mediaItemId(item, index)) && (state.mode === 'audio' ? ['video', 'audio'].includes(type) : ['photo', 'video'].includes(type));
     }).length;
     ui.galleryGrid.innerHTML = items.map((item, index) => {
-      const id = Number(item.id) || index + 1;
+      const id = mediaItemId(item, index);
       const type = typeOf(item);
       const isVideo = type === 'video';
       const isAudio = type === 'audio';
@@ -1098,21 +1114,28 @@
     const canConvert = state.media.kind === 'native';
     ui.formatLabel.hidden = !canConvert;
     ui.formatSelect.hidden = !canConvert;
+    const caps = activeServerCapabilities();
     if (state.mode === 'audio') {
       ui.saveDialogTitle.textContent = 'Simpan audio';
       ui.qualityLabel.textContent = 'Kualitas / bitrate audio';
       ui.formatLabel.textContent = 'Format audio';
       ui.formatSelect.innerHTML = '<option value="original">Format asli</option><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="wav">WAV</option><option value="flac">FLAC</option>';
       ui.formatSelect.value = state.audioFormat || 'original';
+      if (canConvert) filterSelectByAllowed(ui.formatSelect, caps.ffmpegAvailable ? caps.opts?.audioFormats : ['original'], 0);
       if (state.media.kind === 'piped') ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan bitrate tidak dikonversi oleh Petik.';
-      else ui.qualityHelp.textContent = 'Format asli mempertahankan sumber. Target kbps diterapkan saat konversi; WAV/FLAC tidak memakai batas bitrate lossy. Konversi tidak menambah detail dari sumber.';
+      else ui.qualityHelp.textContent = !caps.ffmpegAvailable
+        ? 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.'
+        : 'Format asli mempertahankan sumber. Target kbps diterapkan saat konversi; WAV/FLAC tidak memakai batas bitrate lossy. Konversi tidak menambah detail dari sumber.';
     } else {
       ui.saveDialogTitle.textContent = 'Simpan video';
       ui.qualityLabel.textContent = 'Resolusi maksimum';
       ui.formatLabel.textContent = 'Format video';
       ui.formatSelect.innerHTML = '<option value="original">Format asli</option><option value="mp4">MP4</option>';
       ui.formatSelect.value = state.videoFormat || 'original';
-      if (state.media.kind === 'native') ui.qualityHelp.textContent = 'Tertinggi memilih resolusi terbaik yang tersedia. Pilihan angka membatasi tinggi tanpa upscale; pembatasan resolusi dapat mengubah kontainer menjadi MP4.';
+      if (canConvert) filterSelectByAllowed(ui.formatSelect, caps.ffmpegAvailable ? caps.opts?.videoFormats : ['original'], 0);
+      if (state.media.kind === 'native') ui.qualityHelp.textContent = !caps.ffmpegAvailable
+        ? 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.'
+        : 'Tertinggi memilih resolusi terbaik yang tersedia. Pilihan angka membatasi tinggi tanpa upscale; pembatasan resolusi dapat mengubah kontainer menjadi MP4.';
       else ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan resolusi tidak dikonversi oleh Petik.';
     }
     ui.confirmSave.disabled = false;
@@ -1376,8 +1399,9 @@
     let firstValid = null;
     Array.from(selectEl.options || []).forEach((opt) => {
       const val = String(opt.value || '').toLowerCase();
+      const isSafeDefault = val === 'original' || val === 'max' || val === 'best';
       let ok = true;
-      if (allowSet && !allowSet.has(val)) ok = false;
+      if (allowSet && !allowSet.has(val) && !isSafeDefault) ok = false;
       if (ok && Number.isFinite(maxNumeric) && maxNumeric > 0 && /^\d+$/.test(val)) {
         if (Number(val) > maxNumeric) ok = false;
       }
@@ -1392,7 +1416,7 @@
   }
 
   function openGallerySettings() {
-    const selected = galleryMediaItems().filter((item) => state.selectedMedia.has(Number(item.id)));
+    const selected = galleryMediaItems().filter((item, index) => state.selectedMedia.has(mediaItemId(item, index)));
     if (!selected.length) { setStatus('Pilih minimal satu media.', 'error'); return; }
     const typeOf = (item) => item.type || (item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'audio' : 'photo');
     const eligible = selected.filter((item) => state.mode === 'audio' ? ['video', 'audio'].includes(typeOf(item)) : ['photo', 'video'].includes(typeOf(item)));
@@ -1401,7 +1425,8 @@
       return;
     }
     const types = new Set(eligible.map(typeOf));
-    const srvOpts = state.media?.data?.mediaOutputOptions || null;
+    const caps = activeServerCapabilities();
+    const srvOpts = caps.opts;
     const videoHeights = eligible
       .filter((it) => typeOf(it) === 'video')
       .map((it) => Number(it.height || it.maxHeight || 0))
@@ -1413,12 +1438,12 @@
       .filter((s) => Number.isFinite(s) && s > 0);
     const maxPhotoSide = photoSides.length ? Math.max(...photoSides) : 0;
 
-    filterSelectByAllowed(ui.galleryPhotoFormat, srvOpts?.photoFormats, 0);
-    filterSelectByAllowed(ui.galleryPhotoResolution, srvOpts?.photoMaxSidePixels, maxPhotoSide);
-    filterSelectByAllowed(ui.galleryVideoFormat, srvOpts?.videoFormats, 0);
-    filterSelectByAllowed(ui.galleryVideoQuality, srvOpts?.videoMaxHeight, maxVideoHeight);
-    filterSelectByAllowed(ui.galleryAudioFormat, srvOpts?.audioFormats, 0);
-    filterSelectByAllowed(ui.galleryAudioQuality, srvOpts?.audioBitrateKbps, 0);
+    filterSelectByAllowed(ui.galleryPhotoFormat, caps.ffmpegAvailable ? srvOpts?.photoFormats : ['original'], 0);
+    filterSelectByAllowed(ui.galleryPhotoResolution, caps.ffmpegAvailable ? srvOpts?.photoMaxSidePixels : ['max'], maxPhotoSide);
+    filterSelectByAllowed(ui.galleryVideoFormat, caps.ffmpegAvailable ? srvOpts?.videoFormats : ['original'], 0);
+    filterSelectByAllowed(ui.galleryVideoQuality, caps.ffmpegAvailable ? srvOpts?.videoMaxHeight : ['max'], maxVideoHeight);
+    filterSelectByAllowed(ui.galleryAudioFormat, caps.ffmpegAvailable ? srvOpts?.audioFormats : ['original'], 0);
+    filterSelectByAllowed(ui.galleryAudioQuality, caps.ffmpegAvailable ? srvOpts?.audioBitrateKbps : ['best'], 0);
 
     ui.photoSettings.hidden = state.mode !== 'video' || !types.has('photo');
     ui.videoSettings.hidden = state.mode !== 'video' || !types.has('video');
@@ -1612,7 +1637,7 @@
     renderGallery();
   });
   ui.galleryAll.addEventListener('click', () => {
-    state.selectedMedia = new Set(galleryMediaItems().map((item, index) => Number(item.id) || index + 1));
+    state.selectedMedia = new Set(galleryMediaItems().map((item, index) => mediaItemId(item, index)));
     renderGallery();
   });
   ui.galleryNone.addEventListener('click', () => { state.selectedMedia.clear(); renderGallery(); });
@@ -1623,7 +1648,7 @@
       const response = await fetch(`${base}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(15000) });
       const data = await parseJson(response);
       if (response.ok && data?.status === 'healthy') {
-        markReady(base);
+        markReady(base, data);
         const limits = data.downloadLimits || {};
         const limitText = Number.isFinite(Number(limits.maxFileMB)) && Number.isFinite(Number(limits.maxDurationMinutes))
           ? ` · maks ${Math.round(Number(limits.maxFileMB))} MB / ${Math.round(Number(limits.maxDurationMinutes))} menit` : '';
