@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1075"></script>
+<script src="theme.js?v=1076"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.24.1 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.24.2 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1075";
+var ASSET_V = "1076";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -645,9 +645,12 @@ button.btn-stop-live:hover:not(:disabled){background:rgba(162,50,43,.18)}
   .preset-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
   .preset-actions button{padding:8px 5px;font-size:.78rem}
 }
-@media(max-width:380px){
-  .app-nav a.nav-tab,button.nav-tab{flex-direction:column;gap:2px;padding:5px 2px;font-size:.71rem;min-height:44px}
+@media(max-width:440px){
+  .app-nav a.nav-tab,button.nav-tab{flex-direction:column;gap:2px;padding:6px 2px;font-size:.72rem;min-height:46px}
   .app-nav a.nav-tab.is-active::after,button.nav-tab.is-active::after{bottom:2px;height:2px}
+  .nav-tab svg{width:16px;height:16px}
+}
+@media(max-width:380px){
   .preset-actions{grid-template-columns:1fr 1fr}
   .preset-actions button:first-child{grid-column:1 / -1}
 }
@@ -1177,7 +1180,7 @@ pre.diag{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywh
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.24.1</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.24.2</p>
 Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -1220,7 +1223,7 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <h3>Model</h3>
 <p>Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Semua berjalan lokal di perangkat lewat ONNX Runtime Web (WebGPU atau WASM).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.24.1.</p>
+<p id="guideVersion">VideoPlayer versi 10.24.2.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1410,16 +1413,16 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1075"></script>
-<script src="mp4mux.js?v=1075"></script>
-<script src="zip.js?v=1075"></script>
-<script src="vp9webm.js?v=1075"></script>
-<script src="petik.js?v=1075"></script>
-<script src="mobile.js?v=1075"></script>
-<script src="convenience.js?v=1075"></script>
-<script src="pipeline.js?v=1075"></script>
-<script src="dsp-pool.js?v=1075"></script>
-<script src="firstproc.js?v=1075"></script>
+<script src="exporter.js?v=1076"></script>
+<script src="mp4mux.js?v=1076"></script>
+<script src="zip.js?v=1076"></script>
+<script src="vp9webm.js?v=1076"></script>
+<script src="petik.js?v=1076"></script>
+<script src="mobile.js?v=1076"></script>
+<script src="convenience.js?v=1076"></script>
+<script src="pipeline.js?v=1076"></script>
+<script src="dsp-pool.js?v=1076"></script>
+<script src="firstproc.js?v=1076"></script>
 
 <script>
 (function () {
@@ -3323,7 +3326,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.24.1 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.24.2 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
@@ -3361,7 +3364,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.24.1",
+        version: "10.24.2",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
