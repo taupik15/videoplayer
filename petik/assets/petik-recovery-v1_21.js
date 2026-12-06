@@ -123,9 +123,14 @@
       const data = await response.json().catch(() => null);
       if (!response.ok || !data || data.status !== 'restarting') {
         const code = data?.error?.code || '';
+        const msg = errorMessage(data, response.status);
+        if (auto && (response.status === 403 || response.status === 503 || /token administrasi|restart.*dinonaktifkan/i.test(msg))) {
+          hide();
+          return false;
+        }
         let extra = '';
         if (code === 'restart.not_needed') extra = '\nUntuk restart manual, isi "Kode akses admin" di Pengaturan.';
-        say(errorMessage(data, response.status) + extra);
+        say(msg + extra);
         return false;
       }
       say('Server YouTube sedang restart dan mengambil koneksi baru. Biasanya 1–2 menit. Jangan tutup halaman ini...');
