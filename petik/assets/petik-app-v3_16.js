@@ -1076,11 +1076,18 @@
   }
   function activeQualityOptions() {
     if (state.mode === 'audio' && state.media?.kind === 'native') {
-      return [
+      const caps = activeServerCapabilities();
+      const baseOptions = [
         { id: 'best', label: 'Tertinggi / tanpa pembatasan bitrate' },
         { id: '320', label: 'Target 320 kbps' }, { id: '256', label: 'Target 256 kbps' },
         { id: '192', label: 'Target 192 kbps' }, { id: '128', label: 'Target 128 kbps' }
       ];
+      if (!caps.ffmpegAvailable) return [baseOptions[0]];
+      const allowed = Array.isArray(caps.opts?.audioBitrateKbps) && caps.opts.audioBitrateKbps.length
+        ? new Set(caps.opts.audioBitrateKbps.map((v) => String(v).toLowerCase()))
+        : null;
+      if (!allowed) return baseOptions;
+      return baseOptions.filter((opt) => opt.id === 'best' || allowed.has(opt.id));
     }
     return qualityOptions();
   }
@@ -1115,6 +1122,7 @@
     ui.formatLabel.hidden = !canConvert;
     ui.formatSelect.hidden = !canConvert;
     const caps = activeServerCapabilities();
+    const unverifiedNote = !caps.ffmpegKnown ? ' (Status FFmpeg server belum terverifikasi; Format asli selalu didukung.)' : '';
     if (state.mode === 'audio') {
       ui.saveDialogTitle.textContent = 'Simpan audio';
       ui.qualityLabel.textContent = 'Kualitas / bitrate audio';
@@ -1125,7 +1133,7 @@
       if (state.media.kind === 'piped') ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan bitrate tidak dikonversi oleh Petik.';
       else ui.qualityHelp.textContent = !caps.ffmpegAvailable
         ? 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.'
-        : 'Format asli mempertahankan sumber. Target kbps diterapkan saat konversi; WAV/FLAC tidak memakai batas bitrate lossy. Konversi tidak menambah detail dari sumber.';
+        : 'Format asli mempertahankan sumber. Target kbps diterapkan saat konversi; WAV/FLAC tidak memakai batas bitrate lossy. Konversi tidak menambah detail dari sumber.' + unverifiedNote;
     } else {
       ui.saveDialogTitle.textContent = 'Simpan video';
       ui.qualityLabel.textContent = 'Resolusi maksimum';
@@ -1135,7 +1143,7 @@
       if (canConvert) filterSelectByAllowed(ui.formatSelect, caps.ffmpegAvailable ? caps.opts?.videoFormats : ['original'], 0);
       if (state.media.kind === 'native') ui.qualityHelp.textContent = !caps.ffmpegAvailable
         ? 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.'
-        : 'Tertinggi memilih resolusi terbaik yang tersedia. Pilihan angka membatasi tinggi tanpa upscale; pembatasan resolusi dapat mengubah kontainer menjadi MP4.';
+        : 'Tertinggi memilih resolusi terbaik yang tersedia. Pilihan angka membatasi tinggi tanpa upscale; pembatasan resolusi dapat mengubah kontainer menjadi MP4.' + unverifiedNote;
       else ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan resolusi tidak dikonversi oleh Petik.';
     }
     ui.confirmSave.disabled = false;
