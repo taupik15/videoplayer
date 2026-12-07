@@ -176,6 +176,7 @@
   // kalau belum pernah terbukti hidup atau sudah lebih dari 10 menit sejak terakhir.
   const apiReady = {};
   const apiHealthData = {};
+  const healthFetchPromises = {};
   function markReady(base, healthData) {
     if (!base) return;
     apiReady[base] = Date.now();
@@ -185,9 +186,33 @@
     const base = apiBase(state.media?.base || state.lastApiUsed || petikApi(state.media?.platform || 'social'));
     const health = (base && apiHealthData[base]) || null;
     const opts = state.media?.data?.mediaOutputOptions || health?.mediaOutputOptions || null;
-    const ffmpegKnown = typeof health?.ffmpegAvailable === 'boolean';
-    const ffmpegAvailable = ffmpegKnown ? health.ffmpegAvailable : true;
-    return { opts, ffmpegKnown, ffmpegAvailable };
+    const ffmpegStatus = typeof health?.ffmpegAvailable === 'boolean'
+      ? (health.ffmpegAvailable ? 'available' : 'unavailable')
+      : 'unknown';
+    const ffmpegKnown = ffmpegStatus !== 'unknown';
+    const ffmpegAvailable = ffmpegStatus === 'available';
+    return { base, opts, ffmpegStatus, ffmpegKnown, ffmpegAvailable };
+  }
+  function ensureServerCapabilities(base, onUpdated) {
+    const clean = apiBase(base);
+    if (!clean || apiHealthData[clean]) return Promise.resolve(apiHealthData[clean] || null);
+    if (!healthFetchPromises[clean]) {
+      healthFetchPromises[clean] = fetch(`${clean}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(8000) })
+        .then(async (response) => {
+          const data = await parseJson(response);
+          if (response.ok && data?.status === 'healthy') {
+            markReady(clean, data);
+            return data;
+          }
+          return null;
+        })
+        .catch(() => null)
+        .finally(() => { delete healthFetchPromises[clean]; });
+    }
+    return healthFetchPromises[clean].then((data) => {
+      if (data && typeof onUpdated === 'function') onUpdated(data);
+      return data;
+    });
   }
   function mayBeAsleep(base) { return !apiReady[base] || Date.now() - apiReady[base] > 10 * 60 * 1000; }
   const warmPromises = {};
@@ -195,7 +220,7 @@
   function warmUp(platform = 'social') {
     const base = apiBase(petikApi(platform));
     if (warmPromises[base]) return warmPromises[base];
-    if (!mayBeAsleep(base)) return Promise.resolve();
+    if (!mayBeAsleep(base) && apiHealthData[base]) return Promise.resolve();
     warmPromises[base] = fetch(`${base}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(100000) })
       .then(async (response) => {
         const data = await parseJson(response);
@@ -1122,7 +1147,12 @@
     ui.formatLabel.hidden = !canConvert;
     ui.formatSelect.hidden = !canConvert;
     const caps = activeServerCapabilities();
-    const unverifiedNote = !caps.ffmpegKnown ? ' (Status FFmpeg server belum terverifikasi; Format asli selalu didukung.)' : '';
+    const pendingVerify = caps.ffmpegStatus === 'unknown';
+    if (canConvert && pendingVerify && caps.base) {
+      ensureServerCapabilities(caps.base, () => {
+        if (ui.saveDialog.open) openSaveDialog();
+      });
+    }
     if (state.mode === 'audio') {
       ui.saveDialogTitle.textContent = 'Simpan audio';
       ui.qualityLabel.textContent = 'Kualitas / bitrate audio';
@@ -1131,9 +1161,9 @@
       ui.formatSelect.value = state.audioFormat || 'original';
       if (canConvert) filterSelectByAllowed(ui.formatSelect, caps.ffmpegAvailable ? caps.opts?.audioFormats : ['original'], 0);
       if (state.media.kind === 'piped') ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan bitrate tidak dikonversi oleh Petik.';
-      else ui.qualityHelp.textContent = !caps.ffmpegAvailable
-        ? 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.'
-        : 'Format asli mempertahankan sumber. Target kbps diterapkan saat konversi; WAV/FLAC tidak memakai batas bitrate lossy. Konversi tidak menambah detail dari sumber.' + unverifiedNote;
+      else if (caps.ffmpegStatus === 'unknown') ui.qualityHelp.textContent = 'Memeriksa kemampuan konversi server… Sementara ini hanya Format asli yang ditampilkan agar aman.';
+      else if (!caps.ffmpegAvailable) ui.qualityHelp.textContent = 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.';
+      else ui.qualityHelp.textContent = 'Format asli mempertahankan sumber. Target kbps diterapkan saat konversi; WAV/FLAC tidak memakai batas bitrate lossy. Konversi tidak menambah detail dari sumber.';
     } else {
       ui.saveDialogTitle.textContent = 'Simpan video';
       ui.qualityLabel.textContent = 'Resolusi maksimum';
@@ -1141,13 +1171,14 @@
       ui.formatSelect.innerHTML = '<option value="original">Format asli</option><option value="mp4">MP4</option>';
       ui.formatSelect.value = state.videoFormat || 'original';
       if (canConvert) filterSelectByAllowed(ui.formatSelect, caps.ffmpegAvailable ? caps.opts?.videoFormats : ['original'], 0);
-      if (state.media.kind === 'native') ui.qualityHelp.textContent = !caps.ffmpegAvailable
-        ? 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.'
-        : 'Tertinggi memilih resolusi terbaik yang tersedia. Pilihan angka membatasi tinggi tanpa upscale; pembatasan resolusi dapat mengubah kontainer menjadi MP4.' + unverifiedNote;
-      else ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan resolusi tidak dikonversi oleh Petik.';
+      if (state.media.kind === 'native') {
+        if (caps.ffmpegStatus === 'unknown') ui.qualityHelp.textContent = 'Memeriksa kemampuan konversi server… Sementara ini hanya Format asli yang ditampilkan agar aman.';
+        else if (!caps.ffmpegAvailable) ui.qualityHelp.textContent = 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.';
+        else ui.qualityHelp.textContent = 'Tertinggi memilih resolusi terbaik yang tersedia. Pilihan angka membatasi tinggi tanpa upscale; pembatasan resolusi dapat mengubah kontainer menjadi MP4.';
+      } else ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan resolusi tidak dikonversi oleh Petik.';
     }
     ui.confirmSave.disabled = false;
-    ui.saveDialog.showModal();
+    if (!ui.saveDialog.open) ui.saveDialog.showModal();
   }
   function truncateText(text, max) {
     const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
@@ -1434,6 +1465,11 @@
     }
     const types = new Set(eligible.map(typeOf));
     const caps = activeServerCapabilities();
+    if (caps.ffmpegStatus === 'unknown' && caps.base) {
+      ensureServerCapabilities(caps.base, () => {
+        if (ui.gallerySettingsDialog.open) openGallerySettings();
+      });
+    }
     const srvOpts = caps.opts;
     const videoHeights = eligible
       .filter((it) => typeOf(it) === 'video')
