@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3eb">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1084"></script>
+<script src="theme.js?v=1085"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v10.24.10 — Vocal Remover &amp; Petik Downloader</title>
+<title>VideoPlayer v10.24.11 — Vocal Remover &amp; Petik Downloader</title>
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1084";
+var ASSET_V = "1085";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -1191,7 +1191,7 @@ pre.diag{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywh
 </div>
 </details>
 <footer>
-<p class="sub" id="ver">VideoPlayer · versi 10.24.10</p>
+<p class="sub" id="ver">VideoPlayer · versi 10.24.11</p>
 Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Spleeter memakai model pembanding internal untuk membentuk mask vokal; tidak ada stem instrumental yang ditampilkan atau diekspor. ONNX Runtime Web 1.22.0 · WASM/WebGPU.
 </footer>
 </section>
@@ -1234,7 +1234,7 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 <h3>Model</h3>
 <p>Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). Semua berjalan lokal di perangkat lewat ONNX Runtime Web (WebGPU atau WASM).</p>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 10.24.10.</p>
+<p id="guideVersion">VideoPlayer versi 10.24.11.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -1424,16 +1424,16 @@ Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2
 </div>
 </div>
 </dialog>
-<script src="exporter.js?v=1084"></script>
-<script src="mp4mux.js?v=1084"></script>
-<script src="zip.js?v=1084"></script>
-<script src="vp9webm.js?v=1084"></script>
-<script src="petik.js?v=1084"></script>
-<script src="mobile.js?v=1084"></script>
-<script src="convenience.js?v=1084"></script>
-<script src="pipeline.js?v=1084"></script>
-<script src="dsp-pool.js?v=1084"></script>
-<script src="firstproc.js?v=1084"></script>
+<script src="exporter.js?v=1085"></script>
+<script src="mp4mux.js?v=1085"></script>
+<script src="zip.js?v=1085"></script>
+<script src="vp9webm.js?v=1085"></script>
+<script src="petik.js?v=1085"></script>
+<script src="mobile.js?v=1085"></script>
+<script src="convenience.js?v=1085"></script>
+<script src="pipeline.js?v=1085"></script>
+<script src="dsp-pool.js?v=1085"></script>
+<script src="firstproc.js?v=1085"></script>
 
 <script>
 (function () {
@@ -3357,7 +3357,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 10.24.10 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 10.24.11 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
@@ -3396,7 +3396,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "10.24.10",
+        version: "10.24.11",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -4837,7 +4837,7 @@ async function extractPetikAudio() {
       try {
         $("petikStatus").textContent = "Meminta audio saja melalui API Petik… video penuh tidak diunduh.";
         extracted = await PetikBridge.downloadAudio(linkInspection, {
-          format: "original", audioQuality: "best", maxBytes: 96 * 1024 * 1024, signal: linkController.signal,
+          format: "original", audioQuality: "best", maxBytes: 250 * 1024 * 1024, signal: linkController.signal,
           onProgress: function (p) {
             var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
             $("petikStatus").textContent = p.stage === "request" ? "Petik sedang menyiapkan audio saja…" : "Mengambil audio saja dari Petik… " + mb(p.loaded) + pct;
@@ -4864,7 +4864,7 @@ async function extractPetikAudio() {
             mode: "audio", audioFormat: "best", audioBitrate: "128", signal: linkController.signal
           });
           extracted = await PetikBridge.fetchCobaltMedia(task, {
-            mode: "audio", maxBytes: 96 * 1024 * 1024, signal: linkController.signal,
+            mode: "audio", maxBytes: 250 * 1024 * 1024, signal: linkController.signal,
             onProgress: function (p) {
               var pct = p.total > 0 ? " " + Math.round(p.loaded / p.total * 100) + "%" : "";
               $("petikStatus").textContent = "Mengambil audio saja dari Cobalt… " + mb(p.loaded) + pct;

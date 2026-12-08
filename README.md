@@ -1,13 +1,16 @@
-# VideoPlayer v10.24.10 — Vocal Remover + Petik Downloader
+# VideoPlayer v10.24.11 — Vocal Remover + Petik Downloader
 
-Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.8 under `petik/`. They remain separate pages, not an iframe and not merged application code.
+Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.9 under `petik/`. They remain separate pages, not an iframe and not merged application code.
 
-## Highlights (v10.24.10 · ASSET_V 1084)
+## Highlights (v10.24.11 · ASSET_V 1085)
 
+- **Long-Video Audio Extraction & Clearer Errors (`v10.24.11` / Petik `v3.17.9`)**:
+  - Raised Vocal Remover `Ekstrak Audio` safe browser limit from `96 MB` to `250 MB` (`index.html` & `petik.js`) to support 2–3 hour YouTube/web audio tracks smoothly.
+  - Preserved specific Cloudflare 403 messages from the API in Petik Downloader (`petik-app-v3_16.js`) instead of overwriting them with generic login errors.
+  - Companion backend (`Petik Universal API v1.33.8`) raises default YouTube limits to `1024 MB` (1 GB) video / `400 MB` audio / `1400 MB` temp quota, enables streaming FFmpeg `-c:a copy` audio extraction fallback for YouTube, and stops retrying immediately on file-size limit errors.
+  - Synced `petik/VERSION.txt` to `v3.17.9 (API companion v1.33.8)`.
 - **Improved Generic Web & Embedded Video Preview in Petik (`v10.24.10` / Petik `v3.17.8`)**:
-  - For `platform = "web"`, Petik Downloader now prefers Petik's Referer-aware `/api/preview` proxy before direct CDN URLs (so hotlink-protected embedded video streams preview cleanly), supports Safari native HLS (`previewHlsUrl`) previews, and skips unnecessary Cobalt preview probes.
-  - Companion backend (`Petik Universal API v1.33.7`) adds `curl_cffi` Chrome TLS fetching, depth-2 embedded `<iframe>` resolution (with `yt-dlp` delegation & Base64 embeds), JS player / Blogger `VIDEO_CONFIG` / pure-Python `p,a,c,k,e,d` scanning, direct mirror fallback, and full `/api/download` fallback wiring.
-  - Synced `petik/VERSION.txt` to `v3.17.8 (API companion v1.33.7)`.
+  - For `platform = "web"`, Petik Downloader prefers Petik's Referer-aware `/api/preview` proxy before direct CDN URLs, supports Safari native HLS (`previewHlsUrl`) previews, and skips unnecessary Cobalt preview probes.
 - **Generic Web URL Support in Petik Downloader (`v10.24.9` / Petik `v3.17.7`)**:
   - Petik Downloader (`petik/`) accepts public non-DRM web URLs outside the built-in 20-platform list via `platform = "web"` routed directly to `Petik Universal API`.
 - **3-State FFmpeg Capability Gate & Preview Audio Safety (`v10.24.8`)**:
@@ -23,8 +26,8 @@ Static browser application for GitHub Pages (no Node.js, no build step). It prov
 
 ```text
 videoplayer/
-  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1084)
-  VERSION.txt                # VideoPlayer 10.24.10
+  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1085)
+  VERSION.txt                # VideoPlayer 10.24.11
   coi-serviceworker.js       # COEP/COOP + offline cache incl. lib/lame.min.js (excludes /petik/)
   worker.js / dsp.js / dsp-worker.js / dsp-pool.js / pipeline.js / spleeter-stages.js
   exporter.js / encoder.js / mp4mux.js / vp9webm.js / zip.js
@@ -34,7 +37,7 @@ videoplayer/
   models/                    # Local FP16 ONNX models (UVR 9482, UVR 9703, Kim Vocal 2)
   ort/                       # Local ONNX Runtime Web WASM & WebGPU bundles
   icons/                     # VideoPlayer PWA icons
-  petik/                     # Standalone Petik Website (v3.17.8)
+  petik/                     # Standalone Petik Website (v3.17.9)
     VERSION.txt
     index.html
     favicon.svg
@@ -62,4 +65,4 @@ videoplayer/
 
 1. Extract the release ZIP (Full or Patch).
 2. Upload the contents into the root of `taupik15/videoplayer` (keeping `lib/`, `petik/`, `models/`, and `ort/` at the repo root).
-3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1084` activates cleanly.
+3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1085` activates cleanly.

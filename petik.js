@@ -509,7 +509,7 @@
     var signal = options.signal;
     var maxMB = Number(inspection.api.health.maxFileMB || (inspection.api.health.downloadLimits && inspection.api.health.downloadLimits.maxFileMB) || 0);
     var apiMaxBytes = maxMB > 0 ? maxMB * 1024 * 1024 : 0;
-    var requestedMax = options.maxBytes > 0 ? options.maxBytes : (mode === "audio" ? 96 : 0) * 1024 * 1024;
+    var requestedMax = options.maxBytes > 0 ? options.maxBytes : (mode === "audio" ? 250 : 0) * 1024 * 1024;
     var maxBytes = requestedMax && apiMaxBytes ? Math.min(requestedMax, apiMaxBytes) : (requestedMax || apiMaxBytes);
     var timeout = timeoutController(signal, options.timeoutMs || (mode === "audio" ? 3 : 20) * 60 * 1000);
     var sink = null, chunks = [], loaded = 0, closed = false;
@@ -825,7 +825,7 @@
     var safe = safePreviewMediaUrl(task.url, task.base || "https://cobalt.invalid");
     if (!safe) throw new Error("URL media Cobalt tidak aman.");
     var mode = (options.mode === "video" || task.mode === "video" || task.mode === "auto") ? "video" : "audio";
-    var maxBytes = options.maxBytes > 0 ? options.maxBytes : (mode === "video" ? 180 : 96) * 1024 * 1024;
+    var maxBytes = options.maxBytes > 0 ? options.maxBytes : (mode === "video" ? 180 : 250) * 1024 * 1024;
     var timeout = timeoutController(options.signal || null, options.timeoutMs || 20 * 60 * 1000);
     try {
       var response = await fetch(safe, {
@@ -881,7 +881,7 @@
     options = options || {};
     var safe = safePreviewMediaUrl(url, "https://petik.local");
     if (!safe) throw new Error("URL preview tidak aman.");
-    var maxBytes = options.maxBytes > 0 ? options.maxBytes : 96 * 1024 * 1024;
+    var maxBytes = options.maxBytes > 0 ? options.maxBytes : 250 * 1024 * 1024;
     var parent = options.signal || null;
     var timeout = timeoutController(parent, options.timeoutMs || 120000);
     try {
