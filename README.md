@@ -1,15 +1,15 @@
-# VideoPlayer v10.24.8 — Vocal Remover + Petik Downloader
+# VideoPlayer v10.24.9 — Vocal Remover + Petik Downloader
 
-Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.6 under `petik/`. They remain separate pages, not an iframe and not merged application code.
+Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.7 under `petik/`. They remain separate pages, not an iframe and not merged application code.
 
-## Highlights (v10.24.8 · ASSET_V 1082)
+## Highlights (v10.24.9 · ASSET_V 1083)
 
-- **3-State FFmpeg Capability Gate & Auto-Health Refresh (`v10.24.8` / Petik `v3.17.6`)**:
-  - Distinguished server FFmpeg capability into `'available'`, `'unavailable'`, and `'unknown'`. When `'unknown'`, Petik safely restricts format/bitrate pickers to `Format asli` / `Tertinggi` while automatically fetching `/health` in the background and refreshing the open dialog as soon as capabilities are verified.
-  - Added explicit per-item resolution cap note when Gallery selection contains mixed resolutions.
-- **Preview Audio Safety & Efficiency (`v10.24.8`)**:
-  - Fixed potential dual-audio playback when `Unduh Video` completes while the docked remote preview is playing (`returnRemotePreviewToTop(false)` now pauses `#petikPreviewVideo`).
-  - Skipped hidden `#remotePlaybackControls` DOM updates during `timeupdate`, and updated `#vinfo` copy to reflect native video preview docking.
+- **Generic Web URL Support in Petik Downloader (`v10.24.9` / Petik `v3.17.7`)**:
+  - Petik Downloader (`petik/`) now accepts public non-DRM web URLs outside the built-in 20-platform list (such as direct video hosts, Pixeldrain, or public web pages with embedded video) via `platform = "web"` routed directly to `Petik Universal API` (skipping Cobalt which does not support generic web pages).
+  - Synced `petik/VERSION.txt` to `v3.17.7 (API companion v1.33.6)`.
+- **3-State FFmpeg Capability Gate & Preview Audio Safety (`v10.24.8`)**:
+  - Distinguished server FFmpeg capability into `'available'`, `'unavailable'`, and `'unknown'`, restricting to safe options while auto-refreshing `/health`.
+  - Fixed potential dual-audio playback when `Unduh Video` completes while the docked remote preview is playing, and skipped hidden playback control updates.
 - **Petik Audio Bitrate Filtering, Batch CTA Fix & Smooth Vocal Preview Sync (`v10.24.5`–`v10.24.7`)**:
   - Single-audio bitrate filtering (`audioBitrateKbps`), visible `#batchFilesBtn` CTA observer, stutter-free iPhone/Safari vocal preview sync, native `<video controls>` docking, single-piece long video `Hasil Vokal` support, and unified segmented `Audio Asli | Hasil Vokal` buttons.
 - **Protected DSP, Spleeter, Worker, & WebGPU Engine (Unchanged)**:
@@ -20,8 +20,8 @@ Static browser application for GitHub Pages (no Node.js, no build step). It prov
 
 ```text
 videoplayer/
-  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1082)
-  VERSION.txt                # VideoPlayer 10.24.8
+  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1083)
+  VERSION.txt                # VideoPlayer 10.24.9
   coi-serviceworker.js       # COEP/COOP + offline cache incl. lib/lame.min.js (excludes /petik/)
   worker.js / dsp.js / dsp-worker.js / dsp-pool.js / pipeline.js / spleeter-stages.js
   exporter.js / encoder.js / mp4mux.js / vp9webm.js / zip.js
@@ -31,7 +31,7 @@ videoplayer/
   models/                    # Local FP16 ONNX models (UVR 9482, UVR 9703, Kim Vocal 2)
   ort/                       # Local ONNX Runtime Web WASM & WebGPU bundles
   icons/                     # VideoPlayer PWA icons
-  petik/                     # Standalone Petik Website (v3.17.6)
+  petik/                     # Standalone Petik Website (v3.17.7)
     VERSION.txt
     index.html
     favicon.svg
@@ -59,4 +59,4 @@ videoplayer/
 
 1. Extract the release ZIP (Full or Patch).
 2. Upload the contents into the root of `taupik15/videoplayer` (keeping `lib/`, `petik/`, `models/`, and `ort/` at the repo root).
-3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1082` activates cleanly.
+3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1083` activates cleanly.
