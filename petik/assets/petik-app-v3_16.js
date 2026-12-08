@@ -683,7 +683,14 @@
     ui.author.textContent = data.author ? `Oleh ${data.author}` : '';
 
     const singleDirect = singleItem ? safeDirectUrl(singleItem.directUrl || singleItem.url || '') : '';
-    const videoSource = media.previewFailed ? '' : safeDirectUrl(media.previewOverride || data.previewDirectUrl || data.previewUrl || media.previewUrl || (singleType === 'video' ? singleDirect : ''));
+    const canNativeHls = Boolean(ui.preview && typeof ui.preview.canPlayType === 'function' && (
+      ui.preview.canPlayType('application/vnd.apple.mpegurl') || ui.preview.canPlayType('application/x-mpegURL')
+    ));
+    const hlsPreview = canNativeHls ? safeDirectUrl(data.previewHlsUrl || '') : '';
+    const primaryVideoPreview = media.platform === 'web'
+      ? (data.previewUrl || data.previewDirectUrl || hlsPreview)
+      : (data.previewDirectUrl || data.previewUrl || hlsPreview);
+    const videoSource = media.previewFailed ? '' : safeDirectUrl(media.previewOverride || primaryVideoPreview || media.previewUrl || (singleType === 'video' ? singleDirect : ''));
     const imageSource = singleType === 'photo' ? singleDirect : '';
     const audioSource = singleType === 'audio' ? singleDirect : (!singleItem && state.mode === 'audio' ? safeDirectUrl(data.directUrls?.audio || '') : '');
     const embedSource = media.platform === 'spotify' ? safeSpotifyEmbedUrl(data.embedUrl || '') : '';
@@ -885,9 +892,18 @@
       renderMedia();
       return;
     }
+    if (media.platform === 'web' && media.data?.previewUrl && !media.proxyPreviewFailed) {
+      media.proxyPreviewFailed = true;
+      media.data.previewUrl = '';
+      if (media.data.previewDirectUrl || media.data.previewHlsUrl) {
+        media.previewFailed = false;
+        renderMedia();
+        return;
+      }
+    }
     media.previewFailed = true;
     renderMedia();
-    tryCobaltPreview(media);
+    if (media.platform !== 'web') tryCobaltPreview(media);
   });
   function switchMode(mode) {
     if (!['video', 'audio'].includes(mode)) return;
@@ -1047,7 +1063,7 @@
       state.apiIndex = found.index;
       state.lastApiUsed = found.base || 'Piped';
       renderMedia();
-      if (state.media.kind === 'native' && !state.media.data.previewUrl && (state.media.data.videoOptions || []).length) tryCobaltPreview(state.media);
+      if (state.media.kind === 'native' && state.media.platform !== 'web' && !state.media.data.previewUrl && !state.media.data.previewHlsUrl && (state.media.data.videoOptions || []).length) tryCobaltPreview(state.media);
       const hasVideo = found.kind === 'piped' ? found.streams.videos.length > 0 : (found.data?.videoOptions || []).length > 0;
       const hasAudio = found.kind === 'piped' ? found.streams.audios.length > 0 : (found.data?.audioOptions || []).length > 0;
       const galleryItems = found.data?.mediaItems || found.data?.photoItems || [];
