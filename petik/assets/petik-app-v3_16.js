@@ -11,13 +11,13 @@
     youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok',
     twitter: 'X', reddit: 'Reddit', vimeo: 'Vimeo', pinterest: 'Pinterest',
     soundcloud: 'SoundCloud', spotify: 'Spotify', applemusic: 'Apple Music', telegram: 'Telegram', threads: 'Threads', snapchat: 'Snapchat', dailymotion: 'Dailymotion', linkedin: 'LinkedIn',
-    twitch: 'Twitch', bluesky: 'Bluesky', bilibili: 'Bilibili', streamable: 'Streamable', other: 'Tautan'
+    twitch: 'Twitch', bluesky: 'Bluesky', bilibili: 'Bilibili', streamable: 'Streamable', web: 'Halaman Web', other: 'Tautan'
   };
   const SERVICE_MAP = {
     youtube: 'youtube', instagram: 'instagram', facebook: 'facebook', tiktok: 'tiktok',
     twitter: 'twitter', reddit: 'reddit', vimeo: 'vimeo', pinterest: 'pinterest',
     soundcloud: 'soundcloud', spotify: 'spotify', applemusic: 'applemusic', telegram: 'telegram', threads: 'threads', snapchat: 'snapchat', dailymotion: 'dailymotion', linkedin: 'linkedin',
-    twitch: 'twitch', bluesky: 'bluesky', bilibili: 'bilibili', streamable: 'streamable'
+    twitch: 'twitch', bluesky: 'bluesky', bilibili: 'bilibili', streamable: 'streamable', web: 'web'
   };
   const DEFAULT_QUALITY = [
     { id: 'max', label: 'Terbaik yang tersedia' }, { id: '1080', label: 'Maksimal 1080p' },
@@ -128,7 +128,8 @@
   }
   function platformOf(value) {
     try {
-      const host = new URL(value).hostname.toLowerCase().replace(/^www\./, '');
+      const parsed = new URL(value);
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
       const domain = (name) => host === name || host.endsWith(`.${name}`);
       if (host === 'youtu.be' || domain('youtube.com') || domain('youtube-nocookie.com')) return 'youtube';
       if (host === 'instagr.am' || domain('instagram.com')) return 'instagram';
@@ -150,6 +151,9 @@
       if (domain('bsky.app')) return 'bluesky';
       if (host === 'b23.tv' || domain('bilibili.com') || domain('bilibili.tv')) return 'bilibili';
       if (domain('streamable.com')) return 'streamable';
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && host && host.includes('.') && host !== 'localhost' && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) && !host.includes(':')) {
+        return 'web';
+      }
       return 'other';
     } catch { return 'other'; }
   }
@@ -169,7 +173,8 @@
     return parsed.toString();
   }
   function candidates(platform) {
-    const entries = [apiBase(safeStorageGet(STORAGE.api)), apiBase(petikApi(platform)), ...COBALT_APIS.map(apiBase)].filter(Boolean);
+    const cobaltList = platform === 'web' ? [] : COBALT_APIS.map(apiBase);
+    const entries = [apiBase(safeStorageGet(STORAGE.api)), apiBase(petikApi(platform)), ...cobaltList].filter(Boolean);
     return [...new Set(entries)];
   }
   // Render Free tidur setelah ~15 menit tanpa pemakaian. Anggap sebuah server perlu bangun
