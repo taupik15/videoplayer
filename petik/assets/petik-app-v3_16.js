@@ -1013,7 +1013,9 @@
         } else {
           const lower = lastInspectError.toLowerCase();
           let helpful = lastInspectError;
-          if (/private|login|sign in|403|401|not available|deleted/.test(lower)) {
+          if (/cloudflare/.test(lower)) {
+            helpful = lastInspectError;
+          } else if (/private|login|sign in|403|401|not available|deleted/.test(lower)) {
             helpful = 'Konten tidak bisa diakses sebagai postingan publik tanpa login, atau platform sedang membatasi server Petik.';
           } else if (/429|rate limit|too many requests/.test(lower)) {
             helpful = 'Platform sedang membatasi permintaan. Tunggu sebentar, lalu coba lagi.';
