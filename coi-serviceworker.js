@@ -28,7 +28,8 @@ var PRECACHE_STATIC = [
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 var PRECACHE_SCRIPTS = [
-  "theme.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
+  "theme.js", "studio-ui.js", "styles/studio.css",
+  "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
   "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js",
   "video-translator/styles.css", "video-translator/app.js"
 ];
