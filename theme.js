@@ -65,7 +65,7 @@
       button.setAttribute("aria-controls", "videoTranslatorView"); button.setAttribute("aria-label", "Buka Video Translator");
       button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM8 20h8M12 16v4M8 9h8M8 12h5"/></svg><span>Video Translator</span>';
       var guide = doc.getElementById("navGuide"); nav.insertBefore(button, guide || null); nav.classList.add("has-video-translator");
-      var style = doc.createElement("link"); style.rel = "stylesheet"; style.href = new URL("video-translator/styles.css?v=1.1.0", doc.baseURI).href; doc.head.appendChild(style);
+      var style = doc.createElement("link"); style.rel = "stylesheet"; style.href = new URL("video-translator/styles.css?v=1.2.0", doc.baseURI).href; doc.head.appendChild(style);
       var view = doc.createElement("section"); view.id = "videoTranslatorView"; view.className = "app-view"; view.hidden = true;
       view.setAttribute("aria-labelledby", "vtHeading"); view.tabIndex = -1; vocal.insertAdjacentElement("afterend", view);
       var home = nav.querySelector('a.nav-tab[href="./"]'), actionBar = doc.querySelector(".action-bar");
@@ -82,7 +82,7 @@
         setActive(button); view.focus({ preventScroll: true });
         if (!appStarted && !loadingScript) {
           loadingScript = true; var script = doc.createElement("script");
-          script.src = new URL("video-translator/app.js?v=1.1.0", doc.baseURI).href;
+          script.src = new URL("video-translator/app.js?v=1.2.0", doc.baseURI).href;
           script.onload = function () {
             loadingScript = false;
             if (win.VideoTranslatorApp && typeof win.VideoTranslatorApp.mount === "function") { win.VideoTranslatorApp.mount(view); appStarted = true; }
@@ -104,7 +104,7 @@
     }
     function registerTranslatorServiceWorker() {
       if (!win.navigator || !win.navigator.serviceWorker || !win.isSecureContext) return;
-      var workerUrl = new URL("coi-serviceworker.js?v=1088", doc.baseURI).href;
+      var workerUrl = new URL("coi-serviceworker.js?v=1089", doc.baseURI).href;
       win.navigator.serviceWorker.register(workerUrl).catch(function (error) {
         if (win.console && win.console.warn) win.console.warn("Video Translator service worker", error);
       });
