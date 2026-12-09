@@ -7,15 +7,16 @@
  * This keeps third-party fonts, embeds, and downloader resources independent
  * while preserving cross-origin isolation on the Vocal Remover page.
  *
- * Cross-origin requests, media, and Range responses are also left untouched.
+ * Cross-origin requests, media, and Range responses are also left untouched,
+ * except for the explicitly allowlisted Video Translator runtime host (jsDelivr).
  *
- * Offline: respons same-origin disimpan (sudah dengan header COOP/COEP, supaya
- * isolasi tetap ada saat offline). Berkas runtime ONNX di ort/ memakai cache-first
- * (ukurannya besar dan tidak berubah); selain itu network-first dengan cadangan cache.
- * Versi cache mengikuti ?v= pada alamat service worker ini.
+ * Offline: same-origin responses use the app cache. The optional remote cache
+ * stores only CORS runtime responses from jsDelivr. Model weights/tokenizers
+ * use Transformers.js' dedicated Cache API customCache.
  */
 var CACHE_PREFIX = "vp-app-";
 var CACHE_VERSION = "0";
+var VIDEO_TRANSLATOR_CACHE = "vp-video-translator-remote-v1";
 try { CACHE_VERSION = new URL(self.location.href).searchParams.get("v") || "0"; } catch (error) {}
 var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -102,6 +103,35 @@ function isModelPath(pathname) {
   }
 }
 
+function isVideoTranslatorRemoteHost(hostname) {
+  /* The models use Transformers.js' dedicated Cache API customCache.
+     This service-worker cache is reserved for the runtime modules from jsDelivr. */
+  return hostname === "cdn.jsdelivr.net";
+}
+
+async function handleVideoTranslatorRemote(event) {
+  var request = event.request;
+  var cache = await caches.open(VIDEO_TRANSLATOR_CACHE);
+  try {
+    var response = await fetch(request);
+    /* Cache only complete, readable CORS responses. Never cache opaque or partial Range data. */
+    if (request.method === "GET" && !request.headers.has("range") && response.status === 200
+      && response.type !== "opaque" && response.type !== "opaqueredirect") {
+      try {
+        /* Save alongside the caller's download rather than blocking delivery on
+           a second full read of a large model response. */
+        event.waitUntil(cache.put(request, response.clone()).catch(function () {}));
+      } catch (cacheError) {}
+    }
+    return response;
+  } catch (error) {
+    var cached = await cache.match(request);
+    if (cached) return cached;
+    console.error("Video Translator remote cache miss", error);
+    return Response.error();
+  }
+}
+
 async function handle(request, ortFile, skipSwCache) {
   var cache = skipSwCache ? null : await caches.open(CACHE_NAME);
   if (ortFile && cache) {
@@ -141,7 +171,19 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    if (isVideoTranslatorRemoteHost(url.hostname) && !request.headers.has("range")) {
+      event.respondWith((async function () {
+        /* Petik remains isolated and does not use the Video Translator remote cache. */
+        try {
+          var client = event.clientId ? await self.clients.get(event.clientId) : null;
+          if (client && isPetikPath(new URL(client.url).pathname)) return fetch(request);
+        } catch (error) {}
+        return handleVideoTranslatorRemote(event);
+      })());
+    }
+    return;
+  }
 
   // Do not wrap Petik navigation, HTML, CSS, scripts, icons, manifest, or media.
   if (isPetikPath(url.pathname)) return;
