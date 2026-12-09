@@ -29,7 +29,8 @@ var PRECACHE_STATIC = [
 ];
 var PRECACHE_SCRIPTS = [
   "theme.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
-  "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js"
+  "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js",
+  "video-translator/styles.css", "video-translator/app.js"
 ];
 
 function wrap(response) {

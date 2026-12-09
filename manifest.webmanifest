@@ -1,13 +1,13 @@
 {
-  "name": "VideoPlayer — Vocal Remover",
+  "name": "VideoPlayer — Vocal Remover & Video Translator",
   "short_name": "VideoPlayer",
-  "description": "Pisahkan vokal dari audio dan video langsung di perangkat.",
+  "description": "Pisahkan vokal, terjemahkan subtitle, dan kelola media langsung di perangkat.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f3eb",
-  "theme_color": "#f7f3eb",
+  "background_color": "#f6f2ea",
+  "theme_color": "#f6f2ea",
   "icons": [
     {
       "src": "icons/icon-192.png",

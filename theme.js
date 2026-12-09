@@ -1,5 +1,6 @@
-/* VideoPlayer v10.21.0 — Tema Light Cream (bawaan), Gelap AMOLED (#000000), dan Ikuti Sistem.
-   Hanya lapisan tampilan: tidak menyentuh DSP, worker, exporter, atau jalur proses.
+/* VideoPlayer v11.0.0 — Tema Light Cream (bawaan), Gelap AMOLED (#000000), dan Ikuti Sistem,
+   serta integrasi navigasi Video Translator.
+   Hanya lapisan tampilan & shell navigasi: tidak menyentuh DSP, worker, exporter, atau jalur proses.
    Dimuat di <head> agar tema terpasang sebelum halaman digambar (tanpa kedipan).
    Pilihan disimpan di kunci `videoplayer-v10-theme`; kunci riwayat dan PROCESS_SETTINGS_KEY tidak disentuh. */
 (function (root) {
@@ -7,8 +8,9 @@
 
   var KEY = "videoplayer-v10-theme";
   var PREFS = ["light", "dark", "auto"];
-  var COLORS = { light: "#f7f3eb", dark: "#000000" };
+  var COLORS = { light: "#f6f2ea", dark: "#000000" };
   var NAMES = { light: "Terang (Light Cream)", dark: "Gelap (AMOLED)", auto: "Ikuti sistem" };
+
   function cleanPref(v) { return PREFS.indexOf(v) >= 0 ? v : "light"; }
   function resolve(pref, prefersDark) { pref = cleanPref(pref); return pref === "auto" ? (prefersDark ? "dark" : "light") : pref; }
   function readPref(storage) { try { return cleanPref(storage && storage.getItem(KEY)); } catch (e) { return "light"; } }
@@ -33,7 +35,13 @@
     if (pref === "dark") return "Tema gelap AMOLED hitam pekat (#000000) aktif terus untuk hemat daya layar OLED.";
     return "Tema terang Light Cream / Beige (bawaan) aktif terus, nyaman dibaca di siang maupun malam.";
   }
-  var api = { KEY: KEY, PREFS: PREFS, COLORS: COLORS, NAMES: NAMES, cleanPref: cleanPref, resolve: resolve, readPref: readPref, writePref: writePref, prefersDark: prefersDark, apply: apply, describe: describe };
+
+  var api = {
+    KEY: KEY, PREFS: PREFS, COLORS: COLORS, NAMES: NAMES,
+    cleanPref: cleanPref, resolve: resolve, readPref: readPref, writePref: writePref,
+    prefersDark: prefersDark, apply: apply, describe: describe
+  };
+
   function boot(win) {
     var doc = win.document, store = null, listeners = [];
     try { store = win.localStorage; } catch (e) { store = null; }
@@ -50,9 +58,23 @@
       onChange: function (fn) { if (typeof fn === "function") listeners.push(fn); }
     };
   }
-  if (typeof module !== "undefined" && module.exports) { api.boot = boot; module.exports = api; }
-  else if (root && root.document) {
-    var live = boot(root); api.state = live.state; api.set = live.set; api.onChange = live.onChange; root.VPTheme = api;
+
+  if (typeof module !== "undefined" && module.exports) {
+    api.boot = boot;
+    module.exports = api;
+  } else if (root && root.document) {
+    var live = boot(root);
+    api.state = live.state;
+    api.set = live.set;
+    api.onChange = live.onChange;
+    root.VPTheme = api;
+  }
+
+  function pauseMediaIn(container) {
+    if (!container || !container.querySelectorAll) return;
+    Array.prototype.forEach.call(container.querySelectorAll("audio, video"), function (el) {
+      try { if (!el.paused) el.pause(); } catch (e) {}
+    });
   }
 
   function installVideoTranslator(win) {
@@ -61,31 +83,74 @@
       if (!doc || doc.getElementById("videoTranslatorView")) return;
       var nav = doc.querySelector("main > nav.app-nav"), vocal = doc.getElementById("vocalView");
       if (!nav || !vocal) return;
-      var button = doc.createElement("button"); button.type = "button"; button.id = "navVideoTranslator"; button.className = "nav-tab";
-      button.setAttribute("aria-controls", "videoTranslatorView"); button.setAttribute("aria-label", "Buka Video Translator");
-      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM8 20h8M12 16v4M8 9h8M8 12h5"/></svg><span>Video Translator</span>';
-      var guide = doc.getElementById("navGuide"); nav.insertBefore(button, guide || null); nav.classList.add("has-video-translator");
-      var style = doc.createElement("link"); style.rel = "stylesheet"; style.href = new URL("video-translator/styles.css?v=1.4.0", doc.baseURI).href; doc.head.appendChild(style);
-      var view = doc.createElement("section"); view.id = "videoTranslatorView"; view.className = "app-view"; view.hidden = true;
-      view.setAttribute("aria-labelledby", "vtHeading"); view.tabIndex = -1; vocal.insertAdjacentElement("afterend", view);
+
+      var assetV = String(win.ASSET_V || "1100");
+      var button = doc.getElementById("navVideoTranslator");
+      if (!button) {
+        button = doc.createElement("button");
+        button.type = "button";
+        button.id = "navVideoTranslator";
+        button.className = "nav-tab";
+        button.setAttribute("aria-controls", "videoTranslatorView");
+        button.setAttribute("aria-label", "Buka Video Translator");
+        button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM8 20h8M12 16v4M8 9h8M8 12h5"/></svg><span>Translator</span>';
+        var guide = doc.getElementById("navGuide");
+        nav.insertBefore(button, guide || null);
+      }
+      nav.classList.add("has-video-translator");
+
+      if (!doc.querySelector('link[data-vt-styles="1"]')) {
+        var style = doc.createElement("link");
+        style.rel = "stylesheet";
+        style.dataset.vtStyles = "1";
+        style.href = new URL("video-translator/styles.css?v=" + encodeURIComponent(assetV), doc.baseURI).href;
+        doc.head.appendChild(style);
+      }
+
+      var view = doc.createElement("section");
+      view.id = "videoTranslatorView";
+      view.className = "app-view";
+      view.hidden = true;
+      view.setAttribute("aria-labelledby", "vtHeading");
+      view.tabIndex = -1;
+      vocal.insertAdjacentElement("afterend", view);
+
       var home = nav.querySelector('a.nav-tab[href="./"]'), actionBar = doc.querySelector(".action-bar");
-      var actionWasHidden = actionBar ? actionBar.hidden : false, appStarted = false, loadingScript = false;
+      var actionWasHidden = actionBar ? actionBar.hidden : false;
+      var appStarted = false, loadingScript = false;
+
       function setActive(tab) {
         Array.prototype.forEach.call(nav.querySelectorAll(".nav-tab"), function (item) {
           item.classList.toggle("is-active", item === tab);
-          if (item === home) { if (item === tab) item.setAttribute("aria-current", "page"); else item.removeAttribute("aria-current"); }
+          if (item === home || item === button) {
+            if (item === tab) item.setAttribute("aria-current", "page");
+            else item.removeAttribute("aria-current");
+          }
         });
       }
+
       function openView() {
-        vocal.hidden = true; view.hidden = false;
+        pauseMediaIn(vocal);
+        vocal.hidden = true;
+        view.hidden = false;
         if (actionBar) { actionWasHidden = actionBar.hidden; actionBar.hidden = true; }
-        setActive(button); view.focus({ preventScroll: true });
+        setActive(button);
+        try {
+          if (win.location && win.location.hash !== "#translator" && win.history && win.history.replaceState) {
+            win.history.replaceState(null, "", "#translator");
+          }
+        } catch (e) {}
+        view.focus({ preventScroll: true });
         if (!appStarted && !loadingScript) {
-          loadingScript = true; var script = doc.createElement("script");
-          script.src = new URL("video-translator/app.js?v=1.4.0", doc.baseURI).href;
+          loadingScript = true;
+          var script = doc.createElement("script");
+          script.src = new URL("video-translator/app.js?v=" + encodeURIComponent(assetV), doc.baseURI).href;
           script.onload = function () {
             loadingScript = false;
-            if (win.VideoTranslatorApp && typeof win.VideoTranslatorApp.mount === "function") { win.VideoTranslatorApp.mount(view); appStarted = true; }
+            if (win.VideoTranslatorApp && typeof win.VideoTranslatorApp.mount === "function") {
+              win.VideoTranslatorApp.mount(view);
+              appStarted = true;
+            }
           };
           script.onerror = function () {
             loadingScript = false;
@@ -94,26 +159,44 @@
           doc.head.appendChild(script);
         }
       }
-      function closeView() { view.hidden = true; vocal.hidden = false; if (actionBar) actionBar.hidden = actionWasHidden; setActive(home); vocal.focus({ preventScroll: true }); }
+
+      function closeView() {
+        pauseMediaIn(view);
+        view.hidden = true;
+        vocal.hidden = false;
+        if (actionBar) actionBar.hidden = actionWasHidden;
+        setActive(home);
+        try {
+          if (win.location && win.location.hash === "#translator" && win.history && win.history.replaceState) {
+            win.history.replaceState(null, "", win.location.pathname + win.location.search);
+          }
+        } catch (e) {}
+        vocal.focus({ preventScroll: true });
+      }
+
       button.addEventListener("click", openView);
       nav.addEventListener("click", function (event) {
         var target = event.target && event.target.closest ? event.target.closest('a.nav-tab[href="./"]') : null;
         if (target && !view.hidden) { event.preventDefault(); closeView(); }
       }, true);
+
       win.VideoTranslatorShell = { open: openView, close: closeView, view: view };
-    }
-    function registerTranslatorServiceWorker() {
-      if (!win.navigator || !win.navigator.serviceWorker || !win.isSecureContext) return;
-      var workerUrl = new URL("coi-serviceworker.js?v=1091", doc.baseURI).href;
-      win.navigator.serviceWorker.register(workerUrl).catch(function (error) {
-        if (win.console && win.console.warn) win.console.warn("Video Translator service worker", error);
+
+      if (win.location && win.location.hash === "#translator") {
+        openView();
+      }
+      win.addEventListener("hashchange", function () {
+        if (win.location && win.location.hash === "#translator") {
+          if (view.hidden) openView();
+        } else if (!view.hidden) {
+          closeView();
+        }
       });
     }
-    function start() {
-      mountShell();
-      win.addEventListener("load", registerTranslatorServiceWorker, { once: true });
-    }
-    if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start, { once: true }); else start();
+
+    if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", mountShell, { once: true });
+    else mountShell();
   }
+
   if (root && root.document) installVideoTranslator(root);
 })(typeof self !== "undefined" ? self : this);
