@@ -1,14 +1,16 @@
-# VideoPlayer v10.24.11 — Vocal Remover + Petik Downloader
+# VideoPlayer v10.24.12 — Vocal Remover + Petik Downloader
 
-Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.9 under `petik/`. They remain separate pages, not an iframe and not merged application code.
+Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.10 under `petik/`. They remain separate pages, not an iframe and not merged application code.
 
-## Highlights (v10.24.11 · ASSET_V 1085)
+## Highlights (v10.24.12 · ASSET_V 1086)
 
+- **Accurate Server Errors & Faster FLAC Downloads (`v10.24.12` / Petik `v3.17.10`)**:
+  - Petik Downloader (`petik-app-v3_16.js`) no longer retries definitive size/conversion errors twice or falls back to Cobalt (which previously hid Petik's real error behind Cobalt's `"anti-bot"` message).
+  - Companion backend (`Petik Universal API v1.33.9`) uses fast lossless `-compression_level 0` for FLAC transcodes on Render Free's 0.1 vCPU, raises `YOUTUBE_MAX_AUDIO_MB` default to `650 MB`, and reports exact converted MB vs server limit.
+  - Synced `petik/VERSION.txt` to `v3.17.10 (API companion v1.33.9)`.
 - **Long-Video Audio Extraction & Clearer Errors (`v10.24.11` / Petik `v3.17.9`)**:
   - Raised Vocal Remover `Ekstrak Audio` safe browser limit from `96 MB` to `250 MB` (`index.html` & `petik.js`) to support 2–3 hour YouTube/web audio tracks smoothly.
-  - Preserved specific Cloudflare 403 messages from the API in Petik Downloader (`petik-app-v3_16.js`) instead of overwriting them with generic login errors.
-  - Companion backend (`Petik Universal API v1.33.8`) raises default YouTube limits to `1024 MB` (1 GB) video / `400 MB` audio / `1400 MB` temp quota, enables streaming FFmpeg `-c:a copy` audio extraction fallback for YouTube, and stops retrying immediately on file-size limit errors.
-  - Synced `petik/VERSION.txt` to `v3.17.9 (API companion v1.33.8)`.
+  - Preserved specific Cloudflare 403 messages from the API in Petik Downloader (`petik-app-v3_16.js`).
 - **Improved Generic Web & Embedded Video Preview in Petik (`v10.24.10` / Petik `v3.17.8`)**:
   - For `platform = "web"`, Petik Downloader prefers Petik's Referer-aware `/api/preview` proxy before direct CDN URLs, supports Safari native HLS (`previewHlsUrl`) previews, and skips unnecessary Cobalt preview probes.
 - **Generic Web URL Support in Petik Downloader (`v10.24.9` / Petik `v3.17.7`)**:
@@ -26,8 +28,8 @@ Static browser application for GitHub Pages (no Node.js, no build step). It prov
 
 ```text
 videoplayer/
-  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1085)
-  VERSION.txt                # VideoPlayer 10.24.11
+  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1086)
+  VERSION.txt                # VideoPlayer 10.24.12
   coi-serviceworker.js       # COEP/COOP + offline cache incl. lib/lame.min.js (excludes /petik/)
   worker.js / dsp.js / dsp-worker.js / dsp-pool.js / pipeline.js / spleeter-stages.js
   exporter.js / encoder.js / mp4mux.js / vp9webm.js / zip.js
@@ -37,7 +39,7 @@ videoplayer/
   models/                    # Local FP16 ONNX models (UVR 9482, UVR 9703, Kim Vocal 2)
   ort/                       # Local ONNX Runtime Web WASM & WebGPU bundles
   icons/                     # VideoPlayer PWA icons
-  petik/                     # Standalone Petik Website (v3.17.9)
+  petik/                     # Standalone Petik Website (v3.17.10)
     VERSION.txt
     index.html
     favicon.svg
@@ -65,4 +67,4 @@ videoplayer/
 
 1. Extract the release ZIP (Full or Patch).
 2. Upload the contents into the root of `taupik15/videoplayer` (keeping `lib/`, `petik/`, `models/`, and `ort/` at the repo root).
-3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1085` activates cleanly.
+3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1086` activates cleanly.
