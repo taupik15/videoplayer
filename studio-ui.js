@@ -1,4 +1,4 @@
-/* VideoPlayer v12.0.0 — Studio Shell, Waveform Deck, Inspector Controls & Media Library Controller.
+/* VideoPlayer v12.0.1 — Studio Shell, Waveform Deck, Inspector Controls & Media Library Controller.
  * Pure UI & orchestration layer; does not modify DSP, ONNX, Worker, or client-side export pipelines. */
 (function (root) {
   "use strict";
@@ -19,11 +19,42 @@
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
     return (i ? n.toFixed(1) : String(Math.round(n))) + " " + u[i];
   }
+  function isMobileDevice() {
+    var ua = (root.navigator && root.navigator.userAgent) || "";
+    var touchMac = (root.navigator && root.navigator.platform === "MacIntel" && (root.navigator.maxTouchPoints || 0) > 1);
+    return /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || touchMac;
+  }
   function pauseMediaIn(el) {
     if (!el || !el.querySelectorAll) return;
-    Array.prototype.forEach.call(el.querySelectorAll("audio, video"), function (m) {
+    /* Pause master video/audio elements; companion audio (#vviewAudio, #petikPreviewAudio)
+       stops automatically through its master video's pause binding. */
+    var coord = root.VPMediaCoordinator;
+    Array.prototype.forEach.call(el.querySelectorAll("video, audio"), function (m) {
+      if (coord && typeof coord.isCompanionElement === "function" && coord.isCompanionElement(m)) return;
       try { if (!m.paused) m.pause(); } catch (e) {}
     });
+  }
+
+  function extractPeaksFromFloat32(samples, bars) {
+    bars = bars || 96;
+    if (!samples || !samples.length) return null;
+    var block = Math.max(1, Math.floor(samples.length / bars));
+    var peaks = new Float32Array(bars);
+    var maxP = 0.001;
+    for (var i = 0; i < bars; i++) {
+      var start = i * block;
+      var end = Math.min(samples.length, start + block);
+      var step = Math.max(1, Math.floor((end - start) / 256));
+      var peak = 0;
+      for (var j = start; j < end; j += step) {
+        var v = Math.abs(samples[j]);
+        if (v > peak) peak = v;
+      }
+      peaks[i] = peak;
+      if (peak > maxP) maxP = peak;
+    }
+    for (var k = 0; k < bars; k++) peaks[k] = peaks[k] / maxP;
+    return peaks;
   }
 
   function boot() {
@@ -34,6 +65,15 @@
     var activeWorkspace = "vocal";
     var actionWasHidden = actionBar ? actionBar.hidden : false;
     var vtAppStarted = false, vtLoading = false;
+
+    /* ---------- 0. Register Independent Master Media Players for Exclusive Playback ---------- */
+    if (root.VPMediaCoordinator && root.VPMediaCoordinator.shared) {
+      var mc = root.VPMediaCoordinator.shared;
+      ["player", "vview", "petikPreviewVideo"].forEach(function (id) {
+        var el = $(id);
+        if (el) mc.register(el);
+      });
+    }
 
     /* ---------- 1. Workspace Navigation (Vocal Studio / Video Translator / Media Library) ---------- */
     function ensureTranslatorView() {
@@ -52,7 +92,7 @@
     }
 
     function ensureTranslatorAssets() {
-      var assetV = String(root.ASSET_V || "1200");
+      var assetV = String(root.ASSET_V || "1201");
       if (!doc.querySelector('link[data-vt-styles="1"]')) {
         var link = doc.createElement("link");
         link.rel = "stylesheet";
@@ -235,7 +275,6 @@
       });
     });
 
-    /* Watch hidden attribute changes on resultCard / exportCard / vcard */
     if (typeof MutationObserver === "function") {
       var dockObserver = new MutationObserver(function () {
         syncDockVisibility();
@@ -245,6 +284,44 @@
       });
     }
     syncDockVisibility();
+
+    /* Centralized "View Results" navigation helper (mobile pane + dock tab + post-layout scroll) */
+    function openResultsPanel(opts) {
+      opts = opts || {};
+      var wantPanel = opts.panel || "result";
+      if (activeWorkspace !== "vocal") switchWorkspace("vocal", false);
+      setMobilePane("export");
+
+      var targetCard = dockPanels[wantPanel];
+      if (!targetCard || targetCard.hidden) {
+        if (dockPanels.result && !dockPanels.result.hidden) { wantPanel = "result"; targetCard = dockPanels.result; }
+        else if (dockPanels.export && !dockPanels.export.hidden) { wantPanel = "export"; targetCard = dockPanels.export; }
+        else if (dockPanels.video && !dockPanels.video.hidden) { wantPanel = "video"; targetCard = dockPanels.video; }
+      }
+      activeDock = wantPanel;
+      syncDockVisibility();
+
+      if (opts.scroll === false) return targetCard || $("studioDock");
+      var scrollTarget = (targetCard && !targetCard.hidden) ? targetCard : $("studioDock");
+      if (!scrollTarget || scrollTarget.hidden) return null;
+
+      var reduce = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var doScroll = function () {
+        try {
+          scrollTarget.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+        } catch (e) {
+          try { scrollTarget.scrollIntoView(); } catch (e2) {}
+        }
+      };
+      if (typeof root.requestAnimationFrame === "function") {
+        root.requestAnimationFrame(function () {
+          root.requestAnimationFrame(doScroll);
+        });
+      } else {
+        doScroll();
+      }
+      return scrollTarget;
+    }
 
     /* ---------- 4. Inline Inspector Thread Segmented Control (1 / 2 / 3) ---------- */
     var threadSelect = $("threads");
@@ -281,9 +358,24 @@
     var waveTime = $("vpWaveformTime");
     var waveTitle = $("vpWaveformTitle");
     var playerEl = $("player");
-    var fileInput = $("file");
     var wavePeaks = null;
+    var waveDurationSec = 0;
     var waveDecodeToken = 0;
+    var lastWaveFile = null;
+    var lastWaveUsedPcm = false;
+
+    function getTimelineInfo() {
+      var host = root.VPStudioHost;
+      if (host && typeof host.getTimelineState === "function") {
+        var st = host.getTimelineState();
+        if (st && st.totalSec > 0) return st;
+      }
+      var dur = (playerEl && Number.isFinite(playerEl.duration) && playerEl.duration > 0)
+        ? playerEl.duration
+        : waveDurationSec;
+      var cur = (playerEl && Number.isFinite(playerEl.currentTime)) ? playerEl.currentTime : 0;
+      return { currentAbs: cur, totalSec: dur || 0, abMode: "vocal", hasMultiChunk: false };
+    }
 
     function drawWaveform(progressRatio) {
       if (!waveCanvas) return;
@@ -338,93 +430,132 @@
       ctx.restore();
     }
 
-    async function computeWaveformFromBlob(blob, label) {
-      if (!blob || !waveCanvas) return;
-      if (waveTitle) waveTitle.textContent = label || "Audio aktif";
-      if (blob.size > 48 * 1024 * 1024) {
+    function clearWaveform() {
+      waveDecodeToken += 1;
+      wavePeaks = null;
+      waveDurationSec = 0;
+      lastWaveFile = null;
+      lastWaveUsedPcm = false;
+      if (waveTitle) waveTitle.textContent = "Siap memantau audio";
+      if (waveTime) waveTime.textContent = "00:00 / 00:00";
+      if (waveEmpty) {
+        waveEmpty.hidden = false;
+        waveEmpty.textContent = "Pilih berkas audio/video untuk melihat bentuk gelombang dan klik untuk melompat posisi waktu.";
+      }
+      drawWaveform(0);
+    }
+
+    async function setWaveformSource(fileOrBlob, opts) {
+      opts = opts || {};
+      if (!waveCanvas) return;
+      if (!fileOrBlob && !opts.pcmLeft) { clearWaveform(); return; }
+
+      var label = opts.name || (fileOrBlob && fileOrBlob.name) || "Audio aktif";
+      if (waveTitle) waveTitle.textContent = label;
+      if (Number.isFinite(opts.durationSec) && opts.durationSec > 0) {
+        waveDurationSec = opts.durationSec;
+        if (waveTime) waveTime.textContent = "00:00 / " + fmtSec(waveDurationSec);
+      }
+
+      /* Fast path: reuse PCM already decoded by openFile() — zero duplicate decode & zero extra RAM. */
+      if (opts.pcmLeft && opts.pcmLeft.length) {
+        if (lastWaveFile === fileOrBlob && lastWaveUsedPcm && wavePeaks) return;
+        waveDecodeToken += 1;
+        lastWaveFile = fileOrBlob || null;
+        lastWaveUsedPcm = true;
+        wavePeaks = extractPeaksFromFloat32(opts.pcmLeft, 96);
+        if (waveEmpty) waveEmpty.hidden = true;
+        drawWaveform(0);
+        return;
+      }
+
+      /* Deduplicate: skip redundant decodeAudioData if same File object is already decoded/decoding. */
+      if (fileOrBlob && lastWaveFile === fileOrBlob) return;
+      lastWaveFile = fileOrBlob;
+      lastWaveUsedPcm = false;
+
+      var maxDecodeBytes = isMobileDevice() ? (24 * 1024 * 1024) : (48 * 1024 * 1024);
+      if (fileOrBlob && fileOrBlob.size > maxDecodeBytes) {
+        waveDecodeToken += 1;
         wavePeaks = null;
         if (waveEmpty) {
           waveEmpty.hidden = false;
-          waveEmpty.textContent = "Berkas besar (" + fmtBytes(blob.size) + ") — pratinjau waveform dilewati untuk hemat RAM.";
+          waveEmpty.textContent = "Berkas besar (" + fmtBytes(fileOrBlob.size) + ") — pratinjau waveform dilewati untuk menjaga RAM perangkat. Pemrosesan & seek tetap aktif.";
         }
         drawWaveform(0);
         return;
       }
+
       var token = ++waveDecodeToken;
       if (waveEmpty) {
         waveEmpty.hidden = false;
         waveEmpty.textContent = "Menganalisis bentuk gelombang audio…";
       }
       var AudioCtx = root.AudioContext || root.webkitAudioContext;
-      if (!AudioCtx) return;
+      if (!AudioCtx) {
+        if (waveEmpty) waveEmpty.textContent = "Browser tidak mendukung Web Audio API untuk pratinjau waveform.";
+        return;
+      }
       var ctx = null;
       try {
-        var buf = await blob.arrayBuffer();
+        var buf = await fileOrBlob.arrayBuffer();
         if (token !== waveDecodeToken) return;
         ctx = new AudioCtx();
         var decoded = await ctx.decodeAudioData(buf);
         if (token !== waveDecodeToken) return;
-        var ch = decoded.getChannelData(0);
-        var bars = 96;
-        var block = Math.max(1, Math.floor(ch.length / bars));
-        var peaks = new Float32Array(bars);
-        var maxP = 0.001;
-        for (var i = 0; i < bars; i++) {
-          var sum = 0, start = i * block, end = Math.min(ch.length, start + block);
-          var step = Math.max(1, Math.floor((end - start) / 256));
-          var peak = 0;
-          for (var j = start; j < end; j += step) {
-            var v = Math.abs(ch[j]);
-            if (v > peak) peak = v;
-          }
-          peaks[i] = peak;
-          if (peak > maxP) maxP = peak;
-        }
-        for (var k = 0; k < bars; k++) peaks[k] = peaks[k] / maxP;
-        wavePeaks = peaks;
+        waveDurationSec = decoded.duration || waveDurationSec;
+        wavePeaks = extractPeaksFromFloat32(decoded.getChannelData(0), 96);
         if (waveEmpty) waveEmpty.hidden = true;
-        if (waveTime) waveTime.textContent = "00:00 / " + fmtSec(decoded.duration);
+        if (waveTime && waveDurationSec > 0) waveTime.textContent = "00:00 / " + fmtSec(waveDurationSec);
         drawWaveform(0);
       } catch (e) {
-        if (token === waveDecodeToken && waveEmpty) {
-          waveEmpty.hidden = false;
-          waveEmpty.textContent = "Waveform tersedia untuk audio yang dapat didekode langsung oleh browser.";
+        if (token === waveDecodeToken) {
+          wavePeaks = null;
+          if (waveEmpty) {
+            waveEmpty.hidden = false;
+            waveEmpty.textContent = "Codec audio tidak dapat didekode untuk waveform di browser ini. Pemutaran & pemrosesan tetap berjalan normal.";
+          }
+          drawWaveform(0);
         }
       } finally {
         if (ctx && ctx.state !== "closed") { try { ctx.close(); } catch (e2) {} }
       }
     }
 
-    if (fileInput) {
-      fileInput.addEventListener("change", function () {
-        var f = fileInput.files && fileInput.files[0];
-        if (f) computeWaveformFromBlob(f, f.name);
-      });
+    function syncPlayerWave() {
+      var info = getTimelineInfo();
+      var dur = info.totalSec || waveDurationSec || 0;
+      var cur = Math.max(0, info.currentAbs || 0);
+      if (waveTime && dur > 0) waveTime.textContent = fmtSec(cur) + " / " + fmtSec(dur);
+      drawWaveform(dur > 0 ? cur / dur : 0);
     }
+
     if (playerEl) {
-      var syncPlayerWave = function () {
-        var dur = Number(playerEl.duration) || 0;
-        var cur = Number(playerEl.currentTime) || 0;
-        if (waveTime && dur > 0) waveTime.textContent = fmtSec(cur) + " / " + fmtSec(dur);
-        drawWaveform(dur > 0 ? cur / dur : 0);
-      };
       playerEl.addEventListener("timeupdate", syncPlayerWave);
       playerEl.addEventListener("loadedmetadata", syncPlayerWave);
       playerEl.addEventListener("seeked", syncPlayerWave);
+      playerEl.addEventListener("play", syncPlayerWave);
+      playerEl.addEventListener("pause", syncPlayerWave);
     }
     if (waveCanvas) {
       waveCanvas.addEventListener("click", function (ev) {
-        if (!playerEl || !Number.isFinite(playerEl.duration) || playerEl.duration <= 0) return;
+        var info = getTimelineInfo();
+        var dur = info.totalSec || waveDurationSec || 0;
+        if (!(dur > 0)) return;
         var rect = waveCanvas.getBoundingClientRect();
+        if (!(rect.width > 0)) return;
         var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-        playerEl.currentTime = ratio * playerEl.duration;
+        var targetAbs = ratio * dur;
+        var host = root.VPStudioHost;
+        if (host && typeof host.seekToAbsolute === "function") {
+          host.seekToAbsolute(targetAbs);
+        } else if (playerEl && Number.isFinite(playerEl.duration) && playerEl.duration > 0) {
+          playerEl.currentTime = Math.min(playerEl.duration, targetAbs);
+        }
+        if (waveTime) waveTime.textContent = fmtSec(targetAbs) + " / " + fmtSec(dur);
         drawWaveform(ratio);
       });
-      root.addEventListener("resize", function () {
-        var dur = playerEl && Number(playerEl.duration) || 0;
-        var cur = playerEl && Number(playerEl.currentTime) || 0;
-        drawWaveform(dur > 0 ? cur / dur : 0);
-      });
+      root.addEventListener("resize", syncPlayerWave);
       drawWaveform(0);
     }
 
@@ -447,7 +578,6 @@
 
     function collectLibraryEntries() {
       var entries = [];
-      /* 1. Active session vocal outputs from #list */
       var resultRows = doc.querySelectorAll("#list > li.result-list-item");
       Array.prototype.forEach.call(resultRows, function (li, idx) {
         var title = (li.querySelector(".result-item-title") || {}).textContent || ("Hasil Vokal #" + (idx + 1));
@@ -459,12 +589,11 @@
           badge: "Hasil Vokal",
           title: title.trim(),
           meta: meta.trim(),
-          onPlay: playBtn ? function () { switchWorkspace("vocal", true); playBtn.click(); } : null,
+          onPlay: playBtn ? function () { openResultsPanel({ scroll: true, panel: "result" }); playBtn.click(); } : null,
           onDownload: dlBtn ? function () { dlBtn.click(); } : null
         });
       });
 
-      /* 2. Active batch queue items */
       var batchRows = doc.querySelectorAll("#batchList .batch-item");
       Array.prototype.forEach.call(batchRows, function (row, idx) {
         var spans = row.querySelectorAll("span");
@@ -477,13 +606,13 @@
           meta: size ? ("Ukuran: " + size) : "Dalam antrean batch",
           onOpen: function () {
             switchWorkspace("vocal", true);
+            setMobilePane("stage");
             var tab = $("srcTabBatch");
             if (tab) tab.click();
           }
         });
       });
 
-      /* 3. Persisted processing history */
       readHistoryItems().forEach(function (h) {
         var metaParts = [];
         if (h.model) metaParts.push(h.model);
@@ -655,7 +784,17 @@
     }
     syncEngineSidebar();
 
-    /* ---------- 8. Hash Routing on Initial Load & Hashchange ---------- */
+    /* ---------- 8. Public Studio API ---------- */
+    root.VPStudio = {
+      openResultsPanel: openResultsPanel,
+      setWaveformSource: setWaveformSource,
+      clearWaveform: clearWaveform,
+      setMobilePane: setMobilePane,
+      switchWorkspace: switchWorkspace,
+      extractPeaksFromFloat32: extractPeaksFromFloat32
+    };
+
+    /* ---------- 9. Hash Routing on Initial Load & Hashchange ---------- */
     function applyHashRoute() {
       var h = String(root.location && root.location.hash || "").toLowerCase();
       if (h === "#translator") switchWorkspace("translator", false);

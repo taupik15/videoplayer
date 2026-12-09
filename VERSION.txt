@@ -1,1 +1,1 @@
-VideoPlayer 12.0.0
+VideoPlayer 12.0.1
