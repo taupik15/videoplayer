@@ -1,4 +1,4 @@
-/* Video Translator v1.3.0
+/* Video Translator v1.4.0
  * Local Whisper -> English -> Indonesian subtitle workflow.
  * Transcription uses a separate off-screen media element. The visible preview
  * can stay paused while the internal audio track is captured in short chunks.
@@ -298,33 +298,62 @@
       if (profile === "webgpu-hybrid") return 2;
       return 0;
     }
+    function safeSessionOptions(profile) {
+      /* Mirror the mobile-safe UVR session policy: avoid large up-front CPU arenas
+         and memory-pattern reservations. Keep graph optimization conservative. */
+      return {
+        graphOptimizationLevel: "basic",
+        executionMode: "sequential",
+        enableCpuMemArena: false,
+        enableMemPattern: false
+      };
+    }
+    function whisperDeviceMap(encoderDevice, decoderDevice) {
+      /* Transformers.js session loader looks up the device by the ONNX file name,
+         not by generic labels such as "encoder" or "decoder". */
+      return {
+        encoder_model: encoderDevice,
+        decoder_model_merged: decoderDevice
+      };
+    }
+    function whisperDtypeMap(encoderDtype, decoderDtype) {
+      return {
+        encoder_model: encoderDtype,
+        decoder_model_merged: decoderDtype
+      };
+    }
     function asrOptionsFor(profile, label) {
       var cb = progressHandler(label || "Whisper");
       if (profile === "webgpu-hybrid") {
         return {
-          device: { encoder: "webgpu", decoder: "wasm" },
-          dtype: { encoder: "fp16", decoder: "q8" },
-          session_options: { graphOptimizationLevel: "basic", executionMode: "sequential" },
+          device: whisperDeviceMap("webgpu", "wasm"),
+          dtype: whisperDtypeMap("fp16", "q8"),
+          session_options: safeSessionOptions(profile),
           progress_callback: cb
         };
       }
       if (profile === "webgpu-fp16") {
         return {
-          device: "webgpu",
-          dtype: { encoder: "fp16", decoder: "fp16" },
-          session_options: { graphOptimizationLevel: "basic", executionMode: "sequential" },
+          device: whisperDeviceMap("webgpu", "webgpu"),
+          dtype: whisperDtypeMap("fp16", "fp16"),
+          session_options: safeSessionOptions(profile),
           progress_callback: cb
         };
       }
       if (profile === "webgpu-fp32") {
         return {
-          device: "webgpu",
-          dtype: { encoder: "fp32", decoder: "fp32" },
-          session_options: { graphOptimizationLevel: "basic", executionMode: "sequential" },
+          device: whisperDeviceMap("webgpu", "webgpu"),
+          dtype: whisperDtypeMap("fp32", "fp32"),
+          session_options: safeSessionOptions(profile),
           progress_callback: cb
         };
       }
-      return { dtype: "q8", device: "wasm", progress_callback: cb };
+      return {
+        dtype: "q8",
+        device: "wasm",
+        session_options: safeSessionOptions(profile),
+        progress_callback: cb
+      };
     }
     async function createAsrPipeline(profile, label) {
       return state.transformer.pipeline("automatic-speech-recognition", ASR_MODEL, asrOptionsFor(profile, label));
@@ -423,7 +452,7 @@
           try {
             if (isGpuProfile(requestedProfile)) {
               if (!global.navigator || !global.navigator.gpu) throw new Error("WebGPU tidak tersedia di Safari/perangkat ini.");
-              var adapter = await global.navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+              var adapter = await global.navigator.gpu.requestAdapter();
               if (!adapter) throw new Error("Safari tidak menemukan adapter GPU.");
               if (requestedProfile !== "webgpu-fp32" && adapter.features && !adapter.features.has("shader-f16")) {
                 throw new Error("GPU ini belum melaporkan dukungan shader-f16 untuk bobot Whisper FP16.");
@@ -442,7 +471,10 @@
           }
           byId(root, "vtAsrState").textContent = "Siap · " + profileLabel(state.asrBackend);
           byId(root, "vtMtState").textContent = "Mengunduh / memuat…";
-          state.translator = await state.transformer.pipeline("translation", TRANSLATION_MODEL, { dtype: "q8", device: "wasm", progress_callback: progressHandler("OPUS-MT") });
+          state.translator = await state.transformer.pipeline("translation", TRANSLATION_MODEL, {
+            dtype: "q8", device: "wasm", session_options: safeSessionOptions("wasm"),
+            progress_callback: progressHandler("OPUS-MT")
+          });
           byId(root, "vtMtState").textContent = "Siap · CPU WASM Q8";
           progress("vtModelProgress", 100);
           if (state.asrBackend === "wasm-fallback") {
@@ -833,5 +865,5 @@
     }, { once: true });
   }
 
-  global.VideoTranslatorApp = { mount: mount, version: "1.3.0" };
+  global.VideoTranslatorApp = { mount: mount, version: "1.4.0" };
 })(window);
