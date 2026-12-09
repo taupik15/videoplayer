@@ -1,4 +1,4 @@
-/* Video Translator v1.2.0
+/* Video Translator v1.3.0
  * Local Whisper -> English -> Indonesian subtitle workflow.
  * Transcription uses a separate off-screen media element. The visible preview
  * can stay paused while the internal audio track is captured in short chunks.
@@ -63,9 +63,9 @@
       '  <div class="vt-model"><strong>OPUS-MT English → Indonesian</strong><span class="vt-muted">Terjemahan teks lokal ke Bahasa Indonesia</span><span id="vtMtState">Belum dimuat</span></div>',
       ' </div>',
       ' <label class="vt-speed-control" for="vtComputeBackend">Mesin pengenalan suara',
-      '  <select id="vtComputeBackend" class="vt-select"><option value="wasm" selected>CPU stabil · lebih hemat memori</option><option value="webgpu">GPU cepat · WebGPU (uji perangkat)</option></select>',
+      '  <select id="vtComputeBackend" class="vt-select"><option value="webgpu-hybrid" selected>GPU hemat memori · encoder FP16 GPU + decoder Q8 CPU</option><option value="webgpu-fp16">GPU FP16 penuh · encoder + decoder</option><option value="webgpu-fp32">GPU FP32 penuh · presisi penuh (paling berat)</option><option value="wasm">CPU stabil · WASM Q8</option></select>', 
       ' </label>',
-      ' <p class="vt-footnote">Mode GPU memerlukan Safari/perangkat yang mendukung WebGPU dan mengunduh bobot Whisper full-precision yang lebih besar. Jika GPU gagal atau Safari tidak stabil, pilih CPU stabil. Keduanya memakai model Whisper Base yang sama.</p>',
+      ' <p class="vt-footnote">Disarankan: GPU hemat memori memakai encoder Whisper FP16 di GPU dan decoder Q8 di CPU. GPU FP16/FP32 penuh tersedia sebagai pilihan lanjutan. Sesi GPU didaur ulang dari cache secara berkala untuk membatasi penumpukan memori. Bila GPU gagal, proses otomatis beralih ke CPU Q8.</p>', 
       ' <button class="vt-btn" id="vtLoadModels" type="button">Unduh / siapkan model</button>',
       ' <div class="vt-progress" aria-hidden="true"><span id="vtModelProgress"></span></div>',
       ' <p class="vt-status" id="vtModelStatus" role="status" aria-live="polite">Unduhan model pertama membutuhkan internet. Model disimpan di cache browser untuk pemakaian berikutnya.</p>',
@@ -117,7 +117,7 @@
       captureEnabled: false, pendingSamples: [], pendingCount: 0, segmentStart: 0,
       segmentBusy: false, isTranscribing: false, isPaused: false, pauseRequested: false,
       cancelled: false, mediaEnded: false, completedThrough: 0, activeRate: 1.5,
-      expectedPauseEvents: 0, asrBackend: "wasm",
+      expectedPauseEvents: 0, asrBackend: "wasm", asrProfile: "wasm", gpuSegmentsSinceRecycle: 0,
       exportRecorder: null, exportChunks: [], exportCanvasFrame: 0, exporting: false,
       exportCancelled: false, jobToken: 0, lastError: ""
     };
@@ -284,6 +284,112 @@
         status("vtModelStatus", msg);
       };
     }
+    function isGpuProfile(profile) { return /^webgpu-/.test(String(profile || "")); }
+    function profileLabel(profile) {
+      if (profile === "webgpu-hybrid") return "GPU hemat memori · FP16 encoder / Q8 decoder";
+      if (profile === "webgpu-fp16") return "GPU FP16 penuh";
+      if (profile === "webgpu-fp32") return "GPU FP32 penuh";
+      if (profile === "wasm-fallback") return "CPU WASM Q8 · fallback GPU";
+      return "CPU WASM Q8";
+    }
+    function recycleInterval(profile) {
+      if (profile === "webgpu-fp32") return 1;
+      if (profile === "webgpu-fp16") return 2;
+      if (profile === "webgpu-hybrid") return 2;
+      return 0;
+    }
+    function asrOptionsFor(profile, label) {
+      var cb = progressHandler(label || "Whisper");
+      if (profile === "webgpu-hybrid") {
+        return {
+          device: { encoder: "webgpu", decoder: "wasm" },
+          dtype: { encoder: "fp16", decoder: "q8" },
+          session_options: { graphOptimizationLevel: "basic", executionMode: "sequential" },
+          progress_callback: cb
+        };
+      }
+      if (profile === "webgpu-fp16") {
+        return {
+          device: "webgpu",
+          dtype: { encoder: "fp16", decoder: "fp16" },
+          session_options: { graphOptimizationLevel: "basic", executionMode: "sequential" },
+          progress_callback: cb
+        };
+      }
+      if (profile === "webgpu-fp32") {
+        return {
+          device: "webgpu",
+          dtype: { encoder: "fp32", decoder: "fp32" },
+          session_options: { graphOptimizationLevel: "basic", executionMode: "sequential" },
+          progress_callback: cb
+        };
+      }
+      return { dtype: "q8", device: "wasm", progress_callback: cb };
+    }
+    async function createAsrPipeline(profile, label) {
+      return state.transformer.pipeline("automatic-speech-recognition", ASR_MODEL, asrOptionsFor(profile, label));
+    }
+    async function disposePipeline(pipe) {
+      if (!pipe || typeof pipe.dispose !== "function") return false;
+      await pipe.dispose();
+      return true;
+    }
+    function gpuRuntimeFailure(error) {
+      var message = String(error && (error.message || error) || "").toLowerCase();
+      return /webgpu|gpu|device.{0,18}(lost|destroy|invalid)|out of memory|allocation failed|invalid buffer|failed to call ortrun|failed to create.*session|mapasync/.test(message);
+    }
+    async function switchAsrToCpuFallback(reason) {
+      var old = state.asr;
+      state.asr = null;
+      try { await disposePipeline(old); } catch (disposeError) {}
+      status("vtModelStatus", "GPU tidak stabil. Menyiapkan Whisper Base CPU Q8 dari cache…", "warning");
+      state.asr = await createAsrPipeline("wasm", "Whisper CPU fallback");
+      state.asrProfile = "wasm";
+      state.asrBackend = "wasm-fallback";
+      byId(root, "vtComputeBackend").value = "wasm";
+      state.gpuSegmentsSinceRecycle = 0;
+      byId(root, "vtAsrState").textContent = "Siap · CPU WASM Q8 (fallback)";
+      var detail = reason ? " Penyebab: " + String(reason.message || reason).slice(0, 180) + "." : "";
+      status("vtModelStatus", "Whisper beralih ke CPU WASM Q8. Model CPU dimuat dari cache; kualitas model dasar tetap Whisper Base." + detail, "warning");
+      setJobButtons();
+    }
+    async function runAsrWithFallback(pcm) {
+      try {
+        return await state.asr(pcm, { task: "translate", return_timestamps: true, chunk_length_s: 30, stride_length_s: 4 });
+      } catch (error) {
+        if (!isGpuProfile(state.asrBackend) || !gpuRuntimeFailure(error)) throw error;
+        status("vtJobStatus", "Inferensi GPU gagal. Menyiapkan CPU Q8 dan mengulang segmen yang sama…", "warning");
+        await switchAsrToCpuFallback(error);
+        return await state.asr(pcm, { task: "translate", return_timestamps: true, chunk_length_s: 30, stride_length_s: 4 });
+      }
+    }
+    async function recycleGpuAsrPipeline(token) {
+      if (!isGpuProfile(state.asrBackend)) return;
+      state.gpuSegmentsSinceRecycle += 1;
+      var limit = recycleInterval(state.asrProfile);
+      if (!limit || state.gpuSegmentsSinceRecycle < limit) return;
+      var profile = state.asrProfile;
+      var old = state.asr;
+      state.asr = null;
+      status("vtJobStatus", "Menyegarkan sesi Whisper GPU untuk melepas buffer sementara…");
+      try {
+        var released = await disposePipeline(old);
+        if (!released) throw new Error("Runtime tidak menyediakan dispose() untuk melepas sesi GPU.");
+        if (token !== state.jobToken || state.cancelled) return;
+        state.asr = await createAsrPipeline(profile, "Whisper GPU · pemulihan memori");
+        if (token !== state.jobToken || state.cancelled) {
+          try { await disposePipeline(state.asr); } catch (e) {}
+          state.asr = null;
+          return;
+        }
+        state.gpuSegmentsSinceRecycle = 0;
+        byId(root, "vtAsrState").textContent = "Siap · " + profileLabel(profile);
+        status("vtModelStatus", "Sesi GPU diperbarui dari cache setelah " + limit + " segmen. Model tetap tersimpan untuk penggunaan offline.", "success");
+      } catch (error) {
+        if (token !== state.jobToken || state.cancelled) return;
+        await switchAsrToCpuFallback(error);
+      }
+    }
     async function loadModels() {
       if (state.asr && state.translator) { status("vtModelStatus", "Model sudah siap. Model tetap tersimpan di cache browser.", "success"); return; }
       if (state.modelPromise) return state.modelPromise;
@@ -303,34 +409,51 @@
             if (!cacheReady) env.useBrowserCache = true;
             if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
               var cores = Math.max(1, Number(global.navigator && global.navigator.hardwareConcurrency) || 2);
-              /* Multi-threaded WASM requires cross-origin isolation. Keep it conservative on phones. */
               env.backends.onnx.wasm.numThreads = global.crossOriginIsolated && cores >= 4 ? 2 : 1;
             }
           }
           if (typeof state.transformer.pipeline !== "function") throw new Error("Transformers.js berhasil dimuat tetapi pipeline tidak tersedia.");
-          var requestedBackend = byId(root, "vtComputeBackend").value;
-          var asrOptions;
-          if (requestedBackend === "webgpu") {
-            if (!global.navigator || !global.navigator.gpu) throw new Error("WebGPU tidak tersedia di Safari/perangkat ini. Pilih CPU stabil, lalu siapkan model lagi.");
-            var adapter = await global.navigator.gpu.requestAdapter();
-            if (!adapter) throw new Error("Safari tidak menemukan adapter GPU WebGPU. Pilih CPU stabil, lalu siapkan model lagi.");
-            status("vtModelStatus", "Menyiapkan Whisper Base di GPU. Bobot full-precision lebih besar; tunggu unduhan pertama selesai.");
-            asrOptions = { device: "webgpu", dtype: { encoder_model: "fp32", decoder_model_merged: "fp32" }, progress_callback: progressHandler("Whisper GPU") };
+          var requestedProfile = byId(root, "vtComputeBackend").value;
+          if (isGpuProfile(requestedProfile)) {
+            status("vtModelStatus", "Menyiapkan " + profileLabel(requestedProfile) + ". Bobot model diambil dari varian ONNX resmi yang tersedia.");
           } else {
-            status("vtModelStatus", "Menyiapkan Whisper Base di CPU (WASM q8)…");
-            asrOptions = { dtype: "q8", device: "wasm", progress_callback: progressHandler("Whisper CPU") };
+            status("vtModelStatus", "Menyiapkan Whisper Base CPU WASM Q8…");
           }
           byId(root, "vtAsrState").textContent = "Mengunduh / memuat…";
-          state.asr = await state.transformer.pipeline("automatic-speech-recognition", ASR_MODEL, asrOptions);
-          state.asrBackend = requestedBackend;
-          byId(root, "vtAsrState").textContent = requestedBackend === "webgpu" ? "Siap · GPU WebGPU" : "Siap · CPU WASM";
+          try {
+            if (isGpuProfile(requestedProfile)) {
+              if (!global.navigator || !global.navigator.gpu) throw new Error("WebGPU tidak tersedia di Safari/perangkat ini.");
+              var adapter = await global.navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+              if (!adapter) throw new Error("Safari tidak menemukan adapter GPU.");
+              if (requestedProfile !== "webgpu-fp32" && adapter.features && !adapter.features.has("shader-f16")) {
+                throw new Error("GPU ini belum melaporkan dukungan shader-f16 untuk bobot Whisper FP16.");
+              }
+            }
+            state.asr = await createAsrPipeline(requestedProfile, profileLabel(requestedProfile));
+            state.asrProfile = requestedProfile;
+            state.asrBackend = requestedProfile;
+          } catch (asrError) {
+            if (!isGpuProfile(requestedProfile)) throw asrError;
+            status("vtModelStatus", "Persiapan GPU gagal. Beralih otomatis ke CPU WASM Q8…", "warning");
+            byId(root, "vtComputeBackend").value = "wasm";
+            state.asr = await createAsrPipeline("wasm", "Whisper CPU fallback");
+            state.asrProfile = "wasm";
+            state.asrBackend = "wasm-fallback";
+          }
+          byId(root, "vtAsrState").textContent = "Siap · " + profileLabel(state.asrBackend);
           byId(root, "vtMtState").textContent = "Mengunduh / memuat…";
           state.translator = await state.transformer.pipeline("translation", TRANSLATION_MODEL, { dtype: "q8", device: "wasm", progress_callback: progressHandler("OPUS-MT") });
-          byId(root, "vtMtState").textContent = "Siap · CPU WASM";
+          byId(root, "vtMtState").textContent = "Siap · CPU WASM Q8";
           progress("vtModelProgress", 100);
-          status("vtModelStatus", requestedBackend === "webgpu" ? "Whisper berjalan di GPU; penerjemah OPUS-MT berjalan lokal di CPU. Model tersimpan di cache browser." : "Kedua model siap. Whisper berjalan di CPU WASM. Model tersimpan di cache browser.", "success");
+          if (state.asrBackend === "wasm-fallback") {
+            status("vtModelStatus", "Whisper siap di CPU Q8 karena mode GPU tidak dapat diinisialisasi. Model tetap tersimpan di cache browser.", "warning");
+          } else {
+            status("vtModelStatus", "Whisper siap: " + profileLabel(state.asrBackend) + ". OPUS-MT berjalan di CPU Q8. Model tersimpan di cache browser.", "success");
+          }
         } catch (error) {
-          state.asr = null; state.translator = null; state.asrBackend = "wasm"; byId(root, "vtAsrState").textContent = "Belum siap"; byId(root, "vtMtState").textContent = "Belum siap";
+          try { await disposePipeline(state.asr); } catch (disposeError) {}
+          state.asr = null; state.translator = null; state.asrBackend = "wasm"; state.asrProfile = "wasm";
+          byId(root, "vtAsrState").textContent = "Belum siap"; byId(root, "vtMtState").textContent = "Belum siap";
           status("vtModelStatus", (error && error.message ? error.message : String(error)) + " Periksa koneksi dan coba lagi.", "error"); throw error;
         } finally { state.modelPromise = null; setJobButtons(); }
       })();
@@ -431,7 +554,7 @@
         var pcm = to16k(chunks, state.processAudioContext.sampleRate);
         var capturedDuration = pcm.length / SAMPLE_RATE, sourceDuration = capturedDuration * rate;
         status("vtJobStatus", "Mengenali dan menerjemahkan audio " + secondsLabel(baseTime) + "–" + secondsLabel(baseTime + sourceDuration) + "…");
-        var result = await state.asr(pcm, { task: "translate", return_timestamps: true, chunk_length_s: 30, stride_length_s: 4 });
+        var result = await runAsrWithFallback(pcm);
         if (token !== state.jobToken) return;
         if (!state.cancelled) {
           await translateAsrResult(result, baseTime, capturedDuration, token, rate);
@@ -442,6 +565,8 @@
             var mediaDuration = state.processorMedia && Number(state.processorMedia.duration);
             progress("vtJobProgress", mediaDuration > 0 ? state.completedThrough / mediaDuration * 100 : 0);
             status("vtJobStatus", "Selesai sampai " + secondsLabel(state.completedThrough) + ". " + state.subtitles.length + " baris subtitle tersedia.");
+            await recycleGpuAsrPipeline(token);
+            if (token !== state.jobToken) return;
           }
         }
       } catch (error) {
@@ -701,9 +826,12 @@
     global.addEventListener("pagehide", function () {
       try { if (state.media) state.media.pause(); if (state.processorMedia) state.processorMedia.pause(); } catch (e) {}
       state.cancelled = true; state.captureEnabled = false; stopExportResources(); clearProcessGraph(); clearExportGraph();
+      try { if (state.asr && typeof state.asr.dispose === "function") state.asr.dispose(); } catch (e) {}
+      try { if (state.translator && typeof state.translator.dispose === "function") state.translator.dispose(); } catch (e) {}
+      state.asr = null; state.translator = null;
       if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     }, { once: true });
   }
 
-  global.VideoTranslatorApp = { mount: mount, version: "1.2.0" };
+  global.VideoTranslatorApp = { mount: mount, version: "1.3.0" };
 })(window);
