@@ -1,4 +1,4 @@
-/* Video Translator v1.1.0
+/* Video Translator v1.2.0
  * Local Whisper -> English -> Indonesian subtitle workflow.
  * Transcription uses a separate off-screen media element. The visible preview
  * can stay paused while the internal audio track is captured in short chunks.
@@ -8,7 +8,7 @@
 
   var ASR_MODEL = "onnx-community/whisper-base";
   var TRANSLATION_MODEL = "Xenova/opus-mt-en-id";
-  var TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+  var TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
   var SAMPLE_RATE = 16000;
   var SEGMENT_SECONDS = 24;
   var uid = 0;
@@ -62,6 +62,10 @@
       '  <div class="vt-model"><strong>Whisper Base multilingual</strong><span class="vt-muted">Deteksi bahasa dan transkripsi/terjemahan ke Inggris</span><span id="vtAsrState">Belum dimuat</span></div>',
       '  <div class="vt-model"><strong>OPUS-MT English → Indonesian</strong><span class="vt-muted">Terjemahan teks lokal ke Bahasa Indonesia</span><span id="vtMtState">Belum dimuat</span></div>',
       ' </div>',
+      ' <label class="vt-speed-control" for="vtComputeBackend">Mesin pengenalan suara',
+      '  <select id="vtComputeBackend" class="vt-select"><option value="wasm" selected>CPU stabil · lebih hemat memori</option><option value="webgpu">GPU cepat · WebGPU (uji perangkat)</option></select>',
+      ' </label>',
+      ' <p class="vt-footnote">Mode GPU memerlukan Safari/perangkat yang mendukung WebGPU dan mengunduh bobot Whisper full-precision yang lebih besar. Jika GPU gagal atau Safari tidak stabil, pilih CPU stabil. Keduanya memakai model Whisper Base yang sama.</p>',
       ' <button class="vt-btn" id="vtLoadModels" type="button">Unduh / siapkan model</button>',
       ' <div class="vt-progress" aria-hidden="true"><span id="vtModelProgress"></span></div>',
       ' <p class="vt-status" id="vtModelStatus" role="status" aria-live="polite">Unduhan model pertama membutuhkan internet. Model disimpan di cache browser untuk pemakaian berikutnya.</p>',
@@ -70,9 +74,9 @@
       '<section class="vt-card" aria-labelledby="vtRunTitle">',
       ' <h2 id="vtRunTitle">3. Buat subtitle Indonesia</h2>',
       ' <label class="vt-speed-control" for="vtProcessingSpeed">Kecepatan baca audio internal',
-      '  <select id="vtProcessingSpeed" class="vt-select"><option value="1">Normal · 1×</option><option value="1.25">Lebih cepat · 1,25×</option><option value="1.5" selected>Cepat · 1,5×</option></select>',
+      '  <select id="vtProcessingSpeed" class="vt-select"><option value="1">Normal · 1×</option><option value="1.25">Lebih cepat · 1,25×</option><option value="1.5" selected>Cepat · 1,5×</option><option value="1.75">Lebih cepat · 1,75×</option><option value="2">Maksimal · 2× (cek akurasi)</option></select>',
       ' </label>',
-      ' <p class="vt-footnote">Kecepatan 1,5× menghemat waktu baca audio. Bila hasil pengenalan ucapan kurang tepat, ulangi dengan 1×.</p>',
+      ' <p class="vt-footnote">Kecepatan 2× hanya mempercepat pembacaan audio. Inferensi Whisper tetap membutuhkan waktu; pada 2×, periksa ulang subtitle dan turunkan ke 1×–1,5× bila kata terlewat.</p>',
       ' <div class="vt-rowline"><button class="vt-btn" id="vtStart" type="button" disabled>Mulai terjemahkan</button><button class="vt-btn ghost" id="vtPause" type="button" disabled>Jeda</button><button class="vt-btn danger" id="vtStop" type="button" disabled>Hentikan</button></div>',
       ' <div class="vt-progress" aria-hidden="true"><span id="vtJobProgress"></span></div>',
       ' <p class="vt-status" id="vtJobStatus" role="status" aria-live="polite">Pilih berkas dan siapkan model terlebih dahulu.</p>',
@@ -113,6 +117,7 @@
       captureEnabled: false, pendingSamples: [], pendingCount: 0, segmentStart: 0,
       segmentBusy: false, isTranscribing: false, isPaused: false, pauseRequested: false,
       cancelled: false, mediaEnded: false, completedThrough: 0, activeRate: 1.5,
+      expectedPauseEvents: 0, asrBackend: "wasm",
       exportRecorder: null, exportChunks: [], exportCanvasFrame: 0, exporting: false,
       exportCancelled: false, jobToken: 0, lastError: ""
     };
@@ -139,6 +144,7 @@
       byId(root, "vtExportMp4").disabled = !state.subtitles.length || state.mediaKind !== "video" || state.isTranscribing || state.exporting;
       byId(root, "vtLoadModels").disabled = !!state.modelPromise || state.exporting;
       byId(root, "vtProcessingSpeed").disabled = state.isTranscribing || state.exporting;
+      byId(root, "vtComputeBackend").disabled = !!state.asr || !!state.modelPromise || state.isTranscribing || state.exporting;
     }
     function updateOverlay() {
       if (!state.media || state.mediaKind !== "video") return;
@@ -182,7 +188,7 @@
     function clearCurrentFile() {
       state.jobToken += 1; state.cancelled = true; state.captureEnabled = false;
       state.isTranscribing = false; state.isPaused = false; state.pauseRequested = false; state.segmentBusy = false;
-      state.pendingSamples = []; state.pendingCount = 0; state.completedThrough = 0; state.lastError = "";
+      state.pendingSamples = []; state.pendingCount = 0; state.completedThrough = 0; state.lastError = ""; state.expectedPauseEvents = 0;
       if (state.media) { try { state.media.pause(); state.media.removeAttribute("src"); state.media.load(); } catch (e) {} }
       if (state.processorMedia) {
         try { state.processorMedia.pause(); state.processorMedia.removeAttribute("src"); state.processorMedia.load(); } catch (e) {}
@@ -197,9 +203,20 @@
       renderSubtitles(); setJobButtons();
     }
 
+    /* Count our own pause() calls so their delayed pause event cannot be
+       mistaken for Safari interrupting playback after the user taps Resume. */
+    function pauseProcessorMedia() {
+      var el = state.processorMedia;
+      if (!el || el.paused) return;
+      state.expectedPauseEvents += 1;
+      try { el.pause(); } catch (e) { state.expectedPauseEvents = Math.max(0, state.expectedPauseEvents - 1); }
+    }
+
     function createProcessorMedia(file, url, kind) {
       var el = document.createElement(kind === "video" ? "video" : "audio");
       el.className = "vt-process-media"; el.preload = "auto"; el.controls = false; el.src = url;
+      el.style.position = "fixed"; el.style.left = "-10000px"; el.style.top = "-10000px";
+      el.style.width = "1px"; el.style.height = "1px"; el.style.opacity = "0"; el.style.pointerEvents = "none";
       if (kind === "video") el.playsInline = true;
       el.setAttribute("aria-hidden", "true");
       try { el.preservesPitch = true; el.webkitPreservesPitch = true; el.mozPreservesPitch = true; } catch (e) {}
@@ -208,10 +225,12 @@
         if (state.processorMedia === el) status("vtJobStatus", "Browser tidak dapat membaca trek audio dari file ini. Coba MP4/M4A atau format yang didukung Safari.", "error");
       });
       el.addEventListener("pause", function () {
-        if (state.processorMedia !== el || !state.isTranscribing || !state.captureEnabled || state.pauseRequested || state.segmentBusy || state.mediaEnded) return;
+        if (state.processorMedia !== el) return;
+        if (state.expectedPauseEvents > 0) { state.expectedPauseEvents -= 1; return; }
+        if (!state.isTranscribing || state.cancelled || !state.captureEnabled || state.pauseRequested || state.segmentBusy || state.mediaEnded) return;
         state.captureEnabled = false; state.isPaused = true; state.pauseRequested = true;
         if (state.pendingCount > 0) processPendingSegment(false);
-        else { status("vtJobStatus", "Audio internal terjeda oleh browser. Tekan Lanjutkan untuk meneruskan."); setJobButtons(); }
+        else { status("vtJobStatus", "Audio internal dijeda Safari. Tekan Lanjutkan untuk meneruskan dari titik tersimpan."); setJobButtons(); }
       });
       el.addEventListener("ended", function () {
         if (state.processorMedia === el && state.isTranscribing && !state.cancelled) {
@@ -282,18 +301,36 @@
               } catch (cacheError) { env.useCustomCache = false; env.useBrowserCache = true; }
             }
             if (!cacheReady) env.useBrowserCache = true;
-            if (env.backends && env.backends.onnx && env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1;
+            if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+              var cores = Math.max(1, Number(global.navigator && global.navigator.hardwareConcurrency) || 2);
+              /* Multi-threaded WASM requires cross-origin isolation. Keep it conservative on phones. */
+              env.backends.onnx.wasm.numThreads = global.crossOriginIsolated && cores >= 4 ? 2 : 1;
+            }
           }
           if (typeof state.transformer.pipeline !== "function") throw new Error("Transformers.js berhasil dimuat tetapi pipeline tidak tersedia.");
+          var requestedBackend = byId(root, "vtComputeBackend").value;
+          var asrOptions;
+          if (requestedBackend === "webgpu") {
+            if (!global.navigator || !global.navigator.gpu) throw new Error("WebGPU tidak tersedia di Safari/perangkat ini. Pilih CPU stabil, lalu siapkan model lagi.");
+            var adapter = await global.navigator.gpu.requestAdapter();
+            if (!adapter) throw new Error("Safari tidak menemukan adapter GPU WebGPU. Pilih CPU stabil, lalu siapkan model lagi.");
+            status("vtModelStatus", "Menyiapkan Whisper Base di GPU. Bobot full-precision lebih besar; tunggu unduhan pertama selesai.");
+            asrOptions = { device: "webgpu", dtype: { encoder_model: "fp32", decoder_model_merged: "fp32" }, progress_callback: progressHandler("Whisper GPU") };
+          } else {
+            status("vtModelStatus", "Menyiapkan Whisper Base di CPU (WASM q8)…");
+            asrOptions = { dtype: "q8", device: "wasm", progress_callback: progressHandler("Whisper CPU") };
+          }
           byId(root, "vtAsrState").textContent = "Mengunduh / memuat…";
-          state.asr = await state.transformer.pipeline("automatic-speech-recognition", ASR_MODEL, { dtype: "q8", device: "wasm", progress_callback: progressHandler("Whisper") });
-          byId(root, "vtAsrState").textContent = "Siap · cache browser";
+          state.asr = await state.transformer.pipeline("automatic-speech-recognition", ASR_MODEL, asrOptions);
+          state.asrBackend = requestedBackend;
+          byId(root, "vtAsrState").textContent = requestedBackend === "webgpu" ? "Siap · GPU WebGPU" : "Siap · CPU WASM";
           byId(root, "vtMtState").textContent = "Mengunduh / memuat…";
           state.translator = await state.transformer.pipeline("translation", TRANSLATION_MODEL, { dtype: "q8", device: "wasm", progress_callback: progressHandler("OPUS-MT") });
-          byId(root, "vtMtState").textContent = "Siap · cache browser";
-          progress("vtModelProgress", 100); status("vtModelStatus", "Kedua model siap. Model tidak dihapus saat Anda mengganti video.", "success");
+          byId(root, "vtMtState").textContent = "Siap · CPU WASM";
+          progress("vtModelProgress", 100);
+          status("vtModelStatus", requestedBackend === "webgpu" ? "Whisper berjalan di GPU; penerjemah OPUS-MT berjalan lokal di CPU. Model tersimpan di cache browser." : "Kedua model siap. Whisper berjalan di CPU WASM. Model tersimpan di cache browser.", "success");
         } catch (error) {
-          state.asr = null; state.translator = null; byId(root, "vtAsrState").textContent = "Belum siap"; byId(root, "vtMtState").textContent = "Belum siap";
+          state.asr = null; state.translator = null; state.asrBackend = "wasm"; byId(root, "vtAsrState").textContent = "Belum siap"; byId(root, "vtMtState").textContent = "Belum siap";
           status("vtModelStatus", (error && error.message ? error.message : String(error)) + " Periksa koneksi dan coba lagi.", "error"); throw error;
         } finally { state.modelPromise = null; setJobButtons(); }
       })();
@@ -322,7 +359,7 @@
         state.pendingSamples.push(mono); state.pendingCount += mono.length;
         if (state.pendingCount >= ctx.sampleRate * SEGMENT_SECONDS) {
           state.captureEnabled = false;
-          try { state.processorMedia.pause(); } catch (e) {}
+          pauseProcessorMedia();
           processPendingSegment(false);
         }
       };
@@ -417,7 +454,10 @@
       if (finalSegment || state.mediaEnded || (state.processorMedia && state.processorMedia.ended)) { finishTranscription(token); return; }
       if (state.pauseRequested || state.isPaused) {
         state.captureEnabled = false; state.isPaused = true;
-        if (state.processorMedia) { try { state.processorMedia.pause(); } catch (e) {} }
+        if (state.processorMedia) pauseProcessorMedia();
+        if (state.processorMedia && state.completedThrough >= 0) {
+          try { if (Math.abs((Number(state.processorMedia.currentTime) || 0) - state.completedThrough) > 0.08) state.processorMedia.currentTime = state.completedThrough; } catch (e) {}
+        }
         status("vtJobStatus", "Terjeda pada " + secondsLabel(state.completedThrough) + ". Tekan Lanjutkan untuk meneruskan proses.");
         setJobButtons(); return;
       }
@@ -439,9 +479,10 @@
       var wasCancelled = state.cancelled;
       state.captureEnabled = false; state.isTranscribing = false; state.isPaused = false; state.pauseRequested = false;
       state.cancelled = false;
-      if (state.processorMedia) { try { state.processorMedia.pause(); } catch (e) {} }
+      if (state.processorMedia) pauseProcessorMedia();
       renderSubtitles();
       var total = state.processorMedia && Number(state.processorMedia.duration);
+      if (!wasCancelled && !state.lastError && state.mediaEnded && total > 0) state.completedThrough = total;
       progress("vtJobProgress", total > 0 ? state.completedThrough / total * 100 : 0);
       if (state.lastError) status("vtJobStatus", "Proses berhenti karena kesalahan: " + state.lastError + (state.subtitles.length ? " Subtitle yang sudah selesai tetap tersedia." : ""), "error");
       else if (wasCancelled) status("vtJobStatus", "Proses dihentikan. Subtitle yang sudah selesai tetap dipertahankan. Posisi terakhir " + secondsLabel(state.completedThrough) + ".", "warning");
@@ -471,9 +512,13 @@
           state.segmentStart = Number(state.processorMedia.currentTime) || 0;
           state.isTranscribing = true;
         }
+        var resumeAt = Math.max(0, Math.min(state.completedThrough, Number(state.processorMedia.duration) || state.completedThrough));
+        if (!freshJob && state.isPaused) {
+          try { state.processorMedia.currentTime = resumeAt; } catch (seekError) {}
+        }
         state.cancelled = false; state.isPaused = false; state.pauseRequested = false; state.captureEnabled = true;
-        state.segmentStart = Number(state.processorMedia.currentTime) || state.completedThrough;
-        status("vtJobStatus", "Menerjemahkan melalui audio internal. Preview video boleh tetap dijeda; audio sumber dibaca bertahap di latar halaman.");
+        state.segmentStart = resumeAt;
+        status("vtJobStatus", (state.asrBackend === "webgpu" ? "Whisper GPU" : "Whisper CPU") + " melanjutkan dari " + secondsLabel(resumeAt) + ". Preview video boleh tetap dijeda.");
         setJobButtons();
         await state.processorMedia.play();
       } catch (error) {
@@ -485,7 +530,7 @@
     function pauseTranscription() {
       if (!state.isTranscribing || state.isPaused) return;
       state.isPaused = true; state.pauseRequested = true; state.captureEnabled = false;
-      if (state.processorMedia) { try { state.processorMedia.pause(); } catch (e) {} }
+      if (state.processorMedia) pauseProcessorMedia();
       if (!state.segmentBusy && state.pendingCount > 0) processPendingSegment(false);
       else if (!state.segmentBusy) {
         status("vtJobStatus", "Terjeda pada " + secondsLabel(state.completedThrough) + ". Tekan Lanjutkan untuk meneruskan proses.");
@@ -496,7 +541,7 @@
     function stopTranscription() {
       if (!state.isTranscribing) return;
       state.cancelled = true; state.captureEnabled = false; state.isPaused = false; state.pauseRequested = false;
-      if (state.processorMedia) { try { state.processorMedia.pause(); } catch (e) {} }
+      if (state.processorMedia) pauseProcessorMedia();
       if (!state.segmentBusy) finishTranscription();
       else status("vtJobStatus", "Menghentikan setelah inferensi saat ini selesai…");
     }
@@ -660,5 +705,5 @@
     }, { once: true });
   }
 
-  global.VideoTranslatorApp = { mount: mount, version: "1.1.0" };
+  global.VideoTranslatorApp = { mount: mount, version: "1.2.0" };
 })(window);
