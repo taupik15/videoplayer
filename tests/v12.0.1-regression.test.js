@@ -122,7 +122,7 @@ function attachBindRemoteVocalPreviewAudio(topVideo, vocalAudio, sideAudio) {
 
 /* ========== 1. SYNTAX & PACKAGING INTEGRITY ========== */
 test("All JS files pass node --check", () => {
-  for (const f of ["media-coordinator.js", "studio-ui.js", "theme.js", "coi-serviceworker.js", "convenience.js", "mobile.js", "petik.js", "exporter.js", "worker.js", "video-translator/app.js"]) {
+  for (const f of ["media-coordinator.js", "studio-ui.js", "theme.js", "coi-serviceworker.js", "convenience.js", "mobile.js", "petik.js", "exporter.js", "worker.js"]) {
     const r = spawnSync("node", ["--check", path.join(ROOT, f)], { encoding: "utf8" });
     assert.strictEqual(r.status, 0, `${f} syntax error: ${r.stderr}`);
   }
@@ -140,12 +140,26 @@ test("index.html inline scripts pass node --check", () => {
   }
 });
 
-test("ASSET_V and all ?v= queries equal 1201 and VERSION.txt is 12.0.1", () => {
-  assert.ok(html.includes('var ASSET_V = "1201";'));
+test("ASSET_V and all ?v= queries equal 1202 and VERSION.txt is 12.0.2", () => {
+  assert.ok(html.includes('var ASSET_V = "1202";'));
   const qs = [...html.matchAll(/\?v=([0-9a-zA-Z._-]+)/g)].map((m) => m[1]);
-  assert.ok(qs.length >= 14 && qs.every((v) => v === "1201"), `Unexpected ?v= values: ${qs}`);
-  assert.strictEqual(fs.readFileSync(path.join(ROOT, "VERSION.txt"), "utf8").trim(), "VideoPlayer 12.0.1");
+  assert.ok(qs.length >= 14 && qs.every((v) => v === "1202"), `Unexpected ?v= values: ${qs}`);
+  assert.strictEqual(fs.readFileSync(path.join(ROOT, "VERSION.txt"), "utf8").trim(), "VideoPlayer 12.0.2");
   assert.ok(swJs.includes("media-coordinator.js"), "coi-serviceworker.js precaches media-coordinator.js");
+});
+
+test("Video Translator is disconnected from all active application surfaces", () => {
+  const css = fs.readFileSync(path.join(ROOT, "styles/studio.css"), "utf8");
+  const petikHtml = fs.readFileSync(path.join(ROOT, "petik/index.html"), "utf8");
+  const manifest = fs.readFileSync(path.join(ROOT, "manifest.webmanifest"), "utf8");
+  assert.ok(!html.includes("data-ws-nav=\"translator\""), "main desktop/mobile navigation has no Translator tab");
+  assert.ok(!html.includes("Video Translator"), "main page and guide have no Translator UI copy");
+  assert.ok(!studioJs.includes("VideoTranslator") && !studioJs.includes("#translator"), "workspace shell has no Translator loader or route");
+  assert.ok(!swJs.includes("cdn.jsdelivr.net") && !swJs.includes("handleVideoTranslatorRemote"), "service worker has no remote Translator handler");
+  assert.ok(swJs.includes("vp-video-translator-models-v1") && swJs.includes("vp-video-translator-remote-v1"), "service worker removes only the two known legacy Translator caches");
+  assert.ok(!css.includes("#videoTranslatorView"), "studio CSS has no Translator view selector");
+  assert.ok(!petikHtml.includes("#translator") && !petikHtml.includes(">Translator<"), "Petik navigation has no Translator destination");
+  assert.ok(!manifest.includes("Video Translator") && !manifest.includes("terjemahkan subtitle"), "PWA metadata no longer advertises Translator");
 });
 
 /* ========== 2. VIEW RESULTS BUTTON FIX ========== */
