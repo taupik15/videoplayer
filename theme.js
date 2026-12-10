@@ -1,4 +1,4 @@
-/* VideoPlayer v12.0.0 — Tema Light Cream Studio (bawaan), Gelap AMOLED, dan Ikuti Sistem.
+/* VideoPlayer v12.0.2 — Tema Light Cream Studio (bawaan), Gelap AMOLED, dan Ikuti Sistem.
    Hanya lapisan tema: tidak menyentuh DSP, worker, exporter, atau jalur proses.
    Dimuat di <head> agar tema terpasang sebelum halaman digambar (tanpa kedipan).
    Pilihan disimpan di kunci `videoplayer-v10-theme`; kunci riwayat dan PROCESS_SETTINGS_KEY tidak disentuh. */

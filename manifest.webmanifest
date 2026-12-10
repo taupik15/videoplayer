@@ -1,7 +1,7 @@
 {
-  "name": "VideoPlayer — Vocal Remover & Video Translator",
+  "name": "VideoPlayer — Vocal Remover Studio",
   "short_name": "VideoPlayer",
-  "description": "Pisahkan vokal, terjemahkan subtitle, dan kelola media langsung di perangkat.",
+  "description": "Pisahkan vokal dan kelola media langsung di perangkat.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",

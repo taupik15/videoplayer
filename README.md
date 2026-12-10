@@ -1,8 +1,10 @@
-# VideoPlayer v10.24.12 — Vocal Remover + Petik Downloader
+# VideoPlayer v12.0.2 — Vocal Studio + Petik Downloader
+
+> **Current shell release: VideoPlayer v12.0.2 (ASSET_V 1202).** The legacy Video Translator workspace, navigation, lazy loader, and remote runtime cache have been disconnected. Vocal Studio, Media Library, and the standalone Petik Downloader remain available. The `video-translator/` source folder is intentionally left in the repository archive for manual deletion.
 
 Static browser application for GitHub Pages (no Node.js, no build step). It provides two top-level pages in one repository: the VideoPlayer Vocal Remover at the repository root and the Petik Website v3.17.10 under `petik/`. They remain separate pages, not an iframe and not merged application code.
 
-## Highlights (v10.24.12 · ASSET_V 1086)
+## Historical Highlights (v10.24.12 · ASSET_V 1086)
 
 - **Accurate Server Errors & Faster FLAC Downloads (`v10.24.12` / Petik `v3.17.10`)**:
   - Petik Downloader (`petik-app-v3_16.js`) no longer retries definitive size/conversion errors twice or falls back to Cobalt (which previously hid Petik's real error behind Cobalt's `"anti-bot"` message).
@@ -28,8 +30,8 @@ Static browser application for GitHub Pages (no Node.js, no build step). It prov
 
 ```text
 videoplayer/
-  index.html                 # Vocal Remover, COEP enabled (ASSET_V 1086)
-  VERSION.txt                # VideoPlayer 10.24.12
+  index.html                 # Vocal Studio, COEP enabled (ASSET_V 1202)
+  VERSION.txt                # VideoPlayer 12.0.2
   coi-serviceworker.js       # COEP/COOP + offline cache incl. lib/lame.min.js (excludes /petik/)
   worker.js / dsp.js / dsp-worker.js / dsp-pool.js / pipeline.js / spleeter-stages.js
   exporter.js / encoder.js / mp4mux.js / vp9webm.js / zip.js
@@ -40,6 +42,7 @@ videoplayer/
   ort/                       # Local ONNX Runtime Web WASM & WebGPU bundles
   icons/                     # VideoPlayer PWA icons
   petik/                     # Standalone Petik Website (v3.17.10)
+  video-translator/          # Legacy files; no longer loaded and safe to delete
     VERSION.txt
     index.html
     favicon.svg
@@ -67,4 +70,4 @@ videoplayer/
 
 1. Extract the release ZIP (Full or Patch).
 2. Upload the contents into the root of `taupik15/videoplayer` (keeping `lib/`, `petik/`, `models/`, and `ort/` at the repo root).
-3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1086` activates cleanly.
+3. After GitHub Pages publishes, open `https://taupik15.github.io/videoplayer/` once — tap **Muat ulang** on the update banner if prompted so `coi-serviceworker.js?v=1202` activates cleanly.

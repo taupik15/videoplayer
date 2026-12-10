@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4efe6">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1201"></script>
+<script src="theme.js?v=1202"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v12.0.1 — Multimedia Studio</title>
-<link rel="stylesheet" href="styles/studio.css?v=1201">
+<title>VideoPlayer v12.0.2 — Multimedia Studio</title>
+<link rel="stylesheet" href="styles/studio.css?v=1202">
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1201";
+var ASSET_V = "1202";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -109,7 +109,7 @@ var ASSET_V = "1201";
       </div>
       <div class="studio-brand-copy">
         <span class="studio-brand-name">VideoPlayer</span>
-        <span class="studio-brand-ver">Studio · v12.0.1</span>
+        <span class="studio-brand-ver">Studio · v12.0.2</span>
       </div>
     </div>
 
@@ -120,10 +120,6 @@ var ASSET_V = "1201";
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
           <span>Vocal Studio</span>
         </a>
-        <button class="nav-tab" id="navVideoTranslator" type="button" data-ws-nav="translator" aria-controls="videoTranslatorView">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM8 20h8M12 16v4M8 9h8M8 12h5"/></svg>
-          <span>Video Translator</span>
-        </button>
         <button class="nav-tab" id="navLibrary" type="button" data-ws-nav="library" aria-controls="libraryView">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
           <span>Media Library</span>
@@ -644,7 +640,7 @@ var ASSET_V = "1201";
         </div>
 
         <footer class="studio-footer">
-          <p id="ver">VideoPlayer · versi 12.0.1</p>
+          <p id="ver">VideoPlayer · versi 12.0.2</p>
           Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). ONNX Runtime Web 1.22.0 · WASM/WebGPU · 100% lokal di perangkat.
         </footer>
       </section>
@@ -697,10 +693,6 @@ var ASSET_V = "1201";
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
     <span>Studio</span>
   </a>
-  <button type="button" data-ws-nav="translator">
-    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM8 20h8M12 16v4M8 9h8M8 12h5"/></svg>
-    <span>Translator</span>
-  </button>
   <button type="button" data-ws-nav="library">
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
     <span>Library</span>
@@ -727,10 +719,9 @@ var ASSET_V = "1201";
 <dialog id="guideDialog" class="guide" aria-labelledby="guideTitle">
 <div class="guide-head"><h2 id="guideTitle">Panduan dan Tentang</h2><button id="guideClose" type="button" class="ghost">Tutup</button></div>
 <div class="guide-body">
-<h3>Workspace VideoPlayer v12.0.1</h3>
+<h3>Workspace VideoPlayer v12.0.2</h3>
 <ol>
 <li><strong>Vocal Studio:</strong> Masukkan file lokal, tautan publik, atau batch; pantau waveform audio; pilih model &amp; 1–3 threads langsung di Inspector; lalu ekspor audio atau video client-side.</li>
-<li><strong>Video Translator:</strong> Preview video utama, timeline subtitle interaktif, editor teks &amp; timestamp, serta ekspor SRT/VTT/video bersubtitle lokal.</li>
 <li><strong>Media Library:</strong> Kelola hasil sesi, riwayat pemrosesan, antrean batch, serta penyimpanan &amp; buffer sementara dalam tampilan Grid atau Daftar.</li>
 <li><strong>Petik Downloader:</strong> Halaman terpisah (bebas COEP/COOP) untuk mengunduh media publik.</li>
 </ol>
@@ -741,7 +732,7 @@ var ASSET_V = "1201";
 <li>Bila proses terhenti, gunakan <strong>Lanjutkan dari bagian terakhir</strong>.</li>
 </ul>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 12.0.1.</p>
+<p id="guideVersion">VideoPlayer versi 12.0.2.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -936,18 +927,18 @@ var ASSET_V = "1201";
 </div>
 </dialog>
 
-<script src="exporter.js?v=1201"></script>
-<script src="mp4mux.js?v=1201"></script>
-<script src="zip.js?v=1201"></script>
-<script src="vp9webm.js?v=1201"></script>
-<script src="petik.js?v=1201"></script>
-<script src="mobile.js?v=1201"></script>
-<script src="convenience.js?v=1201"></script>
-<script src="pipeline.js?v=1201"></script>
-<script src="dsp-pool.js?v=1201"></script>
-<script src="firstproc.js?v=1201"></script>
-<script src="media-coordinator.js?v=1201"></script>
-<script src="studio-ui.js?v=1201"></script>
+<script src="exporter.js?v=1202"></script>
+<script src="mp4mux.js?v=1202"></script>
+<script src="zip.js?v=1202"></script>
+<script src="vp9webm.js?v=1202"></script>
+<script src="petik.js?v=1202"></script>
+<script src="mobile.js?v=1202"></script>
+<script src="convenience.js?v=1202"></script>
+<script src="pipeline.js?v=1202"></script>
+<script src="dsp-pool.js?v=1202"></script>
+<script src="firstproc.js?v=1202"></script>
+<script src="media-coordinator.js?v=1202"></script>
+<script src="studio-ui.js?v=1202"></script>
 
 <script>
 (function () {
@@ -2871,7 +2862,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 12.0.1 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 12.0.2 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
@@ -2910,7 +2901,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "12.0.1",
+        version: "12.0.2",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),

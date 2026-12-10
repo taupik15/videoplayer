@@ -1,4 +1,4 @@
-/* VideoPlayer v12.0.1 — Studio Shell, Waveform Deck, Inspector Controls & Media Library Controller.
+/* VideoPlayer v12.0.2 — Studio Shell, Waveform Deck, Inspector Controls & Media Library Controller.
  * Pure UI & orchestration layer; does not modify DSP, ONNX, Worker, or client-side export pipelines. */
 (function (root) {
   "use strict";
@@ -64,7 +64,6 @@
     var actionBar = $("actionBar");
     var activeWorkspace = "vocal";
     var actionWasHidden = actionBar ? actionBar.hidden : false;
-    var vtAppStarted = false, vtLoading = false;
 
     /* ---------- 0. Register Independent Master Media Players for Exclusive Playback ---------- */
     if (root.VPMediaCoordinator && root.VPMediaCoordinator.shared) {
@@ -75,51 +74,7 @@
       });
     }
 
-    /* ---------- 1. Workspace Navigation (Vocal Studio / Video Translator / Media Library) ---------- */
-    function ensureTranslatorView() {
-      var view = $("videoTranslatorView");
-      if (view) return view;
-      view = doc.createElement("section");
-      view.id = "videoTranslatorView";
-      view.className = "app-view";
-      view.hidden = true;
-      view.setAttribute("aria-labelledby", "vtHeading");
-      view.tabIndex = -1;
-      if (vocalView && vocalView.parentNode) {
-        vocalView.insertAdjacentElement("afterend", view);
-      }
-      return view;
-    }
-
-    function ensureTranslatorAssets() {
-      var assetV = String(root.ASSET_V || "1201");
-      if (!doc.querySelector('link[data-vt-styles="1"]')) {
-        var link = doc.createElement("link");
-        link.rel = "stylesheet";
-        link.dataset.vtStyles = "1";
-        link.href = new URL("video-translator/styles.css?v=" + encodeURIComponent(assetV), doc.baseURI).href;
-        doc.head.appendChild(link);
-      }
-      var view = ensureTranslatorView();
-      if (!vtAppStarted && !vtLoading) {
-        vtLoading = true;
-        var script = doc.createElement("script");
-        script.src = new URL("video-translator/app.js?v=" + encodeURIComponent(assetV), doc.baseURI).href;
-        script.onload = function () {
-          vtLoading = false;
-          if (root.VideoTranslatorApp && typeof root.VideoTranslatorApp.mount === "function") {
-            root.VideoTranslatorApp.mount(view);
-            vtAppStarted = true;
-          }
-        };
-        script.onerror = function () {
-          vtLoading = false;
-          view.innerHTML = '<div class="vt-card"><strong>Video Translator gagal dimuat.</strong><p class="vt-muted">Periksa koneksi saat pembaruan pertama, lalu muat ulang halaman.</p></div>';
-        };
-        doc.head.appendChild(script);
-      }
-    }
-
+    /* ---------- 1. Workspace Navigation (Vocal Studio / Media Library) ---------- */
     function setNavActive(name) {
       Array.prototype.forEach.call(doc.querySelectorAll("[data-ws-nav]"), function (el) {
         var match = el.getAttribute("data-ws-nav") === name;
@@ -130,15 +85,12 @@
     }
 
     function switchWorkspace(name, updateHash) {
-      if (name !== "vocal" && name !== "translator" && name !== "library") name = "vocal";
-      var vtView = ensureTranslatorView();
+      if (name !== "vocal" && name !== "library") name = "vocal";
       if (activeWorkspace === "vocal" && name !== "vocal") pauseMediaIn(vocalView);
-      if (activeWorkspace === "translator" && name !== "translator") pauseMediaIn(vtView);
       if (activeWorkspace === "library" && name !== "library") pauseMediaIn(libraryView);
 
       activeWorkspace = name;
       if (vocalView) vocalView.hidden = name !== "vocal";
-      if (vtView) vtView.hidden = name !== "translator";
       if (libraryView) libraryView.hidden = name !== "library";
 
       if (actionBar) {
@@ -147,24 +99,19 @@
       }
 
       setNavActive(name);
-      if (topbarTitle) {
-        topbarTitle.textContent = name === "vocal" ? "Vocal Studio"
-          : (name === "translator" ? "Video Translator" : "Media Library");
-      }
-
-      if (name === "translator") ensureTranslatorAssets();
+      if (topbarTitle) topbarTitle.textContent = name === "vocal" ? "Vocal Studio" : "Media Library";
       if (name === "library") renderLibrary();
 
       if (updateHash !== false) {
         try {
-          var targetHash = name === "vocal" ? "" : ("#" + name);
+          var targetHash = name === "vocal" ? "" : "#library";
           if (root.history && root.history.replaceState) {
             root.history.replaceState(null, "", root.location.pathname + root.location.search + targetHash);
           }
         } catch (e) {}
       }
 
-      var targetEl = name === "vocal" ? vocalView : (name === "translator" ? vtView : libraryView);
+      var targetEl = name === "vocal" ? vocalView : libraryView;
       if (targetEl) targetEl.focus({ preventScroll: true });
     }
 
@@ -176,13 +123,6 @@
         switchWorkspace(ws, true);
       });
     });
-
-    root.VideoTranslatorShell = {
-      open: function () { switchWorkspace("translator", true); },
-      close: function () { switchWorkspace("vocal", true); },
-      openLibrary: function () { switchWorkspace("library", true); },
-      switchWorkspace: switchWorkspace
-    };
 
     /* Topbar & Sidebar utility shortcuts */
     var quickGuide = $("topbarGuide"), navGuide = $("navGuide");
@@ -797,8 +737,7 @@
     /* ---------- 9. Hash Routing on Initial Load & Hashchange ---------- */
     function applyHashRoute() {
       var h = String(root.location && root.location.hash || "").toLowerCase();
-      if (h === "#translator") switchWorkspace("translator", false);
-      else if (h === "#library") switchWorkspace("library", false);
+      if (h === "#library") switchWorkspace("library", false);
       else switchWorkspace("vocal", false);
     }
     applyHashRoute();
