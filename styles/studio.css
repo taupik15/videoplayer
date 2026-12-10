@@ -389,7 +389,7 @@ main.studio-canvas {
   flex: 1;
 }
 .app-view { display: grid; gap: 14px; min-width: 0; align-content: start; }
-#vocalView:focus, #videoTranslatorView:focus, #libraryView:focus { outline: none; }
+#vocalView:focus, #libraryView:focus { outline: none; }
 
 /* ==========================================================================
    2. VOCAL STUDIO WORKSPACE (2-Pane Professional Studio Layout)
