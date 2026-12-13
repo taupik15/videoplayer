@@ -259,6 +259,12 @@ body{
   background:var(--petik-surface2);border:1px solid var(--petik-line);
   font-size:13px;color:var(--petik-fg);
 }
+.source-info-box{
+  white-space:pre-line;padding:10px 12px;margin:8px 0 10px;border-radius:10px;
+  background:var(--petik-surface2);border:1px solid var(--petik-line);
+  font-size:13px;line-height:1.45;color:var(--petik-fg);
+}
+.source-info-box[hidden]{display:none}
 
 /* Consistent keyboard focus-visible across all interactive elements */
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{

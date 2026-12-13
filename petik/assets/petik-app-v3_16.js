@@ -49,6 +49,8 @@
     platform: $('result-platform'), duration: $('result-duration'), title: $('result-title'), author: $('result-author'),
     modeSummary: $('mode-summary'), formatSummary: $('format-summary'), note: $('availability-note'),
     saveOpen: $('save-open'), saveLabel: $('save-label'), saveDialog: $('save-dialog'), saveDialogTitle: $('save-dialog-title'),
+    saveSourceInfo: $('save-source-info'), gallerySourceInfo: $('gallery-source-info'),
+    galleryVideoHelp: $('gallery-video-help'), galleryAudioHelp: $('gallery-audio-help'), galleryAudioQualityLabel: $('gallery-audio-quality-label'),
     qualityLabel: $('quality-label'), qualitySelect: $('quality-select'), qualityHelp: $('quality-help'), confirmSave: $('confirm-save'),
     formatLabel: $('format-label'), formatSelect: $('format-select'),
     manager: $('download-manager'), managerTitle: $('manager-title'), managerStatus: $('manager-status'), manualDownload: $('manual-download'),
@@ -1134,22 +1136,77 @@
     if (state.media.kind === 'legacy') return currentModeOptions();
     return [];
   }
+  function activeSavePolicy(overrideFormat) {
+    const P = window.PetikFormatPolicy;
+    if (!P || !state.media) return null;
+    const caps = activeServerCapabilities();
+    if (state.mode === 'audio') {
+      return P.resolveAudioPolicy(state.media, caps, overrideFormat || state.audioFormat, state.audioQuality);
+    }
+    return P.resolveVideoPolicy(state.media, caps, overrideFormat || state.videoFormat, state.selectedQuality);
+  }
   function activeQualityOptions() {
-    if (state.mode === 'audio' && state.media?.kind === 'native') {
-      const caps = activeServerCapabilities();
-      const baseOptions = [
-        { id: 'best', label: 'Tertinggi / tanpa pembatasan bitrate' },
-        { id: '320', label: 'Target 320 kbps' }, { id: '256', label: 'Target 256 kbps' },
-        { id: '192', label: 'Target 192 kbps' }, { id: '128', label: 'Target 128 kbps' }
-      ];
-      if (!caps.ffmpegAvailable) return [baseOptions[0]];
-      const allowed = Array.isArray(caps.opts?.audioBitrateKbps) && caps.opts.audioBitrateKbps.length
-        ? new Set(caps.opts.audioBitrateKbps.map((v) => String(v).toLowerCase()))
-        : null;
-      if (!allowed) return baseOptions;
-      return baseOptions.filter((opt) => opt.id === 'best' || allowed.has(opt.id));
+    if (state.media?.kind === 'piped') {
+      const streams = state.mode === 'audio' ? state.media.streams.audios : state.media.streams.videos;
+      return streams.map((item) => ({ id: item.id, label: item.label, item }));
+    }
+    const policy = activeSavePolicy(ui.formatSelect && !ui.formatSelect.hidden && ui.formatSelect.value ? ui.formatSelect.value : '');
+    if (policy) {
+      return state.mode === 'audio' ? policy.outputBitrates : policy.outputQualities;
     }
     return qualityOptions();
+  }
+
+  function renderSaveDialogForPolicy(overrideFormat) {
+    if (!state.media) return;
+    const isPiped = state.media.kind === 'piped';
+    const policy = activeSavePolicy(overrideFormat);
+    const canConvert = state.media.kind === 'native';
+    const caps = activeServerCapabilities();
+    if (canConvert && caps.ffmpegStatus === 'unknown' && caps.base) {
+      ensureServerCapabilities(caps.base, () => {
+        if (ui.saveDialog.open) renderSaveDialogForPolicy(ui.formatSelect.value);
+      });
+    }
+    if (ui.saveSourceInfo) {
+      const lines = policy && policy.summaryLines ? policy.summaryLines : [];
+      ui.saveSourceInfo.textContent = lines.join('\n');
+      ui.saveSourceInfo.hidden = !lines.length;
+    }
+    if (state.mode === 'audio') {
+      ui.saveDialogTitle.textContent = 'Simpan audio';
+      ui.formatLabel.textContent = 'Format audio';
+      ui.qualityLabel.textContent = 'Kualitas / bitrate audio';
+      const fmts = policy ? policy.outputFormats : [{ id: 'original', label: 'Format asli' }];
+      ui.formatLabel.hidden = isPiped;
+      ui.formatSelect.hidden = isPiped;
+      ui.formatSelect.innerHTML = fmts.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+      ui.formatSelect.value = policy ? policy.selectedFormat : fmts[0].id;
+      const showBr = isPiped ? true : (policy ? policy.showBitrate : true);
+      ui.qualityLabel.hidden = !showBr;
+      ui.qualitySelect.hidden = !showBr;
+      const qOpts = isPiped ? activeQualityOptions() : (policy ? policy.outputBitrates : [{ id: 'best', label: 'Asli / terbaik yang tersedia' }]);
+      ui.qualitySelect.innerHTML = qOpts.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join('');
+      const selBr = isPiped ? String(qOpts[0]?.id || 'best') : (policy ? policy.selectedBitrate : String(qOpts[0]?.id || 'best'));
+      ui.qualitySelect.value = qOpts.some((o) => String(o.id) === selBr) ? selBr : String(qOpts[0]?.id || 'best');
+      ui.qualityHelp.textContent = policy ? policy.helpText : '';
+    } else {
+      ui.saveDialogTitle.textContent = 'Simpan video';
+      ui.formatLabel.textContent = 'Format video';
+      ui.qualityLabel.textContent = 'Resolusi video';
+      const fmts = policy ? policy.outputFormats : [{ id: 'original', label: 'Format asli' }];
+      ui.formatLabel.hidden = isPiped;
+      ui.formatSelect.hidden = isPiped;
+      ui.formatSelect.innerHTML = fmts.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+      ui.formatSelect.value = policy ? policy.selectedFormat : fmts[0].id;
+      ui.qualityLabel.hidden = false;
+      ui.qualitySelect.hidden = false;
+      const qOpts = isPiped ? activeQualityOptions() : (policy ? policy.outputQualities : qualityOptions());
+      ui.qualitySelect.innerHTML = qOpts.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join('');
+      const selQ = isPiped ? String(qOpts[0]?.id || 'max') : (policy ? policy.selectedQuality : 'max');
+      ui.qualitySelect.value = qOpts.some((o) => String(o.id) === selQ) ? selQ : String(qOpts[0]?.id || 'max');
+      ui.qualityHelp.textContent = policy ? policy.helpText : '';
+    }
   }
 
   function openSaveDialog() {
@@ -1159,9 +1216,11 @@
       const providerName = musicPlatform === 'spotify' ? 'Spotify' : 'Apple Music';
       ui.saveDialogTitle.textContent = 'Simpan Audio';
       ui.qualityLabel.textContent = 'Penyimpanan melalui layanan resmi';
+      ui.qualityLabel.hidden = false;
       ui.qualitySelect.hidden = true;
       ui.formatLabel.hidden = true;
       ui.formatSelect.hidden = true;
+      if (ui.saveSourceInfo) ui.saveSourceInfo.hidden = true;
       ui.qualityHelp.textContent = musicPlatform === 'spotify'
         ? 'Petik tidak dapat mengekspor audio dari streaming Spotify. Tombol berikut membuka lagu di Spotify agar kamu dapat menyimpannya ke koleksi atau mengunduh offline melalui aplikasi resmi sesuai akunmu.'
         : 'Preview Apple Music hanya untuk streaming dan tidak boleh disimpan sebagai file. Tombol berikut membuka lagu di Apple Music agar kamu dapat menambahkannya ke pustaka atau mengunduh offline melalui aplikasi resmi.';
@@ -1170,51 +1229,16 @@
       ui.saveDialog.showModal();
       return;
     }
-    ui.qualitySelect.hidden = false;
-    ui.confirmSave.textContent = 'Unduh sekarang';
     const options = activeQualityOptions();
     if (!options.length) { setStatus(`Tidak ada ${state.mode === 'audio' ? 'audio' : 'video'} yang tersedia dari tautan ini.`, 'error'); return; }
-    ui.qualitySelect.innerHTML = options.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join('');
-    const preferredQuality = state.mode === 'audio' ? state.audioQuality : state.selectedQuality;
-    if (options.some((item) => String(item.id) === preferredQuality)) ui.qualitySelect.value = preferredQuality;
-    else ui.qualitySelect.value = String(options[0].id);
-    const canConvert = state.media.kind === 'native';
-    ui.formatLabel.hidden = !canConvert;
-    ui.formatSelect.hidden = !canConvert;
-    const caps = activeServerCapabilities();
-    const pendingVerify = caps.ffmpegStatus === 'unknown';
-    if (canConvert && pendingVerify && caps.base) {
-      ensureServerCapabilities(caps.base, () => {
-        if (ui.saveDialog.open) openSaveDialog();
-      });
-    }
-    if (state.mode === 'audio') {
-      ui.saveDialogTitle.textContent = 'Simpan audio';
-      ui.qualityLabel.textContent = 'Kualitas / bitrate audio';
-      ui.formatLabel.textContent = 'Format audio';
-      ui.formatSelect.innerHTML = '<option value="original">Format asli</option><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="wav">WAV</option><option value="flac">FLAC</option>';
-      ui.formatSelect.value = state.audioFormat || 'original';
-      if (canConvert) filterSelectByAllowed(ui.formatSelect, caps.ffmpegAvailable ? caps.opts?.audioFormats : ['original'], 0);
-      if (state.media.kind === 'piped') ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan bitrate tidak dikonversi oleh Petik.';
-      else if (caps.ffmpegStatus === 'unknown') ui.qualityHelp.textContent = 'Memeriksa kemampuan konversi server… Sementara ini hanya Format asli yang ditampilkan agar aman.';
-      else if (!caps.ffmpegAvailable) ui.qualityHelp.textContent = 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.';
-      else ui.qualityHelp.textContent = 'Format asli mempertahankan sumber. Target kbps diterapkan saat konversi; WAV/FLAC tidak memakai batas bitrate lossy. Konversi tidak menambah detail dari sumber.';
-    } else {
-      ui.saveDialogTitle.textContent = 'Simpan video';
-      ui.qualityLabel.textContent = 'Resolusi maksimum';
-      ui.formatLabel.textContent = 'Format video';
-      ui.formatSelect.innerHTML = '<option value="original">Format asli</option><option value="mp4">MP4</option>';
-      ui.formatSelect.value = state.videoFormat || 'original';
-      if (canConvert) filterSelectByAllowed(ui.formatSelect, caps.ffmpegAvailable ? caps.opts?.videoFormats : ['original'], 0);
-      if (state.media.kind === 'native') {
-        if (caps.ffmpegStatus === 'unknown') ui.qualityHelp.textContent = 'Memeriksa kemampuan konversi server… Sementara ini hanya Format asli yang ditampilkan agar aman.';
-        else if (!caps.ffmpegAvailable) ui.qualityHelp.textContent = 'Server aktif tidak memiliki FFmpeg, sehingga hanya Format asli yang tersedia.';
-        else ui.qualityHelp.textContent = 'Tertinggi memilih resolusi terbaik yang tersedia. Pilihan angka membatasi tinggi tanpa upscale; pembatasan resolusi dapat mengubah kontainer menjadi MP4.';
-      } else ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan resolusi tidak dikonversi oleh Petik.';
-    }
+    ui.confirmSave.textContent = 'Unduh sekarang';
+    renderSaveDialogForPolicy();
     ui.confirmSave.disabled = false;
     if (!ui.saveDialog.open) ui.saveDialog.showModal();
   }
+  ui.formatSelect.addEventListener('change', () => {
+    if (ui.saveDialog.open) renderSaveDialogForPolicy(ui.formatSelect.value);
+  });
   function truncateText(text, max) {
     const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
     if (!max || s.length <= max) return s;
@@ -1381,12 +1405,12 @@
     state.lastTunnelError = '';
     state.primaryDownloadError = '';
     state.downloadErrors = [];
-    const selectedId = ui.qualitySelect.value;
+    const selectedId = ui.qualitySelect.hidden ? (state.mode === 'audio' ? 'best' : 'max') : (ui.qualitySelect.value || (state.mode === 'audio' ? 'best' : 'max'));
     if (state.mode === 'audio') state.audioQuality = selectedId;
     else state.selectedQuality = selectedId;
     savePreferences();
     const option = activeQualityOptions().find((item) => String(item.id) === selectedId) || activeQualityOptions()[0];
-    const outputFormat = ui.formatSelect.hidden ? 'original' : ui.formatSelect.value;
+    const outputFormat = ui.formatSelect.hidden ? 'original' : (ui.formatSelect.value || 'original');
     const audioQuality = state.mode === 'audio' ? selectedId : 'best';
     if (state.mode === 'audio') state.audioFormat = outputFormat; else state.videoFormat = outputFormat;
     if (state.mode === 'audio') state.audioQuality = audioQuality;
@@ -1512,6 +1536,55 @@
     }
   }
 
+  function renderGalleryPolicy(eligible, types, overrideAudioFormat) {
+    const P = window.PetikFormatPolicy;
+    const caps = activeServerCapabilities();
+    const srvOpts = caps.opts;
+    const photoSides = eligible
+      .filter((it) => (it.type || (it.kind === 'video' ? 'video' : it.kind === 'audio' ? 'audio' : 'photo')) === 'photo')
+      .map((it) => Math.max(Number(it.width || 0), Number(it.height || 0)))
+      .filter((s) => Number.isFinite(s) && s > 0);
+    const maxPhotoSide = photoSides.length ? Math.max(...photoSides) : 0;
+    filterSelectByAllowed(ui.galleryPhotoFormat, caps.ffmpegAvailable ? srvOpts?.photoFormats : ['original'], 0);
+    filterSelectByAllowed(ui.galleryPhotoResolution, caps.ffmpegAvailable ? srvOpts?.photoMaxSidePixels : ['max'], maxPhotoSide);
+
+    const summaryLines = [];
+    if (P) {
+      if (state.mode === 'audio') {
+        const aPolicy = P.resolveGalleryPolicy(eligible, 'audio', caps, {
+          audioFormat: overrideAudioFormat || state.audioFormat,
+          audioQuality: state.audioQuality
+        });
+        ui.galleryAudioFormat.innerHTML = aPolicy.outputFormats.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+        ui.galleryAudioFormat.value = aPolicy.selectedFormat;
+        ui.galleryAudioQuality.innerHTML = aPolicy.outputBitrates.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+        ui.galleryAudioQuality.value = aPolicy.selectedBitrate;
+        ui.galleryAudioQuality.hidden = !aPolicy.showBitrate;
+        if (ui.galleryAudioQualityLabel) ui.galleryAudioQualityLabel.hidden = !aPolicy.showBitrate;
+        if (ui.galleryAudioHelp) ui.galleryAudioHelp.textContent = aPolicy.helpText;
+        summaryLines.push(...(aPolicy.summaryLines || []));
+      } else if (types.has('video')) {
+        const vPolicy = P.resolveGalleryPolicy(eligible, 'video', caps, {
+          videoFormat: state.videoFormat,
+          videoQuality: state.selectedQuality
+        });
+        ui.galleryVideoFormat.innerHTML = vPolicy.outputFormats.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+        ui.galleryVideoFormat.value = vPolicy.selectedFormat;
+        ui.galleryVideoQuality.innerHTML = vPolicy.outputQualities.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+        ui.galleryVideoQuality.value = vPolicy.selectedQuality;
+        if (ui.galleryVideoHelp) ui.galleryVideoHelp.textContent = vPolicy.helpText;
+        summaryLines.push(...(vPolicy.summaryLines || []));
+      }
+    }
+    if (ui.gallerySourceInfo) {
+      ui.gallerySourceInfo.textContent = summaryLines.join('\n');
+      ui.gallerySourceInfo.hidden = !summaryLines.length;
+    }
+  }
+
+  let lastGalleryEligible = [];
+  let lastGalleryTypes = new Set();
+
   function openGallerySettings() {
     const selected = galleryMediaItems().filter((item, index) => state.selectedMedia.has(mediaItemId(item, index)));
     if (!selected.length) { setStatus('Pilih minimal satu media.', 'error'); return; }
@@ -1522,36 +1595,25 @@
       return;
     }
     const types = new Set(eligible.map(typeOf));
+    lastGalleryEligible = eligible;
+    lastGalleryTypes = types;
     const caps = activeServerCapabilities();
     if (caps.ffmpegStatus === 'unknown' && caps.base) {
       ensureServerCapabilities(caps.base, () => {
         if (ui.gallerySettingsDialog.open) openGallerySettings();
       });
     }
-    const srvOpts = caps.opts;
-    const videoHeights = eligible
-      .filter((it) => typeOf(it) === 'video')
-      .map((it) => Number(it.height || it.maxHeight || 0))
-      .filter((h) => Number.isFinite(h) && h > 0);
-    const maxVideoHeight = videoHeights.length ? Math.max(...videoHeights) : 0;
-    const photoSides = eligible
-      .filter((it) => typeOf(it) === 'photo')
-      .map((it) => Math.max(Number(it.width || 0), Number(it.height || 0)))
-      .filter((s) => Number.isFinite(s) && s > 0);
-    const maxPhotoSide = photoSides.length ? Math.max(...photoSides) : 0;
-
-    filterSelectByAllowed(ui.galleryPhotoFormat, caps.ffmpegAvailable ? srvOpts?.photoFormats : ['original'], 0);
-    filterSelectByAllowed(ui.galleryPhotoResolution, caps.ffmpegAvailable ? srvOpts?.photoMaxSidePixels : ['max'], maxPhotoSide);
-    filterSelectByAllowed(ui.galleryVideoFormat, caps.ffmpegAvailable ? srvOpts?.videoFormats : ['original'], 0);
-    filterSelectByAllowed(ui.galleryVideoQuality, caps.ffmpegAvailable ? srvOpts?.videoMaxHeight : ['max'], maxVideoHeight);
-    filterSelectByAllowed(ui.galleryAudioFormat, caps.ffmpegAvailable ? srvOpts?.audioFormats : ['original'], 0);
-    filterSelectByAllowed(ui.galleryAudioQuality, caps.ffmpegAvailable ? srvOpts?.audioBitrateKbps : ['best'], 0);
-
+    renderGalleryPolicy(eligible, types);
     ui.photoSettings.hidden = state.mode !== 'video' || !types.has('photo');
     ui.videoSettings.hidden = state.mode !== 'video' || !types.has('video');
     ui.audioSettings.hidden = state.mode !== 'audio' || !(types.has('video') || types.has('audio'));
     if (!ui.gallerySettingsDialog.open) ui.gallerySettingsDialog.showModal();
   }
+  ui.galleryAudioFormat.addEventListener('change', () => {
+    if (ui.gallerySettingsDialog.open && lastGalleryEligible.length) {
+      renderGalleryPolicy(lastGalleryEligible, lastGalleryTypes, ui.galleryAudioFormat.value);
+    }
+  });
 
   function confirmGallerySettings() {
     state.gallerySettings = {
