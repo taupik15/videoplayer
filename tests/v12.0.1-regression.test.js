@@ -140,11 +140,11 @@ test("index.html inline scripts pass node --check", () => {
   }
 });
 
-test("ASSET_V and all ?v= queries equal 1203 and VERSION.txt is 12.0.3", () => {
-  assert.ok(html.includes('var ASSET_V = "1203";'));
+test("ASSET_V and all ?v= queries equal 1204 and VERSION.txt is 12.0.4", () => {
+  assert.ok(html.includes('var ASSET_V = "1204";'));
   const qs = [...html.matchAll(/\?v=([0-9a-zA-Z._-]+)/g)].map((m) => m[1]);
-  assert.ok(qs.length >= 14 && qs.every((v) => v === "1203"), `Unexpected ?v= values: ${qs}`);
-  assert.strictEqual(fs.readFileSync(path.join(ROOT, "VERSION.txt"), "utf8").trim(), "VideoPlayer 12.0.3");
+  assert.ok(qs.length >= 14 && qs.every((v) => v === "1204"), `Unexpected ?v= values: ${qs}`);
+  assert.strictEqual(fs.readFileSync(path.join(ROOT, "VERSION.txt"), "utf8").trim(), "VideoPlayer 12.0.4");
   assert.ok(swJs.includes("media-coordinator.js"), "coi-serviceworker.js precaches media-coordinator.js");
 });
 
