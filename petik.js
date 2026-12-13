@@ -5,8 +5,14 @@
   "use strict";
 
   var API = {
-    social: ["https://petik-universal-api-masx.onrender.com"],
-    youtube: ["https://petik-universal-api-i3u5.onrender.com"]
+    social: [
+      "https://petik-universal-api-masx.onrender.com",
+      "https://petik-universal-api-0bsc.onrender.com"
+    ],
+    youtube: [
+      "https://petik-universal-api-i3u5.onrender.com",
+      "https://petik-universal-api-wnjn.onrender.com"
+    ]
   };
   // Cobalt digunakan untuk preview dan fallback ekstraksi audio-only.
   // Video penuh diambil dari API Petik hanya setelah pengguna menekan Unduh Video,
@@ -291,9 +297,19 @@
     return truncateText(s, 220);
   }
 
+  function isDegradedHealth(health) {
+    var cap = health && health.requestCapacity;
+    if (!cap || typeof cap !== "object") return false;
+    var state = String(cap.capacityState || "").toLowerCase();
+    if (state === "high_memory" || state === "busy") return true;
+    if (typeof cap.downloadSlotsAvailable === "number" && cap.downloadSlotsAvailable <= 0) return true;
+    return false;
+  }
+
   async function resolveApi(route, signal) {
     var bases = getApiBases(route.role);
     var failures = [];
+    var degradedFallback = null;
     for (var i = 0; i < bases.length; i++) {
       try {
         var health = await getHealth(bases[i], route.role, signal);
@@ -303,13 +319,18 @@
           }
           throw new Error("API Petik aktif belum mencantumkan layanan " + route.platform + ".");
         }
-        return { base: bases[i], role: route.role, health: health };
+        var candidate = { base: bases[i], role: route.role, health: health };
+        if (isDegradedHealth(health) && i < bases.length - 1) {
+          if (!degradedFallback) degradedFallback = candidate;
+          continue;
+        }
+        return candidate;
       } catch (e) {
         if (signal && signal.aborted) throw e;
         failures.push(e.message || String(e));
-        /* Only continue to a second known social endpoint after a failed health check. */
       }
     }
+    if (degradedFallback) return degradedFallback;
     throw new Error("API Petik " + route.role + " belum dapat dipastikan aktif. " + failures.join(" | "));
   }
 
@@ -522,27 +543,57 @@
         format: mode === "audio" ? (options.format || "original") : "original",
         audioQuality: mode === "audio" ? (options.audioQuality || "best") : "best"
       };
+      var candidateBases = [inspection.api.base];
+      var poolBases = getApiBases(inspection.route.role);
+      for (var bi = 0; bi < poolBases.length; bi++) {
+        if (candidateBases.indexOf(poolBases[bi]) < 0) candidateBases.push(poolBases[bi]);
+      }
+      var activeBase = inspection.api.base;
       var response = null;
+      var lastFetchErr = null;
+      var failoverStatuses = [408, 425, 429, 500, 502, 503, 504];
       var retryableStatuses = inspection.route.platform === "youtube"
         ? [408, 425, 500, 502, 503, 504]
         : [408, 425, 429, 500, 502, 503, 504];
-      for (var attempt = 1; attempt <= 2; attempt++) {
-        response = await fetch(inspection.api.base + "/api/download", {
-          method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
-          headers: { "Accept": "application/json", "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (response.ok || retryableStatuses.indexOf(response.status) < 0 || attempt === 2) break;
-        await new Promise(function (resolve, reject) {
-          if (timeout.signal && timeout.signal.aborted) { reject(timeout.signal.reason || new Error("Dibatalkan.")); return; }
-          var t = setTimeout(function () {
-            if (timeout.signal) timeout.signal.removeEventListener("abort", onAb);
-            resolve();
-          }, 1200);
-          function onAb() { clearTimeout(t); reject(timeout.signal.reason || new Error("Dibatalkan.")); }
-          if (timeout.signal) timeout.signal.addEventListener("abort", onAb, { once: true });
-        });
+      for (var serverIdx = 0; serverIdx < candidateBases.length; serverIdx++) {
+        activeBase = candidateBases[serverIdx];
+        var maxAttempts = candidateBases.length > 1 ? 1 : 2;
+        response = null;
+        lastFetchErr = null;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+          try {
+            response = await fetch(activeBase + "/api/download", {
+              method: "POST", mode: "cors", credentials: "omit", cache: "no-store", signal: timeout.signal,
+              headers: { "Accept": "application/json", "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+          } catch (netErr) {
+            if (timeout.signal && timeout.signal.aborted) throw netErr;
+            lastFetchErr = netErr;
+            break;
+          }
+          if (response.ok || retryableStatuses.indexOf(response.status) < 0 || attempt === maxAttempts) break;
+          await new Promise(function (resolve, reject) {
+            if (timeout.signal && timeout.signal.aborted) { reject(timeout.signal.reason || new Error("Dibatalkan.")); return; }
+            var t = setTimeout(function () {
+              if (timeout.signal) timeout.signal.removeEventListener("abort", onAb);
+              resolve();
+            }, 1200);
+            function onAb() { clearTimeout(t); reject(timeout.signal.reason || new Error("Dibatalkan.")); }
+            if (timeout.signal) timeout.signal.addEventListener("abort", onAb, { once: true });
+          });
+        }
+        if (response && response.ok) break;
+        var shouldFailover = serverIdx < candidateBases.length - 1 && (
+          lastFetchErr || (response && failoverStatuses.indexOf(response.status) >= 0)
+        );
+        if (shouldFailover) {
+          delete healthCache[inspection.route.role + ":" + activeBase];
+          continue;
+        }
+        break;
       }
+      if (!response && lastFetchErr) throw lastFetchErr;
       var task = await readJsonResponse(response);
       if (task.status !== "tunnel" || typeof task.url !== "string") {
         throw new Error("API Petik tidak mengembalikan tautan file " + (mode === "audio" ? "audio" : "video") + " yang valid.");
@@ -557,7 +608,7 @@
       }
       var fileUrl;
       try { fileUrl = new URL(task.url); } catch (e) { throw new Error("Tautan sementara dari Petik tidak valid."); }
-      var baseOrigin = new URL(inspection.api.base).origin;
+      var baseOrigin = new URL(activeBase).origin;
       if (fileUrl.protocol !== "https:" || fileUrl.origin !== baseOrigin || !/^\/api\/file\/[A-Za-z0-9_-]+$/.test(fileUrl.pathname)) {
         throw new Error("Alamat file sementara Petik tidak cocok dengan server yang dipakai. Impor dihentikan demi keamanan.");
       }
@@ -644,7 +695,7 @@
         if (typeof File === "function") file = new File([blob], filename, { type: blob.type, lastModified: Date.now() });
         else { file = blob; try { Object.defineProperty(file, "name", { value: filename }); } catch (e) {} }
       }
-      return { file: file, filename: filename, bytes: loaded, type: type, title: task.title || inspection.data.title || filename, platform: inspection.route.platform, apiBase: inspection.api.base, mode: mode, tempStorage: tempStorage, storage: sink ? "opfs" : "memory" };
+      return { file: file, filename: filename, bytes: loaded, type: type, title: task.title || inspection.data.title || filename, platform: inspection.route.platform, apiBase: activeBase, mode: mode, tempStorage: tempStorage, storage: sink ? "opfs" : "memory" };
     } catch (error) {
       if (sink && !closed) { try { await sink.writable.abort(error); } catch (e) {} }
       if (sink) await removeTemporaryFile({ directory: sink.directory, name: sink.name });
