@@ -1,9 +1,17 @@
 (() => {
   'use strict';
 
-  // v3.16: dua server Petik. YouTube punya server sendiri (WARP + PO Token); semua sosmed lain di server satunya.
-  const API_SOCIAL = 'https://petik-universal-api-masx.onrender.com';
-  const API_YT = 'https://petik-universal-api-i3u5.onrender.com';
+  // v3.17.11: 4 server Petik (2 YouTube + 2 Sosmed) dengan failover otomatis.
+  const API_SOCIAL_LIST = [
+    'https://petik-universal-api-masx.onrender.com',
+    'https://petik-universal-api-0bsc.onrender.com'
+  ];
+  const API_YT_LIST = [
+    'https://petik-universal-api-i3u5.onrender.com',
+    'https://petik-universal-api-wnjn.onrender.com'
+  ];
+  const API_SOCIAL = API_SOCIAL_LIST[0];
+  const API_YT = API_YT_LIST[0];
   const COBALT_APIS = ['https://rue-cobalt.xenon.zone', 'https://cobaltapi.cjs.nz'];
   const PIPED_APIS = ['https://api.piped.private.coffee'];
   const STORAGE = { api: 'petik.api', history: 'petik.history', prefs: 'petik.prefs', platformPrefs: 'petik.platformPrefs' };
@@ -158,7 +166,11 @@
     } catch { return 'other'; }
   }
   function petikApi(platform) { return platform === 'youtube' ? API_YT : API_SOCIAL; }
-  function isPetikBase(base) { return base === apiBase(API_SOCIAL) || base === apiBase(API_YT); }
+  function petikApis(platform) { return platform === 'youtube' ? API_YT_LIST : API_SOCIAL_LIST; }
+  function isPetikBase(base) {
+    const norm = apiBase(base);
+    return API_SOCIAL_LIST.map(apiBase).includes(norm) || API_YT_LIST.map(apiBase).includes(norm);
+  }
   // File tokens live in the process that created them. Never follow a stale
   // absolute host returned by an API when the path is a Petik file token.
   function fileUrlForBase(rawUrl, base) {
@@ -174,7 +186,7 @@
   }
   function candidates(platform) {
     const cobaltList = platform === 'web' ? [] : COBALT_APIS.map(apiBase);
-    const entries = [apiBase(safeStorageGet(STORAGE.api)), apiBase(petikApi(platform)), ...cobaltList].filter(Boolean);
+    const entries = [apiBase(safeStorageGet(STORAGE.api)), ...petikApis(platform).map(apiBase), ...cobaltList].filter(Boolean);
     return [...new Set(entries)];
   }
   // Render Free tidur setelah ~15 menit tanpa pemakaian. Anggap sebuah server perlu bangun
@@ -1750,10 +1762,10 @@
     }
   }
   async function refreshApiHealth() {
-    ui.apiHealth.textContent = 'Memeriksa server Petik...';
+    ui.apiHealth.textContent = 'Memeriksa 4 server Petik...';
     const lines = await Promise.all([
-      checkOneApi('Server sosmed', apiBase(API_SOCIAL)),
-      checkOneApi('Server YouTube', apiBase(API_YT))
+      ...API_SOCIAL_LIST.map((url, idx) => checkOneApi(`Server sosmed #${idx + 1}`, apiBase(url))),
+      ...API_YT_LIST.map((url, idx) => checkOneApi(`Server YouTube #${idx + 1}`, apiBase(url)))
     ]);
     ui.apiHealth.textContent = lines.join('\n');
     if (state.lastApiUsed) ui.apiHealth.textContent += `\nAPI terakhir berhasil: ${state.lastApiUsed}`;
@@ -1778,13 +1790,13 @@
   });
   ui.clearHistory.addEventListener('click', () => { state.history = []; try { localStorage.removeItem(STORAGE.history); } catch { /* no-op */ } renderHistory(); });
   document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => $(button.dataset.close)?.close()));
-  ui.settingsDialog.addEventListener('close', () => { ui.apiHealth.textContent = 'Urutan: API pilihan → API Petik → Cobalt.'; });
+  ui.settingsDialog.addEventListener('close', () => { ui.apiHealth.textContent = 'Urutan: API pilihan → API Petik (#1 → #2) → Cobalt.'; });
 
   renderPlatforms(); renderHistory(); updateDetection();
   ui.cancelDownload.hidden = true;
   ui.retryDownload.hidden = true;
-  // Surface the current backend URL in settings without probing it on every page load.
-  ui.apiHealth.textContent = `Server sosmed: ${API_SOCIAL}\nServer YouTube: ${API_YT}`;
+  // Surface the current backend URLs in settings without probing them on every page load.
+  ui.apiHealth.textContent = `Server sosmed: ${API_SOCIAL_LIST.join(', ')}\nServer YouTube: ${API_YT_LIST.join(', ')}`;
   // Bangunkan server Render di latar belakang selagi pengguna menempel tautan.
   warmUp('social');
 })();
