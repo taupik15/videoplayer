@@ -140,11 +140,11 @@ test("index.html inline scripts pass node --check", () => {
   }
 });
 
-test("ASSET_V and all ?v= queries equal 1202 and VERSION.txt is 12.0.2", () => {
-  assert.ok(html.includes('var ASSET_V = "1202";'));
+test("ASSET_V and all ?v= queries equal 1203 and VERSION.txt is 12.0.3", () => {
+  assert.ok(html.includes('var ASSET_V = "1203";'));
   const qs = [...html.matchAll(/\?v=([0-9a-zA-Z._-]+)/g)].map((m) => m[1]);
-  assert.ok(qs.length >= 14 && qs.every((v) => v === "1202"), `Unexpected ?v= values: ${qs}`);
-  assert.strictEqual(fs.readFileSync(path.join(ROOT, "VERSION.txt"), "utf8").trim(), "VideoPlayer 12.0.2");
+  assert.ok(qs.length >= 14 && qs.every((v) => v === "1203"), `Unexpected ?v= values: ${qs}`);
+  assert.strictEqual(fs.readFileSync(path.join(ROOT, "VERSION.txt"), "utf8").trim(), "VideoPlayer 12.0.3");
   assert.ok(swJs.includes("media-coordinator.js"), "coi-serviceworker.js precaches media-coordinator.js");
 });
 
@@ -321,6 +321,27 @@ test("Petik companion vocal audio (#vviewAudio bound to #petikPreviewVideo) stay
   assert.strictEqual(player.paused, false);
   assert.strictEqual(petik.paused, true);
   assert.strictEqual(vviewAudio.paused, true, "No hidden Petik companion audio left playing");
+});
+
+/* ========== 5. v12.0.3 iOS VOCAL UNLOCK, PSEUDO-FULLSCREEN & LARGE DIRECT-STREAM OPFS ========== */
+test("Remote vocal preview unlocks audio synchronously on tap and exposes iOS fullscreen assist", () => {
+  const onclickIdx = html.indexOf('$("remoteAudioVocal").onclick = function ()');
+  assert.ok(onclickIdx > 0, "#remoteAudioVocal onclick exists");
+  const slice = html.slice(onclickIdx, onclickIdx + 1800);
+  const audioPlayIdx = slice.indexOf("var ap = audio.play()");
+  const topPlayIdx = slice.indexOf("if (top.paused)");
+  assert.ok(audioPlayIdx > 0 && topPlayIdx > 0 && audioPlayIdx < topPlayIdx, "audio.play() runs synchronously inside tap handler BEFORE top.play()");
+  assert.ok(html.includes('id="remoteVocalUnmute"'), "NotAllowedError recovery unmute button exists");
+  assert.ok(html.includes('id="remoteVocalFullscreen"'), "iOS-safe vocal fullscreen button exists");
+  assert.ok(html.includes("webkitbeginfullscreen: onNativeFullscreenBegin"), "native iOS fullscreen warning listener is wired");
+  const css = fs.readFileSync(path.join(ROOT, "styles/studio.css"), "utf8");
+  assert.ok(css.includes("#remotePreviewVideoSlot.vp-vocal-fs"), "CSS pseudo-fullscreen overlay style exists");
+});
+
+test("petik.js relaxes maxBytes for zero-disk direct-streamed videos into OPFS", () => {
+  const petikJs = fs.readFileSync(path.join(ROOT, "petik.js"), "utf8");
+  assert.ok(petikJs.includes('task.streamed === true && mode === "video" && options.useTemporaryStorage !== false'), "direct-stream OPFS check exists");
+  assert.ok(petikJs.includes("Number(task.maxBytes || 0)"), "respects server task.maxBytes stream cap");
 });
 
 console.log(`\nREGRESSION SUMMARY: ${passed} passed, ${failed} failed`);
