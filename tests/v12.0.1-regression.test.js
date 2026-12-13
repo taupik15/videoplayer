@@ -344,5 +344,15 @@ test("petik.js relaxes maxBytes for zero-disk direct-streamed videos into OPFS",
   assert.ok(petikJs.includes("Number(task.maxBytes || 0)"), "respects server task.maxBytes stream cap");
 });
 
+test("petik.js configures 2 social + 2 youtube Render services with capacity/RAM failover", () => {
+  const petikJs = fs.readFileSync(path.join(ROOT, "petik.js"), "utf8");
+  assert.ok(petikJs.includes("https://petik-universal-api-masx.onrender.com"), "social #1 configured");
+  assert.ok(petikJs.includes("https://petik-universal-api-0bsc.onrender.com"), "social #2 configured");
+  assert.ok(petikJs.includes("https://petik-universal-api-i3u5.onrender.com"), "youtube #1 configured");
+  assert.ok(petikJs.includes("https://petik-universal-api-wnjn.onrender.com"), "youtube #2 configured");
+  assert.ok(petikJs.includes('state === "high_memory" || state === "busy"'), "capacityState high_memory/busy failover exists");
+  assert.ok(petikJs.includes("failoverStatuses = [408, 425, 429, 500, 502, 503, 504]"), "429/5xx download failover exists");
+});
+
 console.log(`\nREGRESSION SUMMARY: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
