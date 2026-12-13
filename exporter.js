@@ -351,6 +351,16 @@ async function aacSupported(sr, kbps) {
   } catch (e) { return false; }
 }
 
+async function aacSupportedBitrates(sr, candidates) {
+  var list = Array.isArray(candidates) && candidates.length ? candidates : [96, 128, 160, 192, 256, 320];
+  var sorted = list.map(Number).filter(function (n) { return isFinite(n) && n > 0; }).sort(function (a, b) { return a - b; });
+  var out = [];
+  for (var i = 0; i < sorted.length; i++) {
+    if (await aacSupported(sr || SR_IN, sorted[i])) out.push(sorted[i]);
+  }
+  return out;
+}
+
 function aacSink(sr, kbps) {
   var frames = [], desc = null, err = null, done = 0;
   var enc = new AudioEncoder({
@@ -588,7 +598,7 @@ async function run(opts) {
 
 var api = {
   wavHeader: wavHeader, makeResampler: makeResampler, resampleFloat: resampleFloat, muxM4A: muxM4A, makeAsc: makeAsc,
-  aacSupported: aacSupported, bytesPerSec: bytesPerSec, run: run, preview: preview, encodeAac: encodeAac,
+  aacSupported: aacSupported, aacSupportedBitrates: aacSupportedBitrates, bytesPerSec: bytesPerSec, run: run, preview: preview, encodeAac: encodeAac,
   trakBox: trakBox, trakBoxEx: trakBoxEx, AAC_PRIMING: AAC_PRIMING, normalizeAac: normalizeAac, box: box, u32: u32, str4: str4, SR_IN: SR_IN
 };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
