@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4efe6">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1202"></script>
+<script src="theme.js?v=1203"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v12.0.2 — Multimedia Studio</title>
-<link rel="stylesheet" href="styles/studio.css?v=1202">
+<title>VideoPlayer v12.0.3 — Multimedia Studio</title>
+<link rel="stylesheet" href="styles/studio.css?v=1203">
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1202";
+var ASSET_V = "1203";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -109,7 +109,7 @@ var ASSET_V = "1202";
       </div>
       <div class="studio-brand-copy">
         <span class="studio-brand-name">VideoPlayer</span>
-        <span class="studio-brand-ver">Studio · v12.0.2</span>
+        <span class="studio-brand-ver">Studio · v12.0.3</span>
       </div>
     </div>
 
@@ -475,7 +475,9 @@ var ASSET_V = "1202";
                     <span class="status-pill" data-tone="cached">Salin trek video</span>
                   </div>
                   <p id="vinfo" class="sub">Video sumber akan tampil di sini.</p>
-                  <div id="remotePreviewVideoSlot" hidden></div>
+                  <div id="remotePreviewVideoSlot" hidden>
+                    <button id="remoteVocalFsClose" type="button" class="remote-vocal-fs-close" aria-label="Tutup layar penuh vokal">Tutup Layar Penuh</button>
+                  </div>
                   <div id="remotePreviewDockBar" class="petik-docked-note" hidden>
                     <span class="sub">Pratinjau video sedang tampil di bagian <strong>Dari Tautan</strong> di atas.</span>
                     <button id="remotePreviewPullLower" type="button" class="ghost">Tampilkan di sini</button>
@@ -495,6 +497,10 @@ var ASSET_V = "1202";
                   <div id="remoteAudioControls" class="ab-seg" style="margin-top:9px" hidden role="group" aria-label="Pilih audio pratinjau tautan">
                     <button id="remoteAudioSource" type="button" class="ghost" aria-pressed="true">Audio Asli</button>
                     <button id="remoteAudioVocal" type="button" class="ghost" aria-pressed="false" disabled>Hasil Vokal</button>
+                  </div>
+                  <div id="remoteVocalAssistBar" class="remote-vocal-assist" hidden>
+                    <button id="remoteVocalUnmute" type="button" class="ghost" hidden>Aktifkan Suara Vokal</button>
+                    <button id="remoteVocalFullscreen" type="button" class="ghost" hidden>Layar Penuh Vokal</button>
                   </div>
                   <p id="remotePreviewNote" class="sub" style="margin-top:6px" hidden>Preview bawah memakai pemutar video asli yang sama dengan preview atas. Pilih audio yang ingin didengarkan.</p>
                   <p id="vmeta" class="video-meta"></p>
@@ -640,7 +646,7 @@ var ASSET_V = "1202";
         </div>
 
         <footer class="studio-footer">
-          <p id="ver">VideoPlayer · versi 12.0.2</p>
+          <p id="ver">VideoPlayer · versi 12.0.3</p>
           Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). ONNX Runtime Web 1.22.0 · WASM/WebGPU · 100% lokal di perangkat.
         </footer>
       </section>
@@ -719,7 +725,7 @@ var ASSET_V = "1202";
 <dialog id="guideDialog" class="guide" aria-labelledby="guideTitle">
 <div class="guide-head"><h2 id="guideTitle">Panduan dan Tentang</h2><button id="guideClose" type="button" class="ghost">Tutup</button></div>
 <div class="guide-body">
-<h3>Workspace VideoPlayer v12.0.2</h3>
+<h3>Workspace VideoPlayer v12.0.3</h3>
 <ol>
 <li><strong>Vocal Studio:</strong> Masukkan file lokal, tautan publik, atau batch; pantau waveform audio; pilih model &amp; 1–3 threads langsung di Inspector; lalu ekspor audio atau video client-side.</li>
 <li><strong>Media Library:</strong> Kelola hasil sesi, riwayat pemrosesan, antrean batch, serta penyimpanan &amp; buffer sementara dalam tampilan Grid atau Daftar.</li>
@@ -732,7 +738,7 @@ var ASSET_V = "1202";
 <li>Bila proses terhenti, gunakan <strong>Lanjutkan dari bagian terakhir</strong>.</li>
 </ul>
 <h3>Tentang</h3>
-<p id="guideVersion">VideoPlayer versi 12.0.2.</p>
+<p id="guideVersion">VideoPlayer versi 12.0.3.</p>
 <p>ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.</p>
 </div>
 </dialog>
@@ -927,18 +933,18 @@ var ASSET_V = "1202";
 </div>
 </dialog>
 
-<script src="exporter.js?v=1202"></script>
-<script src="mp4mux.js?v=1202"></script>
-<script src="zip.js?v=1202"></script>
-<script src="vp9webm.js?v=1202"></script>
-<script src="petik.js?v=1202"></script>
-<script src="mobile.js?v=1202"></script>
-<script src="convenience.js?v=1202"></script>
-<script src="pipeline.js?v=1202"></script>
-<script src="dsp-pool.js?v=1202"></script>
-<script src="firstproc.js?v=1202"></script>
-<script src="media-coordinator.js?v=1202"></script>
-<script src="studio-ui.js?v=1202"></script>
+<script src="exporter.js?v=1203"></script>
+<script src="mp4mux.js?v=1203"></script>
+<script src="zip.js?v=1203"></script>
+<script src="vp9webm.js?v=1203"></script>
+<script src="petik.js?v=1203"></script>
+<script src="mobile.js?v=1203"></script>
+<script src="convenience.js?v=1203"></script>
+<script src="pipeline.js?v=1203"></script>
+<script src="dsp-pool.js?v=1203"></script>
+<script src="firstproc.js?v=1203"></script>
+<script src="media-coordinator.js?v=1203"></script>
+<script src="studio-ui.js?v=1203"></script>
 
 <script>
 (function () {
@@ -2862,7 +2868,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("VideoPlayer 12.0.2 · ONNX Runtime Web 1.22.0");
+  L.push("VideoPlayer 12.0.3 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
@@ -2901,7 +2907,7 @@ function paintDiag() {
     if (window.FirstProc) {
       L.push("");
       FirstProc.report({
-        version: "12.0.2",
+        version: "12.0.3",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
         ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
@@ -4066,6 +4072,33 @@ $("petikPreviewVideo").addEventListener("loadedmetadata", syncRemotePreviewToLow
 $("petikPreviewVideo").addEventListener("loadeddata", syncRemotePreviewToLower);
 $("petikPreviewVideo").addEventListener("canplay", syncRemotePreviewToLower);
 
+function setRemoteVocalAssistUI(opts) {
+  opts = opts || {};
+  var bar = $("remoteVocalAssistBar"), unmuteBtn = $("remoteVocalUnmute"), fsBtn = $("remoteVocalFullscreen");
+  var showUnmute = !!opts.unmute;
+  var showFs = !!opts.fullscreen;
+  if (unmuteBtn) unmuteBtn.hidden = !showUnmute;
+  if (fsBtn) fsBtn.hidden = !showFs;
+  if (bar) bar.hidden = !(showUnmute || showFs);
+}
+
+function exitRemoteVocalFullscreen() {
+  var slot = $("remotePreviewVideoSlot");
+  if (slot) slot.classList.remove("vp-vocal-fs");
+  if (document.body) document.body.style.overflow = "";
+}
+
+function enterRemoteVocalFullscreen() {
+  var top = $("petikPreviewVideo"), slot = $("remotePreviewVideoSlot");
+  if (!top || !slot || !remoteVocalPreviewUrl || remoteAudioMode !== "vocal") return false;
+  syncRemotePreviewToLower(true);
+  if (top.parentNode !== slot) slot.appendChild(top);
+  slot.hidden = false;
+  slot.classList.add("vp-vocal-fs");
+  if (document.body) document.body.style.overflow = "hidden";
+  return true;
+}
+
 function unbindRemoteVocalPreviewAudio() {
   var top = $("petikPreviewVideo"), audio = $("vviewAudio");
   if (top && top._vpRemoteVocalAudioBindings) {
@@ -4080,6 +4113,8 @@ function unbindRemoteVocalPreviewAudio() {
     top._vpRemoteVocalAudioBindings = null;
     top._vpRemoteVocalAudioMetadataBinding = null;
   }
+  exitRemoteVocalFullscreen();
+  setRemoteVocalAssistUI({ unmute: false, fullscreen: false });
 }
 
 function clearRemoteVocalPreview() {
@@ -4161,6 +4196,7 @@ function bindRemoteVocalPreviewAudio() {
   audio.muted = false;
   audio.volume = top.volume;
   audio.playbackRate = top.playbackRate || 1;
+  setRemoteVocalAssistUI({ unmute: false, fullscreen: true });
   var lastSyncAt = 0;
   function sync(force) {
     if (audio.readyState < 1 || !isFinite(top.currentTime)) return;
@@ -4181,14 +4217,39 @@ function bindRemoteVocalPreviewAudio() {
       try { audio.currentTime = target; } catch (e) {}
     }
   }
+  function handleAudioPlayPromise(p) {
+    if (!p || typeof p.then !== "function") return;
+    p.then(function () {
+      setRemoteVocalAssistUI({ unmute: false, fullscreen: remoteAudioMode === "vocal" });
+    }).catch(function (err) {
+      if (remoteAudioMode !== "vocal") return;
+      if (err && err.name === "AbortError") return;
+      setRemoteVocalAssistUI({ unmute: true, fullscreen: true });
+      if ($("remotePreviewNote")) {
+        $("remotePreviewNote").hidden = false;
+        $("remotePreviewNote").textContent = "Safari iOS memblokir audio vokal otomatis. Ketuk tombol 'Aktifkan Suara Vokal' di atas untuk menyalakan suara.";
+      }
+    });
+  }
   function startAudio() {
     if (sideAudio) { try { sideAudio.pause(); sideAudio.muted = true; } catch (e) {} }
     sync(true);
+    audio.muted = false;
     audio.volume = top.volume;
     audio.playbackRate = top.playbackRate || 1;
     if (audio.paused) {
-      var p = audio.play(); if (p && p.catch) p.catch(function () {});
+      handleAudioPlayPromise(audio.play());
     }
+  }
+  function onNativeFullscreenBegin() {
+    if (remoteAudioMode !== "vocal") return;
+    if ($("remotePreviewNote")) {
+      $("remotePreviewNote").hidden = false;
+      $("remotePreviewNote").textContent = "Layar penuh bawaan iOS tidak dapat memutar trek audio vokal terpisah sehingga suara menjadi senyap. Tutup lalu gunakan tombol 'Layar Penuh Vokal', atau unduh video agar suara vokal menyatu di MP4.";
+    }
+  }
+  function onNativeFullscreenEnd() {
+    if (remoteAudioMode === "vocal" && !top.paused && !top.ended) startAudio();
   }
   function onMetadata() { sync(true); if (!top.paused && !top.ended) startAudio(); }
   var bindings = {
@@ -4202,7 +4263,9 @@ function bindRemoteVocalPreviewAudio() {
     timeupdate: function () { sync(false); },
     ratechange: function () { audio.playbackRate = top.playbackRate || 1; },
     volumechange: function () { if (!top.muted) top.muted = true; audio.volume = top.volume; },
-    ended: function () { try { audio.pause(); } catch (e) {} }
+    ended: function () { try { audio.pause(); } catch (e) {} },
+    webkitbeginfullscreen: onNativeFullscreenBegin,
+    webkitendfullscreen: onNativeFullscreenEnd
   };
   Object.keys(bindings).forEach(function (name) { top.addEventListener(name, bindings[name]); });
   top._vpRemoteVocalAudioBindings = bindings;
@@ -4230,21 +4293,69 @@ $("remoteAudioVocal").onclick = function () {
   bindRemoteVocalPreviewAudio();
   $("remoteAudioSource").setAttribute("aria-pressed", "false");
   $("remoteAudioVocal").setAttribute("aria-pressed", "true");
-  $("remotePreviewNote").textContent = "Audio hasil Vocal Remover dipilih. Gunakan kontrol pemutar video; audio vokal akan mengikuti posisi video.";
-  if (top.paused) {
-    /* Let the single play event start and sync the vocal track once without double-seeking. */
-    var vp = top.play(); if (vp && vp.catch) vp.catch(function () {});
-  } else {
-    if (audio.readyState >= 1 && isFinite(top.currentTime)) {
-      var vocalStart = Math.max(0, top.currentTime || 0);
-      if (isFinite(audio.duration) && audio.duration > 0) vocalStart = Math.min(vocalStart, Math.max(0, audio.duration - 0.04));
-      if (Math.abs((audio.currentTime || 0) - vocalStart) > 0.08) {
-        try { audio.currentTime = vocalStart; } catch (e) {}
-      }
+  $("remotePreviewNote").textContent = "Audio hasil Vocal Remover dipilih. Gunakan tombol 'Layar Penuh Vokal' di atas jika ingin menonton layar penuh bersuara di iPhone.";
+  /* Unlock & start companion vocal audio synchronously inside the user tap gesture (required on iOS Safari). */
+  if (audio.readyState >= 1 && isFinite(top.currentTime)) {
+    var vocalStart = Math.max(0, top.currentTime || 0);
+    if (isFinite(audio.duration) && audio.duration > 0) vocalStart = Math.min(vocalStart, Math.max(0, audio.duration - 0.04));
+    if (Math.abs((audio.currentTime || 0) - vocalStart) > 0.08) {
+      try { audio.currentTime = vocalStart; } catch (e) {}
     }
-    var ap = audio.play(); if (ap && ap.catch) ap.catch(function () {});
+  }
+  audio.muted = false;
+  audio.volume = top.volume;
+  audio.playbackRate = top.playbackRate || 1;
+  var ap = audio.play();
+  if (ap && typeof ap.then === "function") {
+    ap.then(function () {
+      setRemoteVocalAssistUI({ unmute: false, fullscreen: true });
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") return;
+      setRemoteVocalAssistUI({ unmute: true, fullscreen: true });
+      $("remotePreviewNote").textContent = "Safari iOS menahan audio vokal otomatis. Ketuk 'Aktifkan Suara Vokal' untuk menyalakan suara.";
+    });
+  }
+  if (top.paused) {
+    var vp = top.play(); if (vp && vp.catch) vp.catch(function () {});
   }
 };
+if ($("remoteVocalUnmute")) {
+  $("remoteVocalUnmute").onclick = function () {
+    var top = $("petikPreviewVideo"), audio = $("vviewAudio");
+    if (!top || !audio || !remoteVocalPreviewUrl || remoteAudioMode !== "vocal") return;
+    if (audio.readyState >= 1 && isFinite(top.currentTime)) {
+      var target = Math.max(0, top.currentTime || 0);
+      if (isFinite(audio.duration) && audio.duration > 0) target = Math.min(target, Math.max(0, audio.duration - 0.04));
+      try { audio.currentTime = target; } catch (e) {}
+    }
+    audio.muted = false;
+    audio.volume = top.volume;
+    audio.playbackRate = top.playbackRate || 1;
+    var ap = audio.play();
+    if (ap && typeof ap.then === "function") {
+      ap.then(function () {
+        setRemoteVocalAssistUI({ unmute: false, fullscreen: true });
+        $("remotePreviewNote").textContent = "Suara hasil vokal aktif dan tersinkron dengan video.";
+      }).catch(function () {});
+    }
+    if (top.paused) {
+      var vp = top.play(); if (vp && vp.catch) vp.catch(function () {});
+    }
+  };
+}
+if ($("remoteVocalFullscreen")) {
+  $("remoteVocalFullscreen").onclick = function () {
+    var slot = $("remotePreviewVideoSlot");
+    if (slot && slot.classList.contains("vp-vocal-fs")) exitRemoteVocalFullscreen();
+    else enterRemoteVocalFullscreen();
+  };
+}
+if ($("remoteVocalFsClose")) {
+  $("remoteVocalFsClose").onclick = exitRemoteVocalFullscreen;
+}
+document.addEventListener("keydown", function (ev) {
+  if (ev && ev.key === "Escape") exitRemoteVocalFullscreen();
+});
 
 function populateVideoQualityOptions(result) {
   var select = $("vquality");

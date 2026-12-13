@@ -547,6 +547,14 @@
       if (task.status !== "tunnel" || typeof task.url !== "string") {
         throw new Error("API Petik tidak mengembalikan tautan file " + (mode === "audio" ? "audio" : "video") + " yang valid.");
       }
+      if (task.streamed === true && mode === "video" && options.useTemporaryStorage !== false) {
+        var streamCap = Number(task.maxBytes || 0);
+        if (streamCap > 0) {
+          maxBytes = requestedMax > 0 ? Math.min(requestedMax, streamCap) : streamCap;
+        } else if (!requestedMax) {
+          maxBytes = 2048 * 1024 * 1024;
+        }
+      }
       var fileUrl;
       try { fileUrl = new URL(task.url); } catch (e) { throw new Error("Tautan sementara dari Petik tidak valid."); }
       var baseOrigin = new URL(inspection.api.base).origin;
