@@ -18,9 +18,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,640&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./assets/index-CmY0gYam.css">
   <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=3.17.1">
-  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=12.0.0">
+  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=12.0.4">
   <script defer src="./assets/petik-youtube-v1_16_1.js?v=1.21.1"></script>
-  <script defer src="./assets/petik-app-v3_16.js?v=3.17.11"></script>
+  <script defer src="./assets/petik-format-policy.js?v=3.18.0"></script>
+  <script defer src="./assets/petik-app-v3_16.js?v=3.18.0"></script>
   <script defer src="./assets/petik-recovery-v1_21.js?v=1.21.2"></script>
 </head>
 <body>
@@ -109,6 +110,7 @@
 
     <dialog class="sheet media-settings-dialog" id="gallery-settings-dialog">
       <div class="dialog-head"><h2>Pengaturan unduhan</h2><button class="icon-button small" type="button" data-close="gallery-settings-dialog" aria-label="Tutup pengaturan">×</button></div>
+      <div id="gallery-source-info" class="source-info-box" hidden></div>
       <p class="dialog-help">Pengaturan diterapkan ke semua media terpilih pada kategori yang sama. Jika satu item tidak dapat dikonversi, item itu dilaporkan gagal; item lain yang berhasil tetap tersedia.</p>
       <section id="gallery-photo-settings" class="media-setting-group" hidden>
         <h3>Foto</h3>
@@ -121,17 +123,17 @@
         <h3>Video</h3>
         <label class="field-label dialog-label" for="gallery-video-format">Format video</label>
         <select id="gallery-video-format" class="quality-select"><option value="original">Format asli</option><option value="mp4">MP4</option></select>
-        <p class="dialog-help">Batas resolusi dapat mengubah file menjadi MP4. Sumber yang lebih kecil tidak akan diperbesar.</p>
+        <p id="gallery-video-help" class="dialog-help">Hanya format dan resolusi yang kompatibel dengan media terpilih yang ditampilkan (tanpa upscale).</p>
         <label class="field-label dialog-label" for="gallery-video-quality">Resolusi video</label>
-        <select id="gallery-video-quality" class="quality-select"><option value="max">Tertinggi yang tersedia</option><option value="1080">Maksimal 1080p</option><option value="720">Maksimal 720p</option><option value="480">Maksimal 480p</option></select>
+        <select id="gallery-video-quality" class="quality-select"><option value="max">Terbaik yang tersedia</option><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option></select>
       </section>
       <section id="gallery-audio-settings" class="media-setting-group" hidden>
         <h3>Audio</h3>
         <label class="field-label dialog-label" for="gallery-audio-format">Format audio</label>
-        <select id="gallery-audio-format" class="quality-select"><option value="original">Format asli</option><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="wav">WAV</option><option value="flac">FLAC</option></select>
-        <p class="dialog-help">Audio hasil ekstraksi mempertahankan codec sumber jika formatnya dikenali; M4A digunakan sebagai fallback untuk codec lain. Audio mandiri mempertahankan format sumber. Target kbps mengenkode ulang audio; WAV/FLAC tidak memakai target bitrate lossy. Konversi tidak menambah detail dari sumber.</p>
-        <label class="field-label dialog-label" for="gallery-audio-quality">Kualitas audio</label>
-        <select id="gallery-audio-quality" class="quality-select"><option value="best">Tertinggi / tanpa batas bitrate</option><option value="320">Target 320 kbps</option><option value="256">Target 256 kbps</option><option value="192">Target 192 kbps</option><option value="128">Target 128 kbps</option></select>
+        <select id="gallery-audio-format" class="quality-select"><option value="original">Format asli</option></select>
+        <p id="gallery-audio-help" class="dialog-help">Pilihan format dan bitrate mengikuti sumber media terpilih dan kemampuan server.</p>
+        <label class="field-label dialog-label" for="gallery-audio-quality" id="gallery-audio-quality-label">Kualitas / bitrate audio</label>
+        <select id="gallery-audio-quality" class="quality-select"><option value="best">Asli / terbaik yang tersedia</option></select>
       </section>
       <div class="dialog-actions"><button class="secondary-button" type="button" data-close="gallery-settings-dialog">Kembali</button><button class="primary-button dialog-primary" id="gallery-settings-confirm" type="button">Lanjutkan unduh</button></div>
     </dialog>
@@ -149,6 +151,7 @@
 
   <dialog class="sheet" id="save-dialog">
     <div class="dialog-head"><h2 id="save-dialog-title">Simpan video</h2><button class="icon-button small" type="button" data-close="save-dialog" aria-label="Tutup">×</button></div>
+    <div id="save-source-info" class="source-info-box" hidden></div>
     <label class="field-label dialog-label" for="format-select" id="format-label">Format video</label>
     <select id="format-select" class="quality-select"></select>
     <label class="field-label dialog-label" for="quality-select" id="quality-label">Kualitas video</label>
