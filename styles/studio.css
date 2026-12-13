@@ -1283,3 +1283,50 @@ footer.studio-footer #ver { font-weight: 700; color: var(--ink); margin-bottom: 
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+.remote-vocal-assist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.remote-vocal-assist[hidden] { display: none; }
+.remote-vocal-assist button { flex: 1 1 160px; min-height: 40px; }
+.remote-vocal-fs-close { display: none; }
+
+#remotePreviewVideoSlot.vp-vocal-fs {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  gap: 10px;
+}
+#remotePreviewVideoSlot.vp-vocal-fs video {
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 110px);
+  max-width: 100%;
+  border-radius: 0;
+  background: #000;
+}
+#remotePreviewVideoSlot.vp-vocal-fs .remote-vocal-fs-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .32);
+  background: rgba(20, 20, 20, .82);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
