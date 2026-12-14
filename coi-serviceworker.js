@@ -19,11 +19,12 @@ var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
    ort/*.wasm sengaja tidak di sini: disimpan otomatis saat pertama dipakai (11 MB dan 22 MB). */
 var PRECACHE_STATIC = [
   "./", "index.html", "manifest.webmanifest",
+  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
   "lib/lame.min.js",
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 var PRECACHE_SCRIPTS = [
-  "theme.js", "media-coordinator.js", "studio-ui.js", "styles/studio.css",
+  "theme.js", "vp-diag.js", "media-coordinator.js", "petik-opfs.js", "studio-ui.js", "styles/studio.css",
   "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
   "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js",
 ];
@@ -101,9 +102,23 @@ function isModelPath(pathname) {
   }
 }
 
-async function handle(request, ortFile, skipSwCache) {
+function isIconPath(pathname) {
+  try {
+    return pathname.indexOf(new URL("icons/", self.registration.scope).pathname) === 0;
+  } catch (error) {
+    return false;
+  }
+}
+
+function isVersionedAsset(url, request) {
+  if (request.mode === "navigate") return false;
+  if (!CACHE_VERSION || CACHE_VERSION === "0") return false;
+  return url.searchParams.get("v") === CACHE_VERSION;
+}
+
+async function handle(request, cacheFirst, skipSwCache) {
   var cache = skipSwCache ? null : await caches.open(CACHE_NAME);
-  if (ortFile && cache) {
+  if (cacheFirst && cache) {
     var hit = await cache.match(request, { ignoreSearch: true });
     if (hit) return hit;
   }
@@ -145,8 +160,10 @@ self.addEventListener("fetch", function (event) {
   // Do not wrap Petik navigation, HTML, CSS, scripts, icons, manifest, or media.
   if (isPetikPath(url.pathname)) return;
 
-  if (request.destination === "video" || request.destination === "audio" || request.destination === "image") return;
+  var iconFile = isIconPath(url.pathname);
+  if (!iconFile && (request.destination === "video" || request.destination === "audio" || request.destination === "image")) return;
   if (request.headers && request.headers.has("range")) return;
 
-  event.respondWith(handle(request, isOrtPath(url.pathname), isModelPath(url.pathname)));
+  var cacheFirst = isOrtPath(url.pathname) || iconFile || isVersionedAsset(url, request);
+  event.respondWith(handle(request, cacheFirst, isModelPath(url.pathname)));
 });

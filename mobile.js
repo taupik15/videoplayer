@@ -5,6 +5,13 @@
 (function (root) {
   "use strict";
 
+  function _vpDiag(scope, err) {
+    try {
+      var d = typeof self !== "undefined" && self.__vpDiag;
+      if (d && typeof d.record === "function") d.record(scope, err);
+    } catch (_) {}
+  }
+
   function median(a) {
     var s = a.slice().sort(function (x, y) { return x - y; });
     var n = s.length;
@@ -112,9 +119,9 @@
     var NotificationCtor = env.Notification;
     var baseTitle = null;
     var enabled = false;
-    try { enabled = !!(storage && JSON.parse(storage.getItem(key) || "{}").on); } catch (e) {}
+    try { enabled = !!(storage && JSON.parse(storage.getItem(key) || "{}").on); } catch (e) { _vpDiag("mobile.notify.read", e); }
 
-    function persist() { try { storage && storage.setItem(key, JSON.stringify({ on: enabled })); } catch (e) {} }
+    function persist() { try { storage && storage.setItem(key, JSON.stringify({ on: enabled })); } catch (e) { _vpDiag("mobile.notify.write", e); } }
     function notificationGranted() {
       return !!(NotificationCtor && NotificationCtor.permission === "granted");
     }
@@ -124,7 +131,7 @@
         enabled = !!on;
         persist();
         if (enabled && NotificationCtor && NotificationCtor.permission === "default" && typeof NotificationCtor.requestPermission === "function") {
-          try { await NotificationCtor.requestPermission(); } catch (e) {}
+          try { await NotificationCtor.requestPermission(); } catch (e) { _vpDiag("mobile.notify.perm", e); }
         }
       },
       /* Judul tab selalu diubah bila tab tersembunyi; getar, bunyi, dan Notification hanya bila diaktifkan. */

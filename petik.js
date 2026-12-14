@@ -4,6 +4,13 @@
 (function (root) {
   "use strict";
 
+  function _vpDiag(scope, err) {
+    try {
+      var d = typeof self !== "undefined" && self.__vpDiag;
+      if (d && typeof d.record === "function") d.record(scope, err);
+    } catch (_) {}
+  }
+
   var API = {
     social: [
       "https://petik-universal-api-masx.onrender.com",
@@ -456,7 +463,7 @@
       /* Jangan fallback jika video memang bukan video tunggal / terlalu panjang / hanya foto. */
       if (/carousel|bukan video tunggal|hanya berisi foto|melebihi batas API Petik/i.test(msg)) throw primaryError;
       if (typeof options.onFallback === "function") {
-        try { options.onFallback(msg); } catch (e) {}
+        try { options.onFallback(msg); } catch (e) { _vpDiag("petik.fallback.cb", e); }
       }
       return await inspectViaCobalt(route, options, primaryError);
     }
@@ -485,7 +492,14 @@
     return /iPhone|iPad|iPod|Android/i.test(ua);
   }
 
+  function _opfsHelper() {
+    if (typeof self !== "undefined" && self.VPPetikOPFS) return self.VPPetikOPFS;
+    return null;
+  }
+
   async function createTemporaryVideoSink(filename) {
+    var mod = _opfsHelper();
+    if (mod && typeof mod.createTemporaryVideoSink === "function") return mod.createTemporaryVideoSink(filename);
     if (typeof navigator === "undefined" || !navigator.storage || typeof navigator.storage.getDirectory !== "function") return null;
     var rootDir = await navigator.storage.getDirectory();
     if (!rootDir || typeof rootDir.getDirectoryHandle !== "function") return null;
@@ -493,9 +507,8 @@
     var ext = ((String(filename || "video.mp4").match(/\.([a-z0-9]{2,5})$/i) || [])[1] || "mp4").toLowerCase();
     var name = "source-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10) + "." + ext;
     var handle = await dir.getFileHandle(name, { create: true });
-    /* Older Safari versions expose OPFS directory handles but not writable file streams. */
     if (!handle || typeof handle.createWritable !== "function") {
-      try { await dir.removeEntry(name); } catch (e) {}
+      try { await dir.removeEntry(name); } catch (e) { _vpDiag("petik.opfs.remove", e); }
       return null;
     }
     var writable = await handle.createWritable({ keepExistingData: false });
@@ -503,24 +516,15 @@
   }
 
   async function removeTemporaryFile(temp) {
-    if (!temp || temp.directory !== "videoplayer-tmp" || !temp.name) return false;
-    try {
-      if (typeof navigator === "undefined" || !navigator.storage || typeof navigator.storage.getDirectory !== "function") return false;
-      var rootDir = await navigator.storage.getDirectory();
-      var dir = await rootDir.getDirectoryHandle("videoplayer-tmp", { create: false });
-      await dir.removeEntry(temp.name);
-      return true;
-    } catch (e) { return false; }
+    var mod = _opfsHelper();
+    if (mod && typeof mod.removeTemporaryFile === "function") return mod.removeTemporaryFile(temp);
+    return false;
   }
 
   async function cleanupOrphanTempFiles() {
-    try {
-      if (typeof navigator === "undefined" || !navigator.storage || typeof navigator.storage.getDirectory !== "function") return 0;
-      var rootDir = await navigator.storage.getDirectory();
-      if (!rootDir || typeof rootDir.removeEntry !== "function") return 0;
-      await rootDir.removeEntry("videoplayer-tmp", { recursive: true });
-      return 1;
-    } catch (e) { return 0; }
+    var mod = _opfsHelper();
+    if (mod && typeof mod.cleanupOrphanTempFiles === "function") return mod.cleanupOrphanTempFiles();
+    return 0;
   }
 
   async function downloadPetikMedia(inspection, options, mode) {
@@ -645,7 +649,7 @@
       }
       if (sink && total > 0 && typeof navigator !== "undefined" && navigator.storage && typeof navigator.storage.estimate === "function") {
         var storageEstimate = null;
-        try { storageEstimate = await navigator.storage.estimate(); } catch (estimateError) {}
+        try { storageEstimate = await navigator.storage.estimate(); } catch (estimateError) { _vpDiag("petik.storage.estimate", estimateError); }
         if (storageEstimate && Number(storageEstimate.quota) > 0) {
           var freeBytes = Number(storageEstimate.quota) - Number(storageEstimate.usage || 0);
           if (freeBytes < total) throw new Error("Ruang penyimpanan sementara browser tidak cukup. Dibutuhkan sekitar " + Math.ceil(total / 1048576) + " MB, sedangkan ruang yang dilaporkan tersedia sekitar " + Math.max(0, Math.floor(freeBytes / 1048576)) + " MB.");
@@ -697,7 +701,7 @@
       }
       return { file: file, filename: filename, bytes: loaded, type: type, title: task.title || inspection.data.title || filename, platform: inspection.route.platform, apiBase: activeBase, mode: mode, tempStorage: tempStorage, storage: sink ? "opfs" : "memory" };
     } catch (error) {
-      if (sink && !closed) { try { await sink.writable.abort(error); } catch (e) {} }
+      if (sink && !closed) { try { await sink.writable.abort(error); } catch (e) { _vpDiag("petik.opfs.abort", e); } }
       if (sink) await removeTemporaryFile({ directory: sink.directory, name: sink.name });
       chunks.length = 0;
       throw error;

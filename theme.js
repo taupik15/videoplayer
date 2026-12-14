@@ -24,6 +24,8 @@
     if (el) { if (pref === "auto") el.removeAttribute("data-theme"); else el.setAttribute("data-theme", pref); }
     var tc = doc && doc.querySelector && doc.querySelector('meta[name="theme-color"]');
     if (tc) tc.setAttribute("content", COLORS[resolved]);
+    var sb = doc && doc.querySelector && doc.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (sb) sb.setAttribute("content", resolved === "dark" ? "black" : "default");
     var cs = doc && doc.querySelector && doc.querySelector('meta[name="color-scheme"]');
     if (cs) cs.setAttribute("content", pref === "auto" ? "light dark" : pref);
     return resolved;
