@@ -6,7 +6,12 @@
  */
 (() => {
   'use strict';
-  const YT_BASE = 'https://petik-universal-api-i3u5.onrender.com'; // harus sama dengan API_YT di petik-app
+  const YT_BASES = [
+    'https://petik-universal-api-i3u5.onrender.com',
+    'https://petik-universal-api-wnjn.onrender.com'
+  ]; // harus sama dengan API_YT_LIST di petik-app
+  const normBase = (u) => String(u || '').trim().replace(/\/+$/, '');
+  const isKnownYtBase = (u) => YT_BASES.includes(normBase(u));
   const KEY_MODE = 'petik.ytRecovery';
   const KEY_TOKEN = 'petik.ytRestartToken';
   const KEY_AUTO_AT = 'petik.ytAutoRestartAt';
@@ -20,16 +25,39 @@
     set(key, value) { try { localStorage.setItem(key, value); } catch (_) { /* no-op */ } },
     del(key) { try { localStorage.removeItem(key); } catch (_) { /* no-op */ } }
   };
+  let memToken = '';
+  const tokenStore = {
+    get() {
+      // Hapus sisa token admin lama di localStorage agar tidak menetap lintas sesi/repo pada origin yang sama.
+      store.del(KEY_TOKEN);
+      try {
+        const v = sessionStorage.getItem(KEY_TOKEN);
+        if (v !== null) return v;
+      } catch (_) {}
+      return memToken;
+    },
+    set(value) {
+      store.del(KEY_TOKEN);
+      memToken = value;
+      try { sessionStorage.setItem(KEY_TOKEN, value); } catch (_) { /* no-op */ }
+    },
+    del() {
+      store.del(KEY_TOKEN);
+      memToken = '';
+      try { sessionStorage.removeItem(KEY_TOKEN); } catch (_) { /* no-op */ }
+    }
+  };
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const $ = (id) => document.getElementById(id);
   const timeout = (ms) => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
   let running = false;
   let lastUrl = '';
+  let lastYtBase = YT_BASES[0];
   let box = null;
 
   function getMode() { return store.get(KEY_MODE, 'auto') === 'manual' ? 'manual' : 'auto'; }
-  function getToken() { return store.get(KEY_TOKEN, '').trim(); }
+  function getToken() { return tokenStore.get().trim(); }
 
   function ensureStyles() {
     if ($('petik-recovery-style')) return;
@@ -125,7 +153,7 @@
         const code = data?.error?.code || '';
         const msg = errorMessage(data, response.status);
         if (auto && (response.status === 403 || response.status === 503 || /token administrasi|restart.*dinonaktifkan/i.test(msg))) {
-          hide();
+          say('');
           return false;
         }
         let extra = '';
@@ -165,12 +193,22 @@
 
   function onIssue(event) {
     const detail = event?.detail || {};
-    if (detail.base !== YT_BASE || running) return;
+    const targetBase = normBase(detail.base);
+    if (!isKnownYtBase(targetBase) || running) return;
+    lastYtBase = targetBase;
     lastUrl = detail.url || ($('source-url')?.value || '');
-    const manualButton = [{ label: 'Restart server YouTube', onClick: () => recover(YT_BASE, { auto: false }) }];
+    const hasToken = !!getToken();
+    if (!hasToken) {
+      say(
+        'YouTube menolak sementara server Petik. Tekan Coba Ambil lagi untuk mencoba ulang/server cadangan (restart server hanya tersedia untuk pengelola dengan kode akses admin di Pengaturan).',
+        [{ label: 'Coba Ambil lagi', onClick: retryAmbil }]
+      );
+      return;
+    }
+    const manualButton = [{ label: 'Restart server YouTube', onClick: () => recover(targetBase, { auto: false }) }];
     if (getMode() === 'auto' && autoAllowed()) {
       store.set(KEY_AUTO_AT, String(Date.now()));
-      recover(YT_BASE, { auto: true }).then((ok) => { if (ok) retryAmbil(); });
+      recover(targetBase, { auto: true }).then((ok) => { if (ok) retryAmbil(); });
       return;
     }
     const why = getMode() === 'auto'
@@ -198,12 +236,13 @@
     mode.value = getMode();
     token.value = getToken();
     mode.addEventListener('change', () => store.set(KEY_MODE, mode.value));
-    token.addEventListener('change', () => { const v = token.value.trim(); if (v) store.set(KEY_TOKEN, v); else store.del(KEY_TOKEN); });
-    $('petik-recovery-now').addEventListener('click', () => { token.dispatchEvent(new Event('change')); recover(YT_BASE, { auto: false }); });
+    token.addEventListener('change', () => { const v = token.value.trim(); if (v) tokenStore.set(v); else tokenStore.del(); });
+    $('petik-recovery-now').addEventListener('click', () => { token.dispatchEvent(new Event('change')); recover(lastYtBase, { auto: false }); });
     $('settings-open')?.addEventListener('click', () => { mode.value = getMode(); token.value = getToken(); });
   }
 
   function init() {
+    store.del(KEY_TOKEN);
     ensureStyles();
     injectSettings();
     ensureBox();
@@ -212,7 +251,7 @@
     document.addEventListener('submit', () => { if (!running) say(''); }, true);
   }
 
-  window.PetikRecovery = Object.freeze({ version: '1.21.0', recover, retryAmbil, getMode, autoAllowed, _onIssue: onIssue });
+  window.PetikRecovery = Object.freeze({ version: '1.21.4', ytBases: YT_BASES.slice(), recover, retryAmbil, getMode, autoAllowed, _onIssue: onIssue });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();
