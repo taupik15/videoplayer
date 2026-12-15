@@ -20,14 +20,14 @@ var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 var PRECACHE_STATIC = [
   "./", "index.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
-  "styles/fonts.css", "styles/liquid-glass.css",
+  "styles/fonts.css",
   "fonts/outfit-latin-wght-normal.woff2", "fonts/fraunces-latin-wght-normal.woff2",
   "fonts/fraunces-latin-wght-italic.woff2", "fonts/jetbrains-mono-latin-wght-normal.woff2",
   "lib/lame.min.js",
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 var PRECACHE_SCRIPTS = [
-  "theme.js", "vp-diag.js", "media-coordinator.js", "petik-opfs.js", "studio-ui.js", "styles/studio.css",
+  "theme.js", "vp-diag.js", "media-coordinator.js", "petik-opfs.js", "studio-ui.js", "styles/studio.css", "styles/liquid-glass.css",
   "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "petik.js", "mobile.js", "convenience.js",
   "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js",
 ];

@@ -7,7 +7,7 @@
 
   var KEY = "videoplayer-v10-theme";
   var PREFS = ["light", "dark", "auto"];
-  var COLORS = { light: "#eaf0f7", dark: "#050811" };
+  var COLORS = { light: "#e7eff9", dark: "#050811" };
   var NAMES = { light: "Terang (Liquid Glass)", dark: "Gelap (Midnight Glass)", auto: "Ikuti sistem" };
 
   function cleanPref(v) { return PREFS.indexOf(v) >= 0 ? v : "light"; }
