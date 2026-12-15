@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4efe6">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=1204"></script>
+<script src="theme.js?v=1209"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -13,12 +13,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="VideoPlayer">
-<title>VideoPlayer v12.0.4 — Multimedia Studio</title>
-<link rel="stylesheet" href="styles/studio.css?v=1204">
+<title>VideoPlayer v12.0.9 — Multimedia Studio</title>
+<link rel="preload" href="fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles/fonts.css?v=1209">
+<link rel="stylesheet" href="styles/studio.css?v=1209">
 <script>
 /* Isolasi COOP/COEP hanya untuk halaman utama VideoPlayer. Petik berada di /petik/ dan dikecualikan oleh service worker. */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "1204";
+var ASSET_V = "1209";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -110,8 +112,8 @@ var ASSET_V = "1204";
         <svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
       </div>
       <div class="studio-brand-copy">
-        <span class="studio-brand-name">VideoPlayer</span>
-        <span class="studio-brand-ver">Studio · v12.0.4</span>
+        <span class="studio-brand-name" translate="no">VideoPlayer</span>
+        <span class="studio-brand-ver">Studio · v12.0.9</span>
       </div>
     </div>
 
@@ -168,7 +170,7 @@ var ASSET_V = "1204";
           <div class="studio-logo" style="width:30px;height:30px;border-radius:8px" aria-hidden="true">
             <svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
           </div>
-          <span class="studio-brand-name">VideoPlayer</span>
+          <span class="studio-brand-name" translate="no">VideoPlayer</span>
         </div>
         <h1 class="studio-view-title" id="studioViewTitle">Vocal Studio</h1>
       </div>
@@ -728,7 +730,7 @@ var ASSET_V = "1204";
 <dialog id="guideDialog" class="guide" aria-labelledby="guideTitle">
 <div class="guide-head"><h2 id="guideTitle">Panduan dan Tentang</h2><button id="guideClose" type="button" class="ghost">Tutup</button></div>
 <div class="guide-body">
-<h3>Workspace VideoPlayer v12.0.4</h3>
+<h3>Workspace VideoPlayer v12.0.9</h3>
 <ol>
 <li><strong>Vocal Studio:</strong> Masukkan file lokal, tautan publik, atau batch; pantau waveform audio; pilih model &amp; 1–3 threads langsung di Inspector; lalu ekspor audio atau video client-side.</li>
 <li><strong>Media Library:</strong> Kelola hasil sesi, riwayat pemrosesan, antrean batch, serta penyimpanan &amp; buffer sementara dalam tampilan Grid atau Daftar.</li>
@@ -936,20 +938,20 @@ var ASSET_V = "1204";
 </div>
 </dialog>
 
-<script src="exporter.js?v=1204"></script>
-<script src="mp4mux.js?v=1204"></script>
-<script src="zip.js?v=1204"></script>
-<script src="vp9webm.js?v=1204"></script>
-<script src="vp-diag.js?v=1204"></script>
-<script src="petik-opfs.js?v=1204"></script>
-<script src="petik.js?v=1204"></script>
-<script src="mobile.js?v=1204"></script>
-<script src="convenience.js?v=1204"></script>
-<script src="pipeline.js?v=1204"></script>
-<script src="dsp-pool.js?v=1204"></script>
-<script src="firstproc.js?v=1204"></script>
-<script src="media-coordinator.js?v=1204"></script>
-<script src="studio-ui.js?v=1204"></script>
+<script src="exporter.js?v=1209"></script>
+<script src="mp4mux.js?v=1209"></script>
+<script src="zip.js?v=1209"></script>
+<script src="vp9webm.js?v=1209"></script>
+<script src="vp-diag.js?v=1209"></script>
+<script src="petik-opfs.js?v=1209"></script>
+<script src="petik.js?v=1209"></script>
+<script src="mobile.js?v=1209"></script>
+<script src="convenience.js?v=1209"></script>
+<script src="pipeline.js?v=1209"></script>
+<script src="dsp-pool.js?v=1209"></script>
+<script src="firstproc.js?v=1209"></script>
+<script src="media-coordinator.js?v=1209"></script>
+<script src="studio-ui.js?v=1209"></script>
 
 <script>
 (function () {
