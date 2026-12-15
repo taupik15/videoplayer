@@ -7,8 +7,8 @@
 
   var KEY = "videoplayer-v10-theme";
   var PREFS = ["light", "dark", "auto"];
-  var COLORS = { light: "#f4efe6", dark: "#09090b" };
-  var NAMES = { light: "Terang (Light Cream)", dark: "Gelap (AMOLED)", auto: "Ikuti sistem" };
+  var COLORS = { light: "#eaf0f7", dark: "#050811" };
+  var NAMES = { light: "Terang (Liquid Glass)", dark: "Gelap (Midnight Glass)", auto: "Ikuti sistem" };
 
   function cleanPref(v) { return PREFS.indexOf(v) >= 0 ? v : "light"; }
   function resolve(pref, prefersDark) { pref = cleanPref(pref); return pref === "auto" ? (prefersDark ? "dark" : "light") : pref; }
@@ -32,9 +32,9 @@
   }
   function describe(pref, resolved) {
     pref = cleanPref(pref);
-    if (pref === "auto") return "Ikuti sistem perangkat (saat ini " + (resolved === "dark" ? "gelap AMOLED" : "terang Light Cream") + ").";
-    if (pref === "dark") return "Tema gelap AMOLED aktif terus untuk hemat daya layar OLED.";
-    return "Tema terang Light Cream / Beige Studio (bawaan) aktif terus, nyaman dibaca di siang maupun malam.";
+    if (pref === "auto") return "Ikuti sistem perangkat (saat ini " + (resolved === "dark" ? "gelap Midnight Glass" : "terang Liquid Glass") + ").";
+    if (pref === "dark") return "Tema gelap Midnight Glass aktif terus untuk hemat daya layar OLED.";
+    return "Tema terang Liquid Glass / Beige Studio (bawaan) aktif terus, nyaman dibaca di siang maupun malam.";
   }
 
   var api = {

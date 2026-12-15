@@ -142,7 +142,7 @@
       themeBtn.setAttribute("aria-label", isDark ? "Ganti ke tema Light Cream" : "Ganti ke tema Gelap AMOLED");
       themeBtn.title = isDark ? "Tema: Gelap AMOLED (klik untuk Light Cream)" : "Tema: Light Cream (klik untuk Gelap AMOLED)";
       var lbl = themeBtn.querySelector("span");
-      if (lbl) lbl.textContent = isDark ? "AMOLED" : "Cream";
+      if (lbl) lbl.textContent = isDark ? "AMOLED" : "Glass";
     }
     if (themeBtn && root.VPTheme) {
       syncThemeBtn();

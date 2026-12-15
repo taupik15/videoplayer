@@ -20,7 +20,7 @@ var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 var PRECACHE_STATIC = [
   "./", "index.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
-  "styles/fonts.css",
+  "styles/fonts.css", "styles/liquid-glass.css",
   "fonts/outfit-latin-wght-normal.woff2", "fonts/fraunces-latin-wght-normal.woff2",
   "fonts/fraunces-latin-wght-italic.woff2", "fonts/jetbrains-mono-latin-wght-normal.woff2",
   "lib/lame.min.js",
