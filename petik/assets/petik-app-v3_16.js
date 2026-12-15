@@ -257,7 +257,7 @@
   function setBusy(value, label) {
     state.busy = value;
     ui.ambil.disabled = value;
-    ui.ambil.innerHTML = value ? '<span class="spin">◌</span><span>Memeriksa...</span>' : '<span class="button-icon">↓</span><span>Ambil</span>';
+    ui.ambil.innerHTML = value ? '<span class="spin">◌</span><span>Memeriksa...</span>' : '<span class="button-icon" aria-hidden="true"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></span><span>Ambil</span>';
     if (label) setStatus(label);
   }
   function renderPlatforms() {
@@ -608,6 +608,7 @@
     } catch { return ''; }
   }
   function triggerBrowserDownload(url, filename) {
+    if (!/^(https?:|blob:)/i.test(String(url || '').trim())) return;
     // Server mengirim Content-Disposition: attachment, jadi browser (Chrome/Safari/lainnya)
     // menangani unduhan lewat daftar unduhannya sendiri.
     const link = document.createElement('a');
@@ -620,7 +621,7 @@
     setTimeout(() => link.remove(), 1500);
   }
   function showManualDownload(url, filename, label = 'Unduh sekarang') {
-    if (!ui.manualDownload) return;
+    if (!ui.manualDownload || !/^(https?:|blob:)/i.test(String(url || '').trim())) return;
     ui.manualDownload.href = url;
     if (filename) ui.manualDownload.setAttribute('download', filename); else ui.manualDownload.removeAttribute('download');
     ui.manualDownload.textContent = `${label} ↓`;
@@ -976,7 +977,7 @@
     ui.thumb.hidden = true;
     ui.thumbPlaceholder.hidden = false;
     ui.ambil.disabled = false;
-    ui.ambil.innerHTML = '<span class="button-icon">↓</span><span>Ambil</span>';
+    ui.ambil.innerHTML = '<span class="button-icon" aria-hidden="true"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></span><span>Ambil</span>';
   }
 
   async function takeLink(rawUrl = ui.url.value) {
