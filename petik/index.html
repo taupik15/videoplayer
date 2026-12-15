@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Petik — pengunduh media dari tautan publik yang didukung.">
-  <meta name="theme-color" content="#eaf0f7">
+  <meta name="theme-color" content="#e7eff9">
   <meta name="color-scheme" content="light">
-  <script src="../theme.js?v=1300"></script>
+  <script src="../theme.js?v=1310"></script>
   <title>Petik — Downloader Media Publik · VideoPlayer Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -17,11 +17,11 @@
   <meta name="apple-mobile-web-app-title" content="Petik">
   <link rel="preload" href="../fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../fonts/fraunces-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../styles/fonts.css?v=1300">
+  <link rel="stylesheet" href="../styles/fonts.css?v=1310">
   <link rel="stylesheet" href="./assets/index-CmY0gYam.css">
-  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=1300">
-  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=1300">
-  <link rel="stylesheet" href="../styles/liquid-glass.css?v=1300">
+  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=1310">
+  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=1310">
+  <link rel="stylesheet" href="../styles/liquid-glass.css?v=1310">
   <script defer src="./assets/petik-youtube-v1_16_1.js?v=1.21.1"></script>
   <script defer src="./assets/petik-format-policy.js?v=3.18.0"></script>
   <script defer src="./assets/petik-app-v3_16.js?v=3.18.0"></script>
@@ -31,13 +31,13 @@
   <a class="skip-link" href="#download-form">Lewati ke form tautan</a>
   <main class="app-shell">
   <nav class="vp-site-nav" aria-label="Navigasi VideoPlayer Studio">
-    <a class="vp-nav-item" href="../" aria-label="Buka Vocal Studio">Studio</a>
-    <a class="vp-nav-item" href="../#library" aria-label="Buka Media Library">Library</a>
-    <span class="vp-nav-item vp-site-current" aria-current="page">Petik</span>
+    <a class="vp-nav-item" href="../" aria-label="Buka Vocal Studio"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg><span>Studio</span></a>
+    <a class="vp-nav-item" href="../#library" aria-label="Buka Media Library"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg><span>Library</span></a>
+    <span class="vp-nav-item vp-site-current" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg><span>Petik</span></span>
   </nav>
 
     <header class="topbar">
-      <div class="brand-mark" aria-hidden="true"><svg class="ui-svg brand-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h2M9 7v10M13 4v16M17 8v8M20 11v2"/></svg></div>
+      <div class="brand-mark" aria-hidden="true"><svg class="ui-svg brand-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 17.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/></svg></div>
       <div class="brand-copy"><h1 translate="no">Petik</h1><p>Tempel tautan. Tonton. Simpan.</p></div>
       <button class="icon-button" id="petik-theme-toggle" type="button" aria-label="Ganti tema" title="Ganti tema"><svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
       <button class="icon-button" id="history-open" type="button" aria-label="Riwayat" title="Riwayat"><svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
@@ -202,6 +202,17 @@
       var next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
       window.VPTheme.set(next);
     });
+  })();
+  (function () {
+    var inp = document.getElementById("source-url");
+    var row = inp && inp.closest(".url-row");
+    var clr = document.getElementById("clear-url-button");
+    if (!inp || !row) return;
+    function sync() { row.classList.toggle("has-value", !!inp.value.trim()); }
+    inp.addEventListener("input", sync);
+    inp.addEventListener("change", sync);
+    if (clr) clr.addEventListener("click", function () { setTimeout(sync, 0); });
+    sync();
   })();
   </script>
 </body>
