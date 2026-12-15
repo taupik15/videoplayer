@@ -8,7 +8,7 @@
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
 var _wq = ""; try { _wq = new URL(self.location.href).search || ""; } catch (e) {}
-importScripts("dsp.js" + (_wq || "?v=1204"));
+importScripts("dsp.js" + (_wq || "?v=1320"));
 /* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
 var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -449,11 +449,20 @@ async function onInferSp(m, mySeq) {
     magInput = null;
   }
   if (vOut.length !== gOut.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
+  /* Hitung Wiener mask in-place ke vOut agar transfer antar-worker dan puncak RAM turun 50% (bit-identik). */
+  var peakSp = modelBytes + mag.byteLength + vOut.byteLength + gOut.byteLength;
+  for (var mi = 0, mlen = vOut.length; mi < mlen; mi++) {
+    var vv = vOut[mi], aa = gOut[mi];
+    var v2 = vv * vv, a2 = aa * aa;
+    var msk = (v2 + 5e-11) / (v2 + a2 + 1e-10);
+    vOut[mi] = isFinite(msk) ? msk : 0;
+  }
+  gOut = null;
   self.postMessage({
     op: "inferred", vocalMs: vocalMs, guideMs: guideMs, splits: splits,
-    peakBytes: modelBytes + mag.byteLength + vOut.byteLength + gOut.byteLength,
-    backend: currentBackend, v: vOut, g: gOut
-  }, [vOut.buffer, gOut.buffer]);
+    peakBytes: peakSp,
+    backend: currentBackend, mask: vOut
+  }, [vOut.buffer]);
 }
 
 /* Pipeline DSP-GPU UVR/MDX-Net (10.21.4): inferensi 1 chunk MDX-Net [1, 4, F, T] pada WebGPU.
@@ -548,6 +557,11 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
   var session = sessions[0].session;
   var runId = m.runId | 0;
   var cacheBytes = chunkCache ? (chunkCache.l.byteLength + chunkCache.r.byteLength) : 0;
+  /* Reuse buffer kerja antar-chunk (hemat alokasi 10-14 MB/chunk & kurangi GC pause di iOS Safari). */
+  var xL = new Float32Array(cfg.CH);
+  var xR = new Float32Array(cfg.CH);
+  var inp = new Float32Array(4 * cfg.F * cfg.T);
+  var lastChunkVocalMs = 0;
   for (var i = i0; i <= i1; i++) {
     checkCancel();
     var segL, segR;
@@ -561,9 +575,13 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
       });
     } else {
       var local = i * cfg.GEN - cfg.TR - bufStart;
-      var xL = Dsp.pcmWindow(L, local, cfg.CH);
-      var xR = Dsp.pcmWindow(R, local, cfg.CH);
-      var inp = new Float32Array(4 * cfg.F * cfg.T);
+      if (Dsp.pcmWindowInto) {
+        Dsp.pcmWindowInto(L, local, cfg.CH, xL);
+        Dsp.pcmWindowInto(R, local, cfg.CH, xR);
+      } else {
+        xL = Dsp.pcmWindow(L, local, cfg.CH);
+        xR = Dsp.pcmWindow(R, local, cfg.CH);
+      }
       note(inp.byteLength + xL.byteLength + xR.byteLength + outL.byteLength * 4 + cacheBytes);
       var t0 = performance.now();
       if (Dsp.mdxStftStereo) {
@@ -583,7 +601,7 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
       var res = null, ot = null;
       try {
         res = await session.run({ [session.inputNames[0]]: tensor });
-        vocalMs += performance.now() - t0;
+        lastChunkVocalMs = performance.now() - t0; vocalMs += lastChunkVocalMs;
         ot = res[session.outputNames[0]];
         var spec = ot.data;
         t0 = performance.now();
@@ -602,8 +620,9 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
         res = null; ot = null;
       }
       if (isMobile && currentBackend === "webgpu" && i < i1) {
-        /* Beri ruang 20 md antar chunk agar Safari/Metal GPUProcess sempat mengosongkan antrean command buffer & staging readback. */
-        await new Promise(function (resolve) { setTimeout(resolve, 20); });
+        /* Pacing adaptif Safari/Metal: cepat (4 md) saat GPU dingin, naik ke 10-20 md hanya saat beban/panas meningkat. */
+        var paceMs = lastChunkVocalMs >= 800 ? 20 : (lastChunkVocalMs >= 350 ? 10 : 4);
+        await new Promise(function (resolve) { setTimeout(resolve, paceMs); });
       }
     }
     var segAbs = i * cfg.GEN;

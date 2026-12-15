@@ -191,14 +191,17 @@
     return s;
   }
 
-  function pcmWindow(src, start, len) {
-    const out = new Float32Array(len);
+  function pcmWindowInto(src, start, len, out) {
+    out.fill(0);
     let s = start, d = 0, n = len;
     if (s < 0) { d = -s; n += start; s = 0; }
     if (n <= 0 || s >= src.length) return out;
     const c = Math.min(n, src.length - s);
     out.set(src.subarray(s, s + c), d);
     return out;
+  }
+  function pcmWindow(src, start, len) {
+    return pcmWindowInto(src, start, len, new Float32Array(len));
   }
 
   /* STFT center=false. frames = 1 + floor((panjang - N) / hop). */
@@ -627,7 +630,7 @@
   const api = {
     fftOf: fftOf,
     hannPeriodic: hannPeriodic,
-    pcmWindow: pcmWindow,
+    pcmWindow: pcmWindow, pcmWindowInto: pcmWindowInto,
     stftCenterFalse: stftCenterFalse,
     stftCenterFalseStereo: stftCenterFalseStereo,
     istftCenterFalse: istftCenterFalse,

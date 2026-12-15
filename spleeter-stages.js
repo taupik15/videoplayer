@@ -45,7 +45,8 @@
   function synthesize(left, right, frames, splits, vData, guideData, n) {
     var Dsp = dsp();
     var win = Dsp.hannPeriodic(N);
-    if (vData.length !== guideData.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
+    var hasGuide = guideData != null;
+    if (hasGuide && vData.length !== guideData.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
     var t0 = performance.now();
     for (var ch = 0; ch < 2; ch++) {
       var sp = ch === 0 ? left : right;
@@ -54,13 +55,21 @@
         var s2 = (t2 / 512) | 0, ti2 = t2 % 512;
         var base = ((ch * splits + s2) * 512 + ti2) * 1024;
         var sb = t2 * bins;
-        for (var f2 = 0; f2 < 1024; f2++) {
-          var vv = vData[base + f2], aa = guideData[base + f2];
-          var v2 = vv * vv, a2 = aa * aa;
-          var msk = (v2 + 5e-11) / (v2 + a2 + 1e-10);
-          if (!isFinite(msk)) msk = 0;
-          spRe[sb + f2] *= msk;
-          spIm[sb + f2] *= msk;
+        if (hasGuide) {
+          for (var f2 = 0; f2 < 1024; f2++) {
+            var vv = vData[base + f2], aa = guideData[base + f2];
+            var v2 = vv * vv, a2 = aa * aa;
+            var msk = (v2 + 5e-11) / (v2 + a2 + 1e-10);
+            if (!isFinite(msk)) msk = 0;
+            spRe[sb + f2] *= msk;
+            spIm[sb + f2] *= msk;
+          }
+        } else {
+          for (var f2 = 0; f2 < 1024; f2++) {
+            var msk2 = vData[base + f2];
+            spRe[sb + f2] *= msk2;
+            spIm[sb + f2] *= msk2;
+          }
         }
         for (var f3 = 1024; f3 < bins; f3++) { spRe[sb + f3] = 0; spIm[sb + f3] = 0; }
       }
