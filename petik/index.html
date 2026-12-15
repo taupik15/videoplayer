@@ -5,20 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Petik — pengunduh media dari tautan publik yang didukung.">
   <meta name="theme-color" content="#f4efe6">
+  <meta name="color-scheme" content="light">
+  <script src="../theme.js?v=1209"></script>
   <title>Petik — Downloader Media Publik · VideoPlayer Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Petik">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,640&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="../fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/fraunces-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles/fonts.css?v=1209">
   <link rel="stylesheet" href="./assets/index-CmY0gYam.css">
-  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=3.17.1">
-  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=12.0.4">
+  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=1209">
+  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=1209">
   <script defer src="./assets/petik-youtube-v1_16_1.js?v=1.21.1"></script>
   <script defer src="./assets/petik-format-policy.js?v=3.18.0"></script>
   <script defer src="./assets/petik-app-v3_16.js?v=3.18.0"></script>
@@ -34,10 +36,11 @@
   </nav>
 
     <header class="topbar">
-      <div class="brand-mark" aria-hidden="true">P</div>
-      <div class="brand-copy"><h1>Petik</h1><p>Tempel tautan. Tonton. Simpan.</p></div>
-      <button class="icon-button" id="history-open" type="button" aria-label="Riwayat" title="Riwayat">◷</button>
-      <button class="icon-button" id="settings-open" type="button" aria-label="Pengaturan" title="Pengaturan">⚙</button>
+      <div class="brand-mark" aria-hidden="true"><svg class="ui-svg brand-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h2M9 7v10M13 4v16M17 8v8M20 11v2"/></svg></div>
+      <div class="brand-copy"><h1 translate="no">Petik</h1><p>Tempel tautan. Tonton. Simpan.</p></div>
+      <button class="icon-button" id="petik-theme-toggle" type="button" aria-label="Ganti tema" title="Ganti tema"><svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+      <button class="icon-button" id="history-open" type="button" aria-label="Riwayat" title="Riwayat"><svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+      <button class="icon-button" id="settings-open" type="button" aria-label="Pengaturan" title="Pengaturan"><svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </header>
 
     <p class="intro">Unduh video, audio, foto, dan carousel dari tautan publik yang didukung. Tempel tautan untuk memeriksa ketersediaan media; Petik memproses media sementara untuk dikirim ke perangkatmu.</p>
@@ -46,16 +49,16 @@
     <form class="input-card" id="download-form">
       <label class="field-label" for="source-url">Tautan video, audio, foto, atau carousel</label>
       <div class="url-row">
-        <input id="source-url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://..." required>
-        <button class="clear-url-button" id="clear-url-button" type="button" aria-label="Hapus tautan" title="Hapus tautan">×</button>
+        <input id="source-url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://…" required>
+        <button class="clear-url-button" id="clear-url-button" type="button" aria-label="Hapus tautan" title="Hapus tautan"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
         <button class="paste-button" id="paste-button" type="button">Tempel</button>
       </div>
       <p class="detected-platform" id="detected-platform" aria-live="polite"></p>
       <div class="mode-tabs" role="tablist" aria-label="Jenis media">
-        <button class="mode-tab active" id="video-tab" type="button" role="tab" aria-selected="true">▣ Video</button>
-        <button class="mode-tab" id="audio-tab" type="button" role="tab" aria-selected="false">♫ Audio</button>
+        <button class="mode-tab active" id="video-tab" type="button" role="tab" aria-selected="true"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="m17 10 4-2.5v9L17 14"/></svg><span>Video</span></button>
+        <button class="mode-tab" id="audio-tab" type="button" role="tab" aria-selected="false"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg><span>Audio</span></button>
       </div>
-      <button class="primary-button" id="ambil-button" type="submit"><span class="button-icon">↓</span><span>Ambil</span></button>
+      <button class="primary-button" id="ambil-button" type="submit"><span class="button-icon" aria-hidden="true"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></span><span>Ambil</span></button>
       <p class="helper-text">Tekan Ambil sekali. Setelah hasil muncul, kamu bisa berpindah Video dan Audio tanpa mengambil ulang.</p>
     </form>
 
@@ -75,8 +78,8 @@
         </div>
         <div id="availability-note" class="availability-note"></div>
         <button class="preview-toggle" id="preview-toggle" type="button" hidden aria-expanded="false">Tampilkan pratinjau</button>
-        <button class="primary-button save-button" id="save-open" type="button"><span class="button-icon">↓</span><span id="save-label">Simpan Video</span></button>
-        <a class="direct-link" id="direct-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Buka di Aplikasi <span aria-hidden="true">↗</span></a>
+        <button class="primary-button save-button" id="save-open" type="button"><span class="button-icon" aria-hidden="true"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></span><span id="save-label">Simpan Video</span></button>
+        <a class="direct-link" id="direct-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Buka di Aplikasi <svg class="ui-svg ui-svg-xs" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
       </div>
     </section>
 
@@ -104,12 +107,12 @@
     </section>
 
     <dialog class="sheet gallery-preview-dialog" id="gallery-preview-dialog">
-      <div class="dialog-head"><h2 id="gallery-preview-title">Pratinjau media</h2><button class="icon-button small" type="button" id="gallery-preview-close" aria-label="Tutup pratinjau">×</button></div>
+      <div class="dialog-head"><h2 id="gallery-preview-title">Pratinjau media</h2><button class="icon-button small" type="button" id="gallery-preview-close" aria-label="Tutup pratinjau"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
       <div id="gallery-preview-content" class="gallery-preview-content"></div>
     </dialog>
 
     <dialog class="sheet media-settings-dialog" id="gallery-settings-dialog">
-      <div class="dialog-head"><h2>Pengaturan unduhan</h2><button class="icon-button small" type="button" data-close="gallery-settings-dialog" aria-label="Tutup pengaturan">×</button></div>
+      <div class="dialog-head"><h2>Pengaturan unduhan</h2><button class="icon-button small" type="button" data-close="gallery-settings-dialog" aria-label="Tutup pengaturan"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
       <div id="gallery-source-info" class="source-info-box" hidden></div>
       <p class="dialog-help">Pengaturan diterapkan ke semua media terpilih pada kategori yang sama. Jika satu item tidak dapat dikonversi, item itu dilaporkan gagal; item lain yang berhasil tetap tersedia.</p>
       <section id="gallery-photo-settings" class="media-setting-group" hidden>
@@ -141,8 +144,8 @@
     <div id="download-manager" class="download-manager" hidden>
       <div class="manager-row"><strong id="manager-title">Menyiapkan unduhan</strong><div class="manager-actions"><button type="button" id="retry-download" class="text-button" hidden>Coba lagi</button><button type="button" id="cancel-download" class="text-button">Batal</button></div></div>
       <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-      <p class="manager-status" id="manager-status" role="status" aria-live="polite">Menghubungi server...</p>
-      <a class="direct-link" id="manual-download" href="#" rel="noopener" hidden>Unduh sekarang ↓</a>
+      <p class="manager-status" id="manager-status" role="status" aria-live="polite">Menghubungi server…</p>
+      <a class="direct-link" id="manual-download" href="#" rel="noopener" hidden><span>Unduh sekarang</span><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></a>
       <div id="gallery-download-links" class="gallery-download-links" hidden aria-live="polite"></div>
     </div>
 
@@ -150,7 +153,7 @@
   </main>
 
   <dialog class="sheet" id="save-dialog">
-    <div class="dialog-head"><h2 id="save-dialog-title">Simpan video</h2><button class="icon-button small" type="button" data-close="save-dialog" aria-label="Tutup">×</button></div>
+    <div class="dialog-head"><h2 id="save-dialog-title">Simpan video</h2><button class="icon-button small" type="button" data-close="save-dialog" aria-label="Tutup"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <div id="save-source-info" class="source-info-box" hidden></div>
     <label class="field-label dialog-label" for="format-select" id="format-label">Format video</label>
     <select id="format-select" class="quality-select"></select>
@@ -161,7 +164,7 @@
   </dialog>
 
   <dialog class="sheet" id="settings-dialog">
-    <div class="dialog-head"><h2>Pengaturan API</h2><button class="icon-button small" type="button" data-close="settings-dialog" aria-label="Tutup">×</button></div>
+    <div class="dialog-head"><h2>Pengaturan API</h2><button class="icon-button small" type="button" data-close="settings-dialog" aria-label="Tutup"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <label class="field-label dialog-label" for="custom-api">API pilihan saya (opsional)</label>
     <input id="custom-api" class="settings-input" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://alamat-api-kamu.com">
     <p class="dialog-help">Urutan otomatis: API pilihan kamu (jika diisi) → server Petik (YouTube di server khusus YouTube, platform lain di server sosmed) → Cobalt. Isi alamat dasar API, tanpa /health atau /api/download.</p>
@@ -170,9 +173,35 @@
   </dialog>
 
   <dialog class="sheet" id="history-dialog">
-    <div class="dialog-head"><h2>Riwayat</h2><button class="icon-button small" type="button" data-close="history-dialog" aria-label="Tutup">×</button></div>
+    <div class="dialog-head"><h2>Riwayat</h2><button class="icon-button small" type="button" data-close="history-dialog" aria-label="Tutup"><svg class="ui-svg ui-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <ul id="history-list" class="history-list"></ul>
     <button class="text-button clear-history" id="clear-history" type="button">Hapus riwayat</button>
   </dialog>
+  <script>
+  (function () {
+    var btn = document.getElementById("petik-theme-toggle");
+    if (!btn || !window.VPTheme) return;
+    var ORDER = ["light", "dark", "auto"];
+    var ICONS = {
+      light: '<svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+      dark: '<svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+      auto: '<svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'
+    };
+    function render(st) {
+      var pref = (st && st.pref) || "light";
+      var label = (window.VPTheme.NAMES && window.VPTheme.NAMES[pref]) || pref;
+      btn.innerHTML = ICONS[pref] || ICONS.light;
+      btn.setAttribute("aria-label", "Tema: " + label + " (ketuk untuk ganti)");
+      btn.setAttribute("title", "Tema: " + label);
+    }
+    render(window.VPTheme.state());
+    window.VPTheme.onChange(render);
+    btn.addEventListener("click", function () {
+      var cur = window.VPTheme.state().pref;
+      var next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
+      window.VPTheme.set(next);
+    });
+  })();
+  </script>
 </body>
 </html>
