@@ -124,7 +124,9 @@ body {
   min-height: 100vh;
   background: var(--page);
   color: var(--ink);
-  font: .95rem/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  font: var(--text-base)/1.52 var(--font-sans);
+  caret-color: var(--accent);
+  text-underline-offset: 0.18em;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
 }
@@ -133,15 +135,20 @@ body.kbd .action-bar, body.dlg-open .action-bar { display: none; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip-link {
-  position: absolute; left: 12px; top: -80px; z-index: 100;
+  position: absolute; left: 12px; top: -80px; z-index: var(--z-skip);
   padding: 10px 14px; border-radius: 10px;
   background: var(--accent); color: var(--on-accent);
   font-weight: 700; text-decoration: none;
 }
 .skip-link:focus { top: max(8px, env(safe-area-inset-top)); }
 
-p { margin: 0; }
-h1, h2, h3 { margin: 0; color: var(--ink); }
+::selection { background: var(--accent-soft); color: var(--ink); }
+html { scrollbar-color: var(--line-strong) transparent; }
+p { margin: 0; text-wrap: pretty; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+code, pre, kbd, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] body { letter-spacing: 0.004em; line-height: 1.56; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body { letter-spacing: 0.004em; line-height: 1.56; } }
 .sub { color: var(--muted); font-size: .84rem; line-height: 1.48; overflow-wrap: anywhere; }
 .timing { white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
@@ -166,7 +173,7 @@ h1, h2, h3 { margin: 0; color: var(--ink); }
   background: var(--surface);
   border-right: 1px solid var(--line);
   overflow-y: auto;
-  z-index: 35;
+  z-index: var(--z-sidebar);
 }
 
 .studio-brand {
@@ -192,8 +199,8 @@ h1, h2, h3 { margin: 0; color: var(--ink); }
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 .studio-brand-copy { min-width: 0; display: grid; gap: 1px; }
-.studio-brand-name { font-size: .96rem; font-weight: 760; letter-spacing: -.025em; color: var(--ink); line-height: 1.15; }
-.studio-brand-ver { font-size: .72rem; font-weight: 660; color: var(--muted); font-variant-numeric: tabular-nums; }
+.studio-brand-name { font-family: var(--font-display); font-variation-settings: "opsz" 24, "SOFT" 40; font-size: 1.05rem; font-weight: 640; letter-spacing: -.02em; color: var(--ink); line-height: 1.15; }
+.studio-brand-ver { font-family: var(--font-mono); font-size: .7rem; font-weight: 560; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .studio-nav-section { display: grid; gap: 4px; }
 .studio-nav-label {
@@ -233,10 +240,12 @@ button.nav-tab {
   touch-action: manipulation;
   transition: background-color .14s ease, color .14s ease, border-color .14s ease;
 }
-.app-nav a.nav-tab:hover,
-button.nav-tab:hover:not(:disabled) {
-  background: var(--surface-soft);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .app-nav a.nav-tab:hover,
+  button.nav-tab:hover:not(:disabled) {
+    background: var(--surface-soft);
+    color: var(--ink);
+  }
 }
 .app-nav a.nav-tab.is-active,
 button.nav-tab.is-active {
@@ -317,7 +326,7 @@ button.nav-tab.is-active::before {
 .studio-topbar {
   position: sticky;
   top: 0;
-  z-index: 25;
+  z-index: var(--z-topbar);
   min-height: var(--topbar-h);
   display: flex;
   align-items: center;
@@ -372,7 +381,7 @@ button.nav-tab.is-active::before {
   cursor: pointer;
   touch-action: manipulation;
 }
-.topbar-icon-btn:hover { background: var(--surface-soft); border-color: var(--line-strong); }
+@media (hover: hover) and (pointer: fine) { .topbar-icon-btn:hover { background: var(--surface-soft); border-color: var(--line-strong); } }
 .topbar-icon-btn svg {
   width: 16px; height: 16px; fill: none; stroke: currentColor;
   stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
@@ -574,7 +583,7 @@ main.studio-canvas {
   font-weight: 700;
   cursor: pointer;
 }
-.dock-tab:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .dock-tab:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); } }
 .dock-tab[aria-selected="true"] {
   background: var(--surface);
   border-color: var(--line-active);
@@ -701,7 +710,7 @@ main.studio-canvas {
   min-width: 0;
   transition: border-color .14s ease, box-shadow .14s ease;
 }
-.lib-card:hover { border-color: var(--line-strong); box-shadow: 0 3px 12px var(--shadow-1); }
+@media (hover: hover) and (pointer: fine) { .lib-card:hover { border-color: var(--line-strong); box-shadow: 0 3px 12px var(--shadow-1); } }
 .lib-card-top {
   display: flex;
   align-items: center;
@@ -784,10 +793,10 @@ button, .filebtn {
   cursor: pointer; touch-action: manipulation;
   transition: background-color .15s ease, border-color .15s ease, transform .1s ease;
 }
-button:hover:not(:disabled), .filebtn:hover { background: var(--accent-hover); }
+@media (hover: hover) and (pointer: fine) { button:hover:not(:disabled), .filebtn:hover { background: var(--accent-hover); } }
 button:active:not(:disabled), .filebtn:active { transform: translateY(1px); }
 button.ghost { background: var(--surface-soft); color: var(--ink); border-color: var(--line); }
-button.ghost:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--line-strong); }
+@media (hover: hover) and (pointer: fine) { button.ghost:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--line-strong); } }
 button:disabled { opacity: .42; cursor: not-allowed; }
 .filebtn { width: max-content; max-width: 100%; text-decoration: none; }
 button.danger-armed { border-color: #b45309 !important; color: #b45309 !important; font-weight: 700; }
@@ -795,7 +804,7 @@ button.btn-stop-live:not(:disabled) {
   background: var(--danger-soft); color: var(--danger);
   border-color: rgba(166, 51, 42, .36); font-weight: 720;
 }
-button.btn-stop-live:hover:not(:disabled) { background: rgba(166, 51, 42, .16); }
+@media (hover: hover) and (pointer: fine) { button.btn-stop-live:hover:not(:disabled) { background: rgba(166, 51, 42, .16); } }
 
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, .filebtn:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
   outline: 2.5px solid var(--focus); outline-offset: 2px;
@@ -812,7 +821,7 @@ button.src-tab {
   border: 1px solid transparent; background: transparent; color: var(--muted);
   font-size: .83rem; font-weight: 680;
 }
-button.src-tab:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { button.src-tab:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); } }
 button.src-tab[aria-selected="true"] {
   background: var(--surface); color: var(--ink); border-color: var(--line-active);
   font-weight: 720; box-shadow: 0 1px 3px var(--shadow-1);
@@ -942,7 +951,7 @@ button.primary-cta {
 .stage-label { font-size: .72rem; font-weight: 760; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .stage-pct { font-size: .78rem; font-weight: 720; color: var(--ink); font-variant-numeric: tabular-nums; }
 .bar { height: 7px; border-radius: 99px; background: var(--line); overflow: hidden; }
-.bar b { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .2s ease; }
+.bar b { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transform-origin: left center; will-change: transform, width; transition: transform var(--dur-ui) var(--ease-out), width var(--dur-ui) var(--ease-out); }
 
 #err, #warn { white-space: pre-wrap; overflow-wrap: anywhere; }
 #err:not(:empty), #warn:not(:empty) {
@@ -1061,7 +1070,7 @@ details.adv > summary { font-size: .84rem; color: var(--muted); }
   left: var(--sidebar-w);
   right: 0;
   bottom: 0;
-  z-index: 32;
+  z-index: var(--z-drawer-backdrop);
   padding: 8px 22px max(10px, env(safe-area-inset-bottom));
   background: var(--bar-bg);
   border-top: 1px solid var(--line);
@@ -1097,7 +1106,7 @@ dialog.guide {
 }
 dialog.guide::backdrop { background: rgba(28, 24, 19, .54); backdrop-filter: blur(4px); }
 .guide-head {
-  position: sticky; top: 0; z-index: 2;
+  position: sticky; top: 0; z-index: var(--z-sticky);
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 13px 18px; background: var(--surface); border-bottom: 1px solid var(--line);
 }
@@ -1167,7 +1176,8 @@ dialog.guide::backdrop { background: rgba(28, 24, 19, .54); backdrop-filter: blu
 pre.diag {
   margin: 4px 0 0; padding: 10px 12px; border-radius: 10px;
   background: var(--surface); border: 1px solid var(--line);
-  font: .76rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--text-xs)/1.55 var(--font-mono);
+  font-variant-numeric: tabular-nums;
   white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; max-width: 100%;
 }
 .diag-err-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 180px; overflow-y: auto; }
@@ -1184,7 +1194,7 @@ footer.studio-footer #ver { font-weight: 700; color: var(--ink); margin-bottom: 
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 45;
+  z-index: var(--z-mobile-nav);
   height: calc(var(--mobile-tab-h) + env(safe-area-inset-bottom));
   padding: 6px 8px max(8px, env(safe-area-inset-bottom));
   background: var(--nav-bg);
@@ -1192,7 +1202,7 @@ footer.studio-footer #ver { font-weight: 700; color: var(--ink); margin-bottom: 
   box-shadow: 0 -4px 18px var(--shadow-2);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 .mobile-tabbar a,
@@ -1297,7 +1307,7 @@ footer.studio-footer #ver { font-weight: 700; color: var(--ink); margin-bottom: 
 #remotePreviewVideoSlot.vp-vocal-fs {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: var(--z-fullscreen);
   background: #000;
   display: flex;
   flex-direction: column;
@@ -1330,3 +1340,130 @@ footer.studio-footer #ver { font-weight: 700; color: var(--ink); margin-bottom: 
   cursor: pointer;
 }
 
+/* ==========================================================================
+   Phase 2 — Unified Surface Elevation & Empty-State Hierarchy
+   ========================================================================== */
+:root {
+  --elev-card: 0 2px 10px var(--shadow-1), 0 1px 2px var(--shadow-1);
+  --elev-floating: 0 10px 28px var(--shadow-2), 0 2px 6px var(--shadow-1);
+}
+.card, .waveform-deck, .transport-deck {
+  box-shadow: var(--elev-card);
+}
+.studio-topbar {
+  box-shadow: 0 1px 0 var(--line);
+}
+.empty-state, .lib-empty, .history-empty {
+  border: 1px dashed var(--line-strong);
+  background: var(--surface-soft);
+  border-radius: 14px;
+  padding: 20px 18px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   Phase 3 — Micro-Interactions, Tactile Press & Dialog Motion (emil-design-eng)
+   ========================================================================== */
+button, .filebtn, .nav-tab, .topbar-icon-btn, .dock-tab, .src-tab {
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-ui) var(--ease-out), border-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out);
+}
+button:not(:disabled):active,
+.filebtn:active,
+.nav-tab:active,
+.topbar-icon-btn:active,
+.dock-tab:active,
+.src-tab:active {
+  transform: scale(0.97);
+}
+dialog.guide[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transform-origin: center;
+  transition: opacity var(--dur-dialog) var(--ease-drawer), transform var(--dur-dialog) var(--ease-drawer);
+}
+@starting-style {
+  dialog.guide[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+dialog.guide[open]::backdrop {
+  opacity: 1;
+  transition: opacity var(--dur-dialog) var(--ease-out);
+}
+@starting-style {
+  dialog.guide[open]::backdrop {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active,
+  .filebtn:active,
+  .nav-tab:active,
+  .topbar-icon-btn:active,
+  .dock-tab:active,
+  .src-tab:active {
+    transform: none;
+  }
+  dialog.guide[open] {
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   Phase 4 — UX, Mobile Touch Targets, iOS Safety & A11y (web-design-guidelines)
+   ========================================================================== */
+html, body {
+  overflow-x: clip;
+}
+@media (pointer: fine) {
+  html { overscroll-behavior: none; }
+}
+a, button, summary, label, input, select {
+  -webkit-tap-highlight-color: transparent;
+}
+[id], h1, h2, h3 {
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+dialog.guide {
+  overscroll-behavior: contain;
+}
+select, select option {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+/* Prevent iOS Safari auto-zoom on form inputs (16px floor on mobile/touch) */
+@media (pointer: coarse), (max-width: 768px) {
+  select,
+  input[type="text"],
+  input[type="url"],
+  input[type="number"],
+  input[type="search"],
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+  .topbar-icon-btn,
+  .dock-tab,
+  button.src-tab,
+  .rate-row select {
+    min-height: 44px;
+  }
+  .topbar-icon-btn {
+    min-width: 44px;
+  }
+}
+/* Worst-case long filename / URL / flex truncation hardening */
+.studio-main-col,
+.studio-canvas,
+.studio-topbar-left,
+.lib-card,
+.result-row {
+  min-width: 0;
+}
+.studio-view-title,
+.lib-title,
+.selected-file-name {
+  overflow-wrap: anywhere;
+}
