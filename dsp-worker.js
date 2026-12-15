@@ -3,7 +3,7 @@
    Tanpa keadaan audio (stateless): aman dipakai ulang antar-PIECE dan antar-berkas dalam satu sesi model.
    Buffer besar dipindah (transfer), bukan disalin. Setiap balasan membawa id pesan. */
 var _wq = ""; try { _wq = new URL(self.location.href).search || ""; } catch (e) {}
-var _qv = _wq || "?v=1320";
+var _qv = _wq || "?v=1321";
 importScripts("dsp.js" + _qv, "spleeter-stages.js" + _qv);
 /* Diagnostik saja: jam epoch Worker (timeOrigin + now) untuk memisahkan biaya pesan dari biaya hitung. */
 function epochNow() {

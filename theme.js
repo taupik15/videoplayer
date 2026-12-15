@@ -1,4 +1,4 @@
-/* VideoPlayer v12.0.2 — Tema Light Cream Studio (bawaan), Gelap AMOLED, dan Ikuti Sistem.
+/* VideoPlayer v13.2.1 — Tema Terang Liquid Glass (bawaan), Gelap Midnight Glass, dan Ikuti Sistem.
    Hanya lapisan tema: tidak menyentuh DSP, worker, exporter, atau jalur proses.
    Dimuat di <head> agar tema terpasang sebelum halaman digambar (tanpa kedipan).
    Pilihan disimpan di kunci `videoplayer-v10-theme`; kunci riwayat dan PROCESS_SETTINGS_KEY tidak disentuh. */
@@ -23,7 +23,16 @@
     pref = cleanPref(pref); var resolved = resolve(pref, dark), el = doc && doc.documentElement;
     if (el) { if (pref === "auto") el.removeAttribute("data-theme"); else el.setAttribute("data-theme", pref); }
     var tc = doc && doc.querySelector && doc.querySelector('meta[name="theme-color"]');
-    if (tc) tc.setAttribute("content", COLORS[resolved]);
+    if (tc && tc.getAttribute("content") !== COLORS[resolved]) {
+      if (tc.parentNode && doc.createElement) {
+        var nextTc = doc.createElement("meta");
+        nextTc.setAttribute("name", "theme-color");
+        nextTc.setAttribute("content", COLORS[resolved]);
+        tc.parentNode.replaceChild(nextTc, tc);
+      } else {
+        tc.setAttribute("content", COLORS[resolved]);
+      }
+    }
     var sb = doc && doc.querySelector && doc.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
     if (sb) sb.setAttribute("content", resolved === "dark" ? "black" : "default");
     var cs = doc && doc.querySelector && doc.querySelector('meta[name="color-scheme"]');
@@ -34,7 +43,7 @@
     pref = cleanPref(pref);
     if (pref === "auto") return "Ikuti sistem perangkat (saat ini " + (resolved === "dark" ? "gelap Midnight Glass" : "terang Liquid Glass") + ").";
     if (pref === "dark") return "Tema gelap Midnight Glass aktif terus untuk hemat daya layar OLED.";
-    return "Tema terang Liquid Glass / Beige Studio (bawaan) aktif terus, nyaman dibaca di siang maupun malam.";
+    return "Tema terang Liquid Glass (bawaan) aktif terus, jernih di siang maupun malam.";
   }
 
   var api = {

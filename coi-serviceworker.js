@@ -122,7 +122,7 @@ function isVersionedAsset(url, request) {
 async function handle(request, cacheFirst, skipSwCache) {
   var cache = skipSwCache ? null : await caches.open(CACHE_NAME);
   if (cacheFirst && cache) {
-    var hit = await cache.match(request, { ignoreSearch: true });
+    var hit = await cache.match(request);
     if (hit) return hit;
   }
   try {
